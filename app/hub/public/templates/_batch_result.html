@@ -1,0 +1,23 @@
+{#- One batch as a search result [Task 9]: its title links to its page,
+    with its owner, where and how far, then the batch's own facts as its
+    card on the owner's page shows them. -#}
+{% from "_icons.html" import icon %}
+{% set batch = result.batch %}
+{% set owner = result.owner %}
+<li class="card batch-card batch-result">
+<div class="band">
+<p class="tags"><span class="tag">{{ m("kind_" ~ owner.kind) }}</span></p>
+<h2><a href="/hub/{{ locale }}/t/{{ owner.slug }}/{{ batch.slug }}">{{ title(batch) }}</a></h2>
+<p class="muted">{{ m("batch_by", name=owner.public_name) }}</p>
+</div>
+<div class="card-body">
+{% if area(owner) %}
+<p class="line">{{ icon("pin", 16) }}<span>{{ area(owner) }}</span></p>
+{% endif %}
+{% if owner.distance_half_km %}
+<p class="line distance">{{ icon("pin", 16) }}<span>{{ distance(owner.distance_half_km) }}</span></p>
+{% endif %}
+{% with rating = batch.rating %}{% include "_rating.html" %}{% endwith %}
+{% include "_batch.html" %}
+</div>
+</li>

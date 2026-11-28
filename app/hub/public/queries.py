@@ -48,6 +48,7 @@ from app.hub.public.images import hub_image, image_alt, public_path
 from app.hub.public.messages import LOCALES, Locale, t
 from app.hub.public.normalise import query_terms
 from app.hub.public.ratings import (
+    BATCH_SCORE_MILLI,
     SCORE_MILLI,
     batch_ratings,
     batch_reviews,
@@ -60,6 +61,7 @@ from app.hub.public.views import (
     CityAreas,
     HubBatchCard,
     HubBatchPage,
+    HubBatchResult,
     HubImage,
     HubOwnerCard,
     HubOwnerPage,
@@ -77,8 +79,12 @@ from app.money import Money
 __all__ = [
     "AREA_CODE",
     "CLASS_LEVELS",
+    "DISTANCES_KM",
+    "FEE_LIMITS",
     "MAX_SUBJECT_LENGTH",
     "PAGE_SIZE",
+    "TIMES_OF_DAY",
+    "WEEKDAYS",
     "batch_page",
     "owner_page",
     "search",
@@ -113,6 +119,29 @@ AREA_CODE: Final[re.Pattern[str]] = re.compile(r"[A-Z]{2}[0-9]{2,10}")
 #: The longest subject a filter reads: the listing editor's tag limit, so
 #: a longer one could match no tag and is ignored rather than echoed.
 MAX_SUBJECT_LENGTH: Final[int] = 40
+
+#: The ``day`` filter's keys, Monday first as ``PublicSlot.weekday`` counts.
+WEEKDAYS: Final[tuple[str, ...]] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+#: The ``time`` filter's values: a class starting before 12:00, from 12:00
+#: to before 17:00, and from 17:00.
+TIMES_OF_DAY: Final[tuple[str, ...]] = ("morning", "afternoon", "evening")
+
+#: The ``fee`` filter's choices: the highest monthly fee, in whole taka.
+FEE_LIMITS: Final[tuple[int, ...]] = (500, 1000, 1500, 2000, 3000, 5000)
+
+#: The ``km`` filter's choices: how far from the visitor's place to look.
+DISTANCES_KM: Final[tuple[int, ...]] = (1, 2, 3, 5, 10)
+
+#: ``near``: two numbers with up to six decimals, comma-separated.
+_NEAR: Final[re.Pattern[str]] = re.compile(
+    r"(?P<lat>[0-9]{2})(?:\.(?P<lat_dec>[0-9]{0,6}))?,"
+    r"(?P<lng>[0-9]{2})(?:\.(?P<lng_dec>[0-9]{0,6}))?"
+)
+
+#: Bangladesh's bounds for ``near``, in hundredths of a degree.
+_NEAR_LAT: Final[tuple[int, int]] = (2050, 2670)
+_NEAR_LNG: Final[tuple[int, int]] = (8800, 9270)
 
 #: An owner page's columns, with the owner's district and finer area.
 _OWNER_SELECT: Final[str] = (
@@ -171,25 +200,117 @@ WHERE (a.parent_code = :district AND a.kind IN ('upazila', 'city_corporation'))
 #: offset stays far inside ``bigint`` whatever page a URL names.
 MAX_PAGE: Final[int] = 1_000_000
 
-#: The search, as one static statement once ``/*score*/`` is replaced by one
-#: of the two constants below. ``:terms`` is the normalised term
-#: list; each term holds only letters, marks and digits
-#: (:func:`app.hub.public.normalise.query_terms`), so ``term || ':*'`` is a
-#: prefix query that cannot carry query syntax. Every term must match the
-#: owner's text, any of its batches' text, or one of the owner's area
-#: names [R12]: its district, its upazila, city corporation or metropolitan
-#: thana, and a thana's city corporation, each in English and Bangla and
-#: normalised by ``hub_search_norm`` as the listing text is. An area match
-#: adds nothing to the rank. A NULL filter is off. Returns one row even past
-#: the end: the total, and NULL owner columns.
-_SEARCH: Final[str] = """
-WITH q AS (
+#: The search's parameters, one row every part of a statement reads. A
+#: NULL or empty filter is off. ``near_lat`` and ``near_lng`` arrive as
+#: integer hundredths of a degree, so the visitor's place never passes
+#: through floating point outside SQL; ``batch_filtered`` says whether any
+#: filter that a batch must meet is on.
+_Q: Final[str] = """
+q AS (
     SELECT CAST(:terms AS text[]) AS terms,
            CAST(:district AS text) AS district,
            CAST(:upazila AS text) AS upazila,
            CAST(:subject AS text) AS subject,
-           CAST(:level AS varchar) AS level
-), ranked AS (
+           CAST(:level AS varchar) AS level,
+           CAST(:days AS int[]) AS days,
+           CAST(:time AS text) AS time,
+           CAST(CAST(:fee AS text) AS numeric) AS fee,
+           CAST(:near_lat AS int)::float8 / 100 AS near_lat,
+           CAST(:near_lng AS int)::float8 / 100 AS near_lng,
+           CAST(:km AS int) AS km,
+           (CAST(:subject AS text) IS NOT NULL OR CAST(:level AS varchar) IS NOT NULL
+            OR cardinality(CAST(:days AS int[])) > 0 OR CAST(:time AS text) IS NOT NULL
+            OR CAST(:fee AS text) IS NOT NULL) AS batch_filtered
+)"""
+
+#: Whether one batch ``b`` meets every batch filter of ``q`` [Task 9]: the
+#: subject (any case) and the level; a fee at most ``q.fee``, so a batch
+#: whose fee is not shown never meets a fee filter; and one weekly class
+#: on one of ``q.days`` that starts in ``q.time`` -- before 12:00, from
+#: 12:00 to before 17:00, or from 17:00 -- so a batch whose times are not
+#: shown never meets a day or time filter. A time is ``HH:MM``, so text
+#: order is time order.
+_BATCH_MATCH: Final[str] = """(
+    (q.subject IS NULL OR EXISTS (
+        SELECT 1 FROM unnest(b.subject_tags) AS tag
+        WHERE lower(tag) = lower(q.subject)
+    ))
+    AND (q.level IS NULL OR q.level = ANY(b.class_levels))
+    AND (q.fee IS NULL OR (b.fee IS NOT NULL AND b.fee <= q.fee))
+    AND ((cardinality(q.days) = 0 AND q.time IS NULL) OR EXISTS (
+        SELECT 1 FROM jsonb_array_elements(coalesce(b.schedule, '[]'::jsonb)) AS slot
+        WHERE (cardinality(q.days) = 0 OR (slot->>'weekday')::int = ANY(q.days))
+          AND (q.time IS NULL
+               OR (q.time = 'morning' AND slot->>'start' < '12:00')
+               OR (q.time = 'afternoon' AND slot->>'start' >= '12:00'
+                   AND slot->>'start' < '17:00')
+               OR (q.time = 'evening' AND slot->>'start' >= '17:00'))
+    ))
+)"""
+
+#: Whether one term matches the owner ``o``'s area names [R12]: its
+#: district, its upazila, city corporation or metropolitan thana, and a
+#: thana's city corporation, each in English and Bangla and normalised as
+#: the listing text is.
+_AREA_MATCH: Final[str] = """EXISTS (
+    SELECT 1 FROM hub_public_area a
+    WHERE a.code IN (
+        o.district_code,
+        o.upazila_code,
+        (SELECT t.parent_code FROM hub_public_area t
+         WHERE t.code = o.upazila_code AND t.kind = 'metro_thana')
+    )
+    AND to_tsvector(
+        'simple', hub_search_norm(a.name_en || ' ' || a.name_bn)
+    ) @@ to_tsquery('simple', term || ':*')
+)"""
+
+#: The owner ``o``'s district and finer-area filters.
+_AREA_FILTER: Final[str] = """
+    (q.district IS NULL OR o.district_code = q.district)
+    AND (
+        q.upazila IS NULL OR o.upazila_code = q.upazila
+        OR o.upazila_code IN (
+            SELECT a.code FROM hub_public_area a
+            WHERE a.parent_code = q.upazila AND a.kind = 'metro_thana'
+        )
+    )"""
+
+#: How far the owner ``o``'s place is from the visitor's, in half
+#: kilometres, at least 1 [0051]: the haversine distance between the
+#: owner's grid-cell centre and the visitor's rounded place, on a 6371 km
+#: sphere. NULL while the visitor gave no place or the owner has none.
+#: A LATERAL join, so a filter can read it.
+_DISTANCE: Final[str] = """
+LEFT JOIN LATERAL (
+    SELECT greatest(1, round(4 * 6371 * asin(sqrt(
+        power(sin(radians(p.lat - q.near_lat) / 2), 2)
+        + cos(radians(q.near_lat)) * cos(radians(p.lat))
+          * power(sin(radians(p.lng - q.near_lng) / 2), 2)
+    ))))::int AS distance_half_km
+    FROM hub_public_owner_place p
+    WHERE p.owner_id = o.owner_id AND q.near_lat IS NOT NULL
+) AS dist ON true"""
+
+#: Within ``q.km`` of the visitor; off without a place or a distance.
+_WITHIN: Final[str] = """
+    (q.km IS NULL OR q.near_lat IS NULL
+     OR dist.distance_half_km <= 2 * q.km)"""
+
+#: The owner search [Task 9], as one static statement once ``/*score*/``
+#: and ``/*order*/`` are replaced by constants below. ``:terms`` is the
+#: normalised term list; each term holds only letters, marks and digits
+#: (:func:`app.hub.public.normalise.query_terms`), so ``term || ':*'`` is a
+#: prefix query that cannot carry query syntax. Every term must match the
+#: owner's text, any of its batches' text, or one of its area names; an
+#: area match adds nothing to the rank. With any batch filter on, one and
+#: the same batch must meet them all. Returns one row even past the end:
+#: the total, and NULL owner columns.
+_SEARCH: Final[str] = "".join(
+    (
+        "WITH ",
+        _Q,
+        """, ranked AS (
     SELECT o.owner_id, o.slug, o.public_name, o.kind::text AS kind,
            o.runs_classes, o.published_at, o.district_code, o.upazila_code,
            /*score*/ AS score_milli,
@@ -202,8 +323,15 @@ WITH q AS (
                        FROM hub_public_batch b WHERE b.owner_slug = o.slug
                    ), 0)
                ) FROM unnest(q.terms) AS term
-           ) END AS rank
-    FROM hub_public_owner o CROSS JOIN q
+           ) END AS rank,
+           (SELECT min(b.fee) FROM hub_public_batch b
+            WHERE b.owner_slug = o.slug AND """,
+        _BATCH_MATCH,
+        """) AS fee_min,
+           dist.distance_half_km
+    FROM hub_public_owner o CROSS JOIN q""",
+        _DISTANCE,
+        """
     WHERE NOT EXISTS (
         SELECT 1 FROM unnest(q.terms) AS term
         WHERE NOT (
@@ -213,64 +341,128 @@ WITH q AS (
                 WHERE b.owner_slug = o.slug
                   AND b.search_text @@ to_tsquery('simple', term || ':*')
             )
-            OR EXISTS (
-                SELECT 1 FROM hub_public_area a
-                WHERE a.code IN (
-                    o.district_code,
-                    o.upazila_code,
-                    (SELECT t.parent_code FROM hub_public_area t
-                     WHERE t.code = o.upazila_code AND t.kind = 'metro_thana')
-                )
-                AND to_tsvector(
-                    'simple', hub_search_norm(a.name_en || ' ' || a.name_bn)
-                ) @@ to_tsquery('simple', term || ':*')
-            )
+            OR """,
+        _AREA_MATCH,
+        """
         )
     )
-    AND (q.district IS NULL OR o.district_code = q.district)
-    AND (
-        q.upazila IS NULL OR o.upazila_code = q.upazila
-        OR o.upazila_code IN (
-            SELECT a.code FROM hub_public_area a
-            WHERE a.parent_code = q.upazila AND a.kind = 'metro_thana'
-        )
-    )
-    AND (
-        (q.subject IS NULL AND q.level IS NULL)
-        OR EXISTS (
-            SELECT 1 FROM hub_public_batch b
-            WHERE b.owner_slug = o.slug
-              AND (q.subject IS NULL OR EXISTS (
-                  SELECT 1 FROM unnest(b.subject_tags) AS tag
-                  WHERE lower(tag) = lower(q.subject)
-              ))
-              AND (q.level IS NULL OR q.level = ANY(b.class_levels))
-        )
-    )
+    AND""",
+        _AREA_FILTER,
+        """
+    AND (NOT q.batch_filtered OR EXISTS (
+        SELECT 1 FROM hub_public_batch b
+        WHERE b.owner_slug = o.slug AND """,
+        _BATCH_MATCH,
+        """
+    ))
+    AND""",
+        _WITHIN,
+        """
 ), counted AS (
     SELECT count(*) AS total FROM ranked
 )
 SELECT counted.total, page.owner_id, page.slug, page.public_name, page.kind,
-       page.runs_classes, d.name_en AS district_en, d.name_bn AS district_bn,
+       page.runs_classes, page.distance_half_km,
+       d.name_en AS district_en, d.name_bn AS district_bn,
        u.name_en AS area_en, u.name_bn AS area_bn
 FROM counted
 LEFT JOIN LATERAL (
-    SELECT * FROM ranked
-    ORDER BY score_milli DESC, rank DESC, published_at DESC NULLS LAST, slug
+    SELECT ranked.*, row_number() OVER (ORDER BY /*order*/) AS position
+    FROM ranked
+    ORDER BY position
     LIMIT :limit OFFSET :offset
 ) AS page ON true
 LEFT JOIN hub_public_area d ON d.code = page.district_code
 LEFT JOIN hub_public_area u ON u.code = page.upazila_code
-ORDER BY page.score_milli DESC, page.rank DESC, page.published_at DESC NULLS LAST,
-         page.slug
-"""
+ORDER BY page.position
+""",
+    )
+)
 
-#: The search ordered by relevance: every owner scores the same, so the
-#: order is rank, then newest published, then slug. Reads no rating view.
-_SEARCH_BY_RELEVANCE: Final[str] = _SEARCH.replace("/*score*/", "0")
+#: The batch search [Task 9]: one row per published batch rather than per
+#: owner. A term must match the batch's own text, its owner's text or its
+#: owner's area names; the batch itself must meet every batch filter.
+#: Returns one row even past the end: the total, and a NULL batch id.
+_BATCH_SEARCH: Final[str] = "".join(
+    (
+        "WITH ",
+        _Q,
+        """, ranked AS (
+    SELECT b.batch_id, o.slug || '/' || b.slug AS slug, o.slug AS owner_slug,
+           o.published_at,
+           /*score*/ AS score_milli,
+           CASE WHEN cardinality(q.terms) = 0 THEN 0 ELSE (
+               SELECT sum(
+                   ts_rank(o.search_text, to_tsquery('simple', term || ':*'))
+                   + ts_rank(b.search_text, to_tsquery('simple', term || ':*'))
+               ) FROM unnest(q.terms) AS term
+           ) END AS rank,
+           b.fee AS fee_min,
+           dist.distance_half_km
+    FROM hub_public_batch b
+    JOIN hub_public_owner o ON o.slug = b.owner_slug
+    CROSS JOIN q""",
+        _DISTANCE,
+        """
+    WHERE NOT EXISTS (
+        SELECT 1 FROM unnest(q.terms) AS term
+        WHERE NOT (
+            o.search_text @@ to_tsquery('simple', term || ':*')
+            OR b.search_text @@ to_tsquery('simple', term || ':*')
+            OR """,
+        _AREA_MATCH,
+        """
+        )
+    )
+    AND""",
+        _AREA_FILTER,
+        """
+    AND """,
+        _BATCH_MATCH,
+        """
+    AND""",
+        _WITHIN,
+        """
+), counted AS (
+    SELECT count(*) AS total FROM ranked
+)
+SELECT counted.total, page.batch_id, page.owner_slug, page.distance_half_km
+FROM counted
+LEFT JOIN LATERAL (
+    SELECT ranked.*, row_number() OVER (ORDER BY /*order*/) AS position
+    FROM ranked
+    ORDER BY position
+    LIMIT :limit OFFSET :offset
+) AS page ON true
+ORDER BY page.position
+""",
+    )
+)
 
-#: The search ordered by rating: the Bayesian score first, then relevance.
-_SEARCH_BY_RATING: Final[str] = _SEARCH.replace("/*score*/", SCORE_MILLI)
+#: The tie-break every order ends with: relevance, newest owner, slug.
+_TIE: Final[str] = "rank DESC, published_at DESC NULLS LAST, slug"
+
+#: Each order's ``/*order*/``. ``relevance`` scores every row the same, so
+#: it reads no rating view; ``rating`` puts the Bayesian score first;
+#: ``fee`` the lowest fee a matching batch shows, unshown last; ``nearest``
+#: the distance, owners without a place last.
+_ORDERS: Final[dict[str, str]] = {
+    "relevance": _TIE,
+    "rating": f"score_milli DESC, {_TIE}",
+    "fee": f"fee_min ASC NULLS LAST, {_TIE}",
+    "nearest": f"distance_half_km ASC NULLS LAST, {_TIE}",
+}
+
+
+def _statement(base: str, score: str, order: str) -> str:
+    """Fill a search statement's two markers with constants.
+
+    :param base: :data:`_SEARCH` or :data:`_BATCH_SEARCH`
+    :param score: The score expression, or ``0`` to read no rating view
+    :param order: A key of :data:`_ORDERS`
+    :return: The statement
+    """
+    return base.replace("/*score*/", score).replace("/*order*/", _ORDERS[order])
 
 
 def _localised(row: Any, field: str, locale: Locale) -> str | None:
@@ -305,11 +497,17 @@ def _area_names(row: Any) -> AreaNames | None:
     return AreaNames(en=names["en"], bn=names["bn"])
 
 
-def _owner_card(row: Any, rating: RatingSummary | None = None) -> HubOwnerCard:
+def _owner_card(
+    row: Any,
+    rating: RatingSummary | None = None,
+    distance_half_km: int | None = None,
+) -> HubOwnerCard:
     """Build an owner card from an owner row.
 
     :param row: An owner row from :data:`_OWNER_SELECT` or :data:`_SEARCH`
     :param rating: The owner's rating, or None
+    :param distance_half_km: How far the owner is from the visitor, in half
+        kilometres, or None
     :return: The card
     """
     return HubOwnerCard(
@@ -320,6 +518,7 @@ def _owner_card(row: Any, rating: RatingSummary | None = None) -> HubOwnerCard:
         area_names=_area_names(row),
         runs_classes=row.runs_classes,
         rating=rating,
+        distance_half_km=distance_half_km,
     )
 
 
@@ -406,17 +605,75 @@ def _seats(row: Any) -> PublicSeats | None:
     )
 
 
-def _sort(value: str | None) -> Literal["relevance", "rating"]:
-    """Read the sort key; anything but ``rating`` is relevance.
+def _sort(
+    value: str | None, *, near: bool
+) -> Literal["relevance", "rating", "fee", "nearest"]:
+    """Read the sort key; anything unknown or unavailable is relevance.
 
-    Read only while reviews are on, so an off switch ignores it.
+    ``rating`` is read only while reviews are on, so an off switch ignores
+    it, and ``nearest`` only when the visitor gave a place.
 
     :param value: ``sort`` as sent, or None
+    :param near: Whether the search has the visitor's place
     :return: The order to apply
     """
-    if value is not None and value.strip().lower() == "rating" and reviews_enabled():
+    key = value.strip().lower() if value is not None else ""
+    if key == "rating" and reviews_enabled():
         return "rating"
+    if key == "fee":
+        return "fee"
+    if key == "nearest" and near:
+        return "nearest"
     return "relevance"
+
+
+def _days(values: Sequence[str]) -> tuple[str, ...]:
+    """Read the ``day`` filter: any of :data:`WEEKDAYS`, repeated or comma-joined.
+
+    :param values: Every ``day`` value as sent
+    :return: The known days, once each, in week order
+    """
+    asked = {part.strip().lower() for value in values for part in value.split(",")}
+    return tuple(day for day in WEEKDAYS if day in asked)
+
+
+def _choice(value: str | None, allowed: Sequence[int]) -> int | None:
+    """Read a whole number that must be one of a fixed set.
+
+    :param value: The value as sent, or None
+    :param allowed: The accepted numbers
+    :return: The number, or None when it is not one of them
+    """
+    if value is None or not value.isascii() or not value.strip().isdigit():
+        return None
+    number = int(value.strip())
+    return number if number in allowed else None
+
+
+def _near(value: str | None) -> tuple[str, int, int] | None:
+    """Read the visitor's place: ``lat,lng`` within Bangladesh [0051].
+
+    Read as integer hundredths of a degree, so no float is made here; a
+    value with more than two decimals is cut to two, so it can name no
+    point finer than about a kilometre.
+
+    :param value: ``near`` as sent, or None
+    :return: ``(echo, lat, lng)`` with the echo to two decimals, or None
+        for anything that is not a place in Bangladesh
+    """
+    if value is None:
+        return None
+    match = _NEAR.fullmatch(value.strip())
+    if match is None:
+        return None
+    lat = int(match["lat"]) * 100 + int(((match["lat_dec"] or "") + "00")[:2])
+    lng = int(match["lng"]) * 100 + int(((match["lng_dec"] or "") + "00")[:2])
+    if not (
+        _NEAR_LAT[0] <= lat <= _NEAR_LAT[1] and _NEAR_LNG[0] <= lng <= _NEAR_LNG[1]
+    ):
+        return None
+    echo = f"{lat // 100}.{lat % 100:02d},{lng // 100}.{lng % 100:02d}"
+    return echo, lat, lng
 
 
 def _images(
@@ -528,41 +785,53 @@ def search(
     level: str | None,
     page: int,
     sort: str | None = None,
+    days: Sequence[str] = (),
+    time: str | None = None,
+    fee: str | None = None,
+    show: str | None = None,
+    near: str | None = None,
+    km: str | None = None,
 ) -> HubSearchPage:
-    """Search published owners by text and by structured filters.
+    """Search published owners, or their batches, by text and filters.
 
-    Each term of ``q`` must match, as a prefix, either the owner's own
-    text or the text of any of its published batches; terms may match in
-    different places. ``district`` matches the owner's district;
+    Each term of ``q`` must match, as a prefix, the owner's own text, the
+    text of a published batch, or one of the owner's area names; terms may
+    match in different places. ``district`` matches the owner's district;
     ``upazila`` matches the owner's finer area, and a city corporation code
-    also matches every metropolitan thana within it. ``subject`` (any
-    case) and ``level`` must both hold for one and the same published
-    batch; a ``level`` outside :data:`CLASS_LEVELS` is ignored. Area codes
-    are read in any case, and a ``district`` or ``upazila`` that is not
-    shaped like one (:data:`AREA_CODE`), an ``upazila`` outside a chosen
-    ``district``, or a ``subject`` longer than :data:`MAX_SUBJECT_LENGTH`,
-    is ignored too. The page also carries the form's area choices.
+    also matches every metropolitan thana within it. The batch filters --
+    ``subject`` (any case), ``level``, ``days``, ``time`` and ``fee`` --
+    must all hold for one and the same published batch [Task 9]. With
+    ``near``, each result carries its distance and ``km`` keeps only those
+    that close [0051]. A value outside its vocabulary is ignored, never
+    echoed; area codes are read in any case, and a ``district`` or
+    ``upazila`` not shaped like one (:data:`AREA_CODE`), an ``upazila``
+    outside a chosen ``district``, or a ``subject`` longer than
+    :data:`MAX_SUBJECT_LENGTH`, is ignored too. The page also carries the
+    form's area choices.
 
-    Ranked by each term's ``ts_rank`` against the owner and its best
-    batch, summed; then newest published; then slug. With ``sort`` of
-    ``rating`` and reviews on, the owner's Bayesian score
-    (:data:`~app.hub.public.ratings.SCORE_MILLI`) comes first. A page past
-    the end is empty, never an error.
+    ``show=batches`` returns batches instead of owners. Ordered by
+    relevance -- each term's ``ts_rank``, summed -- then newest published,
+    then slug; ``sort`` may put the rating (reviews on), the lowest fee, or
+    the distance (with ``near``) first. A page past the end is empty,
+    never an error.
 
     :param session: The application's session; left reading as the hub reader
-    :param locale: The page's locale; owner cards carry both languages, so
-        it changes nothing yet and is kept for the call shape every page shares
+    :param locale: The page's locale, for a batch card's fee and centre text
     :param q: The text query, or None
     :param district: A district code, or None
     :param upazila: An upazila, city corporation or metro thana code, or None
     :param subject: A subject tag, or None
     :param level: A class level, or None
     :param page: The page number, from 1; less than 1 reads as 1
-    :param sort: ``rating`` to order by rating; anything else, or reviews
-        off, is relevance
+    :param sort: ``rating``, ``fee`` or ``nearest``; anything else is relevance
+    :param days: Every ``day`` value as sent
+    :param time: ``morning``, ``afternoon`` or ``evening``, or None
+    :param fee: The highest monthly fee, one of :data:`FEE_LIMITS`, or None
+    :param show: ``batches`` for batch results; anything else is owners
+    :param near: The visitor's place, ``lat,lng``, or None
+    :param km: How far to look, one of :data:`DISTANCES_KM`, or None
     :return: The page of results
     """
-    del locale
     as_hub_reader(session)
     district_code = _area_code(district)
     upazila_code = _area_code(upazila)
@@ -576,15 +845,28 @@ def search(
         }
         if upazila_code not in within:
             upazila_code = None
+    place = _near(near)
+    time_of_day = time.strip().lower() if time is not None else None
     filters = HubSearchFilters(
         district=district_code,
         upazila=upazila_code,
         subject=_subject(subject),
         level=level if level in CLASS_LEVELS else None,
+        days=_days(days),
+        time=time_of_day if time_of_day in TIMES_OF_DAY else None,  # type: ignore[arg-type]
+        fee=_choice(fee, FEE_LIMITS),
+        near=None if place is None else place[0],
+        km=None if place is None else _choice(km, DISTANCES_KM),
     )
     number = max(1, page)
-    order = _sort(sort)
-    statement = _SEARCH_BY_RATING if order == "rating" else _SEARCH_BY_RELEVANCE
+    order = _sort(sort, near=place is not None)
+    batches = show is not None and show.strip().lower() == "batches"
+    if batches:
+        score = BATCH_SCORE_MILLI if order == "rating" else "0"
+        statement = _statement(_BATCH_SEARCH, score, order)
+    else:
+        score = SCORE_MILLI if order == "rating" else "0"
+        statement = _statement(_SEARCH, score, order)
     rows = session.execute(
         sa.text(statement),
         {
@@ -593,27 +875,96 @@ def search(
             "upazila": filters.upazila,
             "subject": filters.subject,
             "level": filters.level,
+            "days": [WEEKDAYS.index(day) for day in filters.days],
+            "time": filters.time,
+            "fee": None if filters.fee is None else str(filters.fee),
+            "near_lat": None if place is None else place[1],
+            "near_lng": None if place is None else place[2],
+            "km": filters.km,
             "limit": PAGE_SIZE,
             "offset": (min(number, MAX_PAGE) - 1) * PAGE_SIZE,
         },
     ).all()
     total = int(rows[0].total)
     past_end = number > MAX_PAGE
-    shown = [row for row in rows if row.slug is not None and not past_end]
-    ratings = owner_ratings(session, [row.slug for row in shown])
+    if batches:
+        shown_ids = [
+            row.batch_id for row in rows if row.batch_id is not None and not past_end
+        ]
+        owners: list[HubOwnerCard] = []
+        batch_results = _batch_results(session, rows, shown_ids, locale)
+    else:
+        shown = [row for row in rows if row.slug is not None and not past_end]
+        ratings = owner_ratings(session, [row.slug for row in shown])
+        owners = [
+            _owner_card(row, ratings.get(row.slug), row.distance_half_km)
+            for row in shown
+        ]
+        batch_results = []
     return HubSearchPage(
         query=q,
         filters=filters,
         districts=districts,
         upazilas=upazilas,
         cities=cities,
-        results=[_owner_card(row, ratings.get(row.slug)) for row in shown],
+        results=owners,
         page=number,
         pages=max(1, math.ceil(total / PAGE_SIZE)),
         total=total,
         sort=order,
         offers_sort=reviews_enabled(),
+        show="batches" if batches else "teachers",
+        batch_results=batch_results,
     )
+
+
+def _batch_results(
+    session: Session,
+    rows: Sequence[Any],
+    batch_ids: Sequence[uuid.UUID],
+    locale: Locale,
+) -> list[HubBatchResult]:
+    """Build a batch search's cards, in the search's order.
+
+    :param session: A session already reading as the hub reader
+    :param rows: The search's rows, carrying each batch's distance
+    :param batch_ids: The batches shown, in order
+    :param locale: The page's locale
+    :return: One result per batch
+    """
+    if not batch_ids:
+        return []
+    distance = {row.batch_id: row.distance_half_km for row in rows}
+    batch_rows = {
+        row.batch_id: row
+        for row in session.execute(
+            sa.text(f"{_BATCH_SELECT} WHERE b.batch_id = ANY(:ids)"),
+            {"ids": list(batch_ids)},
+        )
+    }
+    slugs = sorted({row.owner_slug for row in batch_rows.values()})
+    owner_rows = {
+        row.slug: row
+        for row in session.execute(
+            sa.text(f"{_OWNER_SELECT} WHERE o.slug = ANY(:slugs)"), {"slugs": slugs}
+        )
+    }
+    owner_rating = owner_ratings(session, slugs)
+    names = _teacher_names(session, list(batch_ids))
+    ratings = batch_ratings(session, list(batch_ids))
+    results: list[HubBatchResult] = []
+    for batch_id in batch_ids:
+        batch = batch_rows[batch_id]
+        owner_row = owner_rows[batch.owner_slug]
+        owner = _owner_card(
+            owner_row, owner_rating.get(batch.owner_slug), distance[batch_id]
+        )
+        results.append(
+            HubBatchResult(
+                owner=owner, batch=_batch_card(batch, owner, names, locale, ratings)
+            )
+        )
+    return results
 
 
 def _owner_row(session: Session, owner_slug: str) -> Any:

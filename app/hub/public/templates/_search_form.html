@@ -49,7 +49,66 @@
 </select>
 </div>
 {% endif %}
+{% if form_style == "panel" %}
+{#- The batch filters [Task 9]: a batch must meet them all, and an owner
+    is shown when one of its batches does. Checkboxes and selects only, so
+    it works with no script; the edge joins the days into one value. -#}
+<div class="field">
+<label for="show">{{ m("search_show") }}</label>
+<select id="show" name="show">
+<option value="teachers"{% if view.show == "teachers" %} selected{% endif %}>{{ m("search_show_teachers") }}</option>
+<option value="batches"{% if view.show == "batches" %} selected{% endif %}>{{ m("search_show_batches") }}</option>
+</select>
+</div>
+<fieldset class="field days">
+<legend>{{ m("search_days") }}</legend>
+{% for day in weekdays %}
+<label class="day"><input type="checkbox" name="day" value="{{ day }}"{% if day in view.filters.days %} checked{% endif %}><span>{{ m("weekday_" ~ day) }}</span></label>
+{% endfor %}
+</fieldset>
+<div class="field">
+<label for="time">{{ m("search_time") }}</label>
+<select id="time" name="time">
+<option value="">{{ m("search_any_time") }}</option>
+{% for value in times_of_day %}
+<option value="{{ value }}"{% if value == view.filters.time %} selected{% endif %}>{{ m("search_time_" ~ value) }}</option>
+{% endfor %}
+</select>
+</div>
+<div class="field">
+<label for="fee">{{ m("search_fee") }}</label>
+<select id="fee" name="fee">
+<option value="">{{ m("search_any_fee") }}</option>
+{% for value in fee_limits %}
+<option value="{{ value }}"{% if value == view.filters.fee %} selected{% endif %}>{{ fee_limit(value) }}</option>
+{% endfor %}
+</select>
+</div>
+{% if view.filters.near %}
+<div class="field">
+<label for="km">{{ m("search_km") }}</label>
+<select id="km" name="km">
+<option value="">{{ m("search_any_km") }}</option>
+{% for value in distances_km %}
+<option value="{{ value }}"{% if value == view.filters.km %} selected{% endif %}>{{ m("search_km_within", km=value) }}</option>
+{% endfor %}
+</select>
+</div>
+{% endif %}
+<div class="field">
+<label for="sort">{{ m("sort_label") }}</label>
+<select id="sort" name="sort">
+<option value="relevance"{% if view.sort == "relevance" %} selected{% endif %}>{{ m("sort_relevance") }}</option>
+{% if view.filters.near %}
+<option value="nearest"{% if view.sort == "nearest" %} selected{% endif %}>{{ m("sort_nearest") }}</option>
+{% endif %}
+<option value="fee"{% if view.sort == "fee" %} selected{% endif %}>{{ m("sort_fee") }}</option>
 {% if view.offers_sort %}
+<option value="rating"{% if view.sort == "rating" %} selected{% endif %}>{{ m("sort_rating") }}</option>
+{% endif %}
+</select>
+</div>
+{% elif view.offers_sort %}
 <div class="field">
 <label for="sort">{{ m("sort_label") }}</label>
 <select id="sort" name="sort">

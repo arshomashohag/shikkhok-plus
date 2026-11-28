@@ -742,6 +742,64 @@ button:focus-visible {
   font-size: 0.9375rem;
 }
 
+/* The day chips [Task 9]: checkboxes drawn as pills, still checkboxes. */
+.search-panel fieldset.days {
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin: 0;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.search-panel fieldset.days legend {
+  width: 100%;
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.search-panel .day {
+  display: inline-flex;
+  font-weight: 600;
+}
+
+.search-panel .day input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+}
+
+.search-panel .day span {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid var(--outline-variant);
+  border-radius: 18px;
+  justify-content: center;
+}
+
+.search-panel .day input:checked + span {
+  background: var(--primary-container);
+  border-color: var(--primary);
+  color: var(--on-primary-container);
+}
+
+.search-panel .day input:focus-visible + span {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.distance {
+  color: var(--primary);
+  font-weight: 600;
+}
+
 .search-panel button {
   width: 100%;
   min-height: 48px;

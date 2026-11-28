@@ -37,9 +37,16 @@ from markupsafe import Markup
 from pydantic import BaseModel
 
 from app.hub.public.messages import LOCALES, MESSAGES, Locale, t
-from app.hub.public.queries import CLASS_LEVELS
+from app.hub.public.queries import (
+    CLASS_LEVELS,
+    DISTANCES_KM,
+    FEE_LIMITS,
+    TIMES_OF_DAY,
+    WEEKDAYS,
+)
 from app.hub.public.registry import registered_views
 from app.hub.public.settings import site_url, web_app_url
+from app.money import Money
 from app.hub.public.views import (
     AreaOption,
     CityAreas,
@@ -221,8 +228,9 @@ def _search_query(view: HubSearchPage, page_number: int) -> str:
     """Build a search page's query string from what the search applied.
 
     Only the allowlisted keys, in a fixed order, and only those set, so
-    one search has one URL. ``sort`` is written only when it is ``rating``,
-    which a search reports only while reviews are on.
+    one search has one URL. ``day`` is one comma-joined value in week
+    order, as the edge writes it; ``show`` is written only for batches and
+    ``sort`` only when it is not relevance.
 
     :param view: The search page
     :param page_number: The page to link to
@@ -236,12 +244,30 @@ def _search_query(view: HubSearchPage, page_number: int) -> str:
             ("upazila", view.filters.upazila),
             ("subject", view.filters.subject),
             ("level", view.filters.level),
-            ("sort", "rating" if view.sort == "rating" else None),
+            *_batch_filter_pairs(view),
+            ("sort", None if view.sort == "relevance" else view.sort),
             ("page", str(page_number) if page_number > 1 else None),
         )
         if value
     ]
     return "?" + urlencode(pairs) if pairs else ""
+
+
+def _batch_filter_pairs(view: HubSearchPage) -> list[tuple[str, str | None]]:
+    """List the search's later keys [Task 9, 0051], in their fixed order.
+
+    :param view: The search page
+    :return: ``(key, value)``, a value None when that key is unset
+    """
+    filters = view.filters
+    return [
+        ("day", ",".join(filters.days) or None),
+        ("time", filters.time),
+        ("fee", None if filters.fee is None else str(filters.fee)),
+        ("show", "batches" if view.show == "batches" else None),
+        ("near", filters.near),
+        ("km", None if filters.km is None else str(filters.km)),
+    ]
 
 
 def _links(path: str, locale: Locale) -> tuple[str, tuple[tuple[str, str], ...]]:
@@ -565,6 +591,23 @@ def _helpers(locale: Locale) -> dict[str, Any]:
             return "full"
         return "few" if seats.free <= _FEW_SEATS else "open"
 
+    def distance(half_km: int) -> str:
+        """Say how far a listing is, to the half kilometre [0051].
+
+        :param half_km: The distance in half kilometres, at least 1
+        :return: ``about 1.5 km``, by integer operations
+        """
+        km = f"{half_km // 2}.5" if half_km % 2 else str(half_km // 2)
+        return t("distance_about", locale, km=km)
+
+    def fee_limit(taka: int) -> str:
+        """Name a fee filter's choice: up to that monthly fee [Task 9].
+
+        :param taka: The limit, in whole taka
+        :return: The label, its amount as the money module formats it
+        """
+        return t("search_fee_upto", locale, amount=Money(str(taka)).format(locale))
+
     def title(batch: HubBatchCard) -> str:
         """Name a batch by its public title, never by ``batch.name``.
 
@@ -588,6 +631,8 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         "seats_line": seats_line,
         "seats_updated": seats_updated,
         "seats_level": seats_level,
+        "distance": distance,
+        "fee_limit": fee_limit,
     }
 
 
@@ -609,9 +654,15 @@ def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
         | {area.code for city in view.cities for area in (city.city, *city.thanas)},
         "level": set(CLASS_LEVELS),
     }
+    filters = view.filters
     applied = {
         key: value
-        for key, value in view.filters.model_dump().items()
+        for key, value in (
+            ("district", filters.district),
+            ("upazila", filters.upazila),
+            ("subject", filters.subject),
+            ("level", filters.level),
+        )
         if value is not None
     }
     hidden = [
@@ -619,12 +670,24 @@ def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
         for key, value in applied.items()
         if value not in shown.get(key, set())
     ]
-    # Clearing the filters keeps what was typed and how it is sorted.
+    # The visitor's place has no field of its own: it rides along, so a
+    # new search from the form keeps its distances [0051].
+    if filters.near is not None:
+        hidden.append(("near", filters.near))
+    batch_filters = [
+        (key, value)
+        for key, value in _batch_filter_pairs(view)
+        if value and key not in {"near", "show"}
+    ]
+    # Clearing the filters keeps what was typed, how it is sorted, what is
+    # shown and the visitor's place.
     kept = [
         (key, value)
         for key, value in (
             ("q", view.query),
-            ("sort", "rating" if view.sort == "rating" else None),
+            ("show", "batches" if view.show == "batches" else None),
+            ("near", filters.near),
+            ("sort", None if view.sort == "relevance" else view.sort),
         )
         if value
     ]
@@ -634,10 +697,17 @@ def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
     following = view.page + 1 if view.page < view.pages else None
     return {
         "hidden_filters": hidden,
-        "filtered": bool(applied),
+        "filtered": bool(applied or batch_filters),
+        "weekdays": WEEKDAYS,
+        "times_of_day": TIMES_OF_DAY,
+        "fee_limits": FEE_LIMITS,
+        "distances_km": DISTANCES_KM,
         # Nothing searched yet: the page leads with the hero and the
         # browse links, and lists every published owner below them.
         "landing": not applied
+        and not batch_filters
+        and view.filters.near is None
+        and view.show == "teachers"
         and view.query is None
         and view.page == 1
         and view.sort == "relevance",

@@ -106,6 +106,9 @@ class HubOwnerCard(BaseModel):
     :ivar runs_classes: The stored "Runs classes" badge
     :ivar rating: The rating over the owner's batches at the threshold
         only (Call 12); None while reviews are off or no batch qualifies
+    :ivar distance_half_km: How far the owner's place is from the
+        visitor's, in half kilometres, at least 1 [0051]; None unless the
+        visitor gave a place and the owner has one
     """
 
     model_config = _FROZEN
@@ -117,6 +120,7 @@ class HubOwnerCard(BaseModel):
     area_names: AreaNames | None
     runs_classes: bool
     rating: RatingSummary | None = None
+    distance_half_km: int | None = None
 
 
 class PublicSlot(BaseModel):
@@ -376,6 +380,15 @@ class HubSearchFilters(BaseModel):
     :ivar upazila: An upazila, city corporation or metropolitan thana code
     :ivar subject: A subject tag
     :ivar level: A class level from the vocabulary
+    :ivar days: Weekdays a weekly class must fall on, any one of them, as
+        ``mon`` to ``sun`` in week order [Task 9]
+    :ivar time: ``morning``, ``afternoon`` or ``evening``: when that class
+        must start
+    :ivar fee: The highest monthly fee, in whole taka, from a fixed set
+    :ivar near: The visitor's place, ``lat,lng`` to two decimals, as they
+        sent it [0051]; it is echoed in the page's own links and never
+        stored
+    :ivar km: How far from :attr:`near` to look, from a fixed set
     """
 
     model_config = _FROZEN
@@ -384,6 +397,25 @@ class HubSearchFilters(BaseModel):
     upazila: str | None
     subject: str | None
     level: str | None
+    days: tuple[str, ...] = ()
+    time: Literal["morning", "afternoon", "evening"] | None = None
+    fee: int | None = None
+    near: str | None = None
+    km: int | None = None
+
+
+@register_view
+class HubBatchResult(BaseModel):
+    """One published batch as a search result, with its owner [Task 9].
+
+    :ivar owner: The batch's owner
+    :ivar batch: The batch
+    """
+
+    model_config = _FROZEN
+
+    owner: HubOwnerCard
+    batch: HubBatchCard
 
 
 @register_view
@@ -400,12 +432,15 @@ class HubSearchPage(BaseModel):
     :ivar districts: Every district, for the district choice
     :ivar upazilas: The chosen district's upazilas, else empty
     :ivar cities: The chosen district's city corporations, else empty
-    :ivar results: The owners on this page
+    :ivar show: ``teachers`` for a page of owners, ``batches`` for a page
+        of batches [Task 9]
+    :ivar results: The owners on this page, when showing teachers
+    :ivar batch_results: The batches on this page, when showing batches
     :ivar page: This page's number, from 1
     :ivar pages: How many pages there are, at least 1
-    :ivar total: How many owners matched
-    :ivar sort: ``rating`` when ordered by rating, else ``relevance``;
-        always ``relevance`` while reviews are off
+    :ivar total: How many owners, or batches, matched
+    :ivar sort: The order applied: ``rating`` only while reviews are on,
+        ``nearest`` only with a place, else ``fee`` or ``relevance``
     :ivar offers_sort: Whether the form offers the sort choice: only while
         reviews are on
     """
@@ -421,8 +456,10 @@ class HubSearchPage(BaseModel):
     page: int
     pages: int
     total: int
-    sort: Literal["relevance", "rating"] = "relevance"
+    sort: Literal["relevance", "rating", "fee", "nearest"] = "relevance"
     offers_sort: bool = False
+    show: Literal["teachers", "batches"] = "teachers"
+    batch_results: list[HubBatchResult] = []
 
 
 class SitemapAlternate(BaseModel):
