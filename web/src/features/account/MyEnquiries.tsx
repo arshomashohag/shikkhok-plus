@@ -254,6 +254,11 @@ function MyInterests() {
                   {i.batch_title ?? t('web_hub_interest_class_gone')} ·{' '}
                   {t('web_hub_interest_shared_on', formatShortDate(i.shared_on, lang))}
                 </div>
+                {i.seat_open_on ? (
+                  <p className="meta" style={{ margin: '4px 0 0' }}>
+                    {t('web_hub_seat_open_mine', formatShortDate(i.seat_open_on, lang))}
+                  </p>
+                ) : null}
                 <p style={{ margin: '4px 0 0' }}>
                   <span className="chip">
                     {i.status === 'open' ? t('web_hub_interest_open') : t('web_hub_interest_seen')}

@@ -42,6 +42,7 @@ import {
   OWNER_OUTCOME_KEY,
   closeEnquiry,
   closeInterest,
+  tellSeatOpen,
   levelKey,
   listOwnerEnquiries,
   listOwnerInterests,
@@ -149,6 +150,20 @@ export function OwnerInterests() {
     }
   }
 
+  async function seatOpen(id: string) {
+    setBusy(id)
+    setFailure(null)
+    try {
+      await tellSeatOpen(id)
+      setSnack(t('web_hub_seat_open_snack'))
+      reload()
+    } catch (e) {
+      setFailure({ id, text: `${t('web_hub_interest_failed')} ${failureText(e, t, message)}` })
+    } finally {
+      setBusy(null)
+    }
+  }
+
   // Switched off, or another failure: the requests above already say so.
   if (resource.state !== 'loaded') return null
 
@@ -177,15 +192,35 @@ export function OwnerInterests() {
                     {i.batch_title ?? t('web_hub_interest_class_gone')} ·{' '}
                     {t('web_hub_interest_shared_on', formatShortDate(i.shared_on, lang))}
                   </div>
+                  {i.seat_notice_on ? (
+                    <div className="meta">
+                      {t('web_hub_seat_open_sent_on', formatShortDate(i.seat_notice_on, lang))}
+                    </div>
+                  ) : null}
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-small"
-                  disabled={busy !== null}
-                  onClick={() => void done(i.id)}
+                <div
+                  className="button-row"
+                  style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}
                 >
-                  {t('web_hub_interest_done')}
-                </button>
+                  {i.seat_notice_on ? null : (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-small"
+                      disabled={busy !== null}
+                      onClick={() => void seatOpen(i.id)}
+                    >
+                      {t('web_hub_seat_open')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-small"
+                    disabled={busy !== null}
+                    onClick={() => void done(i.id)}
+                  >
+                    {t('web_hub_interest_done')}
+                  </button>
+                </div>
               </div>
               {failure?.id === i.id ? <FailureBanner text={failure.text} /> : null}
             </li>

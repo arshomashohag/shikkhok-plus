@@ -77,6 +77,7 @@ class NotificationResponse(BaseModel):
         "hub_enquiry_received",
         "hub_enquiry_answered",
         "hub_interest_received",
+        "hub_seat_open",
     ]
     enrollment_id: uuid.UUID | None = None
     batch_name: str

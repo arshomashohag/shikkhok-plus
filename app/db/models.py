@@ -4832,8 +4832,17 @@ class ListingEnquiry(Base):
     closed_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    #: When the owner told this interested family a seat is open [0053];
+    #: once per interest, and only an interest carries one.
+    seat_notice_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     __table_args__ = (
+        CheckConstraint(
+            "seat_notice_at IS NULL OR kind = 'interest'",
+            name=conv("ck_listing_enquiry_seat_notice_interest_only"),
+        ),
         CheckConstraint(
             "student_name IS NULL OR char_length(btrim(student_name)) BETWEEN 1 AND 80",
             name=conv("ck_listing_enquiry_student_name"),

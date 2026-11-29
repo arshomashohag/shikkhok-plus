@@ -3293,6 +3293,34 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/hub/interests/{interest_id}/seat-open': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Tell Interest Seat Open
+     * @description Tell an interested family a seat is open, once [0053].
+     *
+     *     The family receives a fixed notice naming the batch; the request has
+     *     no body, so nothing the owner writes can reach them.
+     *
+     *     :param interest_id: The interest
+     *     :param lens: The owner's lens
+     *     :param session: The request-scoped session
+     *     :return: An empty 204
+     */
+    post: operations['tell_interest_seat_open_v1_hub_interests__interest_id__seat_open_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/hub/listing': {
     parameters: {
       query?: never
@@ -10530,6 +10558,7 @@ export interface components {
      *     :ivar batch_title: The batch's public title, or None once gone
      *     :ivar status: ``open`` while shared, ``closed`` once the owner saw it
      *     :ivar shared_on: The day it was shared, in Bangladesh
+     *     :ivar seat_open_on: The day the owner said a seat is open [0053], or None
      */
     MyInterestWire: {
       /** Batch Title */
@@ -10541,6 +10570,8 @@ export interface components {
       id: string
       /** Owner Public Name */
       owner_public_name: string | null
+      /** Seat Open On */
+      seat_open_on?: string | null
       /**
        * Shared On
        * Format: date
@@ -10714,6 +10745,7 @@ export interface components {
         | 'hub_listing_suspended'
         | 'hub_review_outcome'
         | 'hub_reviews_published'
+        | 'hub_seat_open'
         | 'marks_available'
         | 'notice'
         | 'payment_approved'
@@ -10804,6 +10836,7 @@ export interface components {
         | 'hub_listing_suspended'
         | 'hub_review_outcome'
         | 'hub_reviews_published'
+        | 'hub_seat_open'
         | 'marks_available'
         | 'notice'
         | 'payment_approved'
@@ -11033,6 +11066,8 @@ export interface components {
      *     :ivar batch_title: Its public title, or None
      *     :ivar guardian_phone: The family's phone, or None if since removed
      *     :ivar shared_on: The day it was shared, in Bangladesh
+     *     :ivar seat_notice_on: The day the owner told the family a seat is open
+     *         [0053], or None while not yet told
      */
     OwnerInterestWire: {
       /** Batch Id */
@@ -11046,6 +11081,8 @@ export interface components {
        * Format: uuid
        */
       id: string
+      /** Seat Notice On */
+      seat_notice_on?: string | null
       /**
        * Shared On
        * Format: date
@@ -22724,6 +22761,89 @@ export interface operations {
       }
       /** @description HUB_ENQUIRIES_OFF: join requests are switched off. ENQUIRY_NOT_FOUND: no open interest of this owner's by that id; another owner's, or one already closed, answers the same. */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description The request could not be parsed */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description An unexpected failure; not retryable */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description A transient failure; retryable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+    }
+  }
+  tell_interest_seat_open_v1_hub_interests__interest_id__seat_open_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        interest_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description No credential, or an expired one. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description NO_TEACHER_LENS: the caller runs no workspace, or not the one named. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description HUB_ENQUIRIES_OFF: join requests are switched off. ENQUIRY_NOT_FOUND: no open interest of this owner's by that id; another owner's, or one already closed, answers the same. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description HUB_SEAT_NOTICE_SENT: this family has already been told. */
+      409: {
         headers: {
           [name: string]: unknown
         }

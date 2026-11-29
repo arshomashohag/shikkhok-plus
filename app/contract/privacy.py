@@ -224,8 +224,9 @@ ENQUIRY_FORBIDDEN_FIELDS: Final[frozenset[str]] = (
 #: join-request routes -- the guardian's target, send, own list and
 #: withdrawal, and the owner's list, read and close -- and the six interest
 #: routes [0049]: the family's target, share, own list and withdrawal, and
-#: the owner's list and close. ``tests/contract/test_enquiry_privacy.py``
-#: asserts the thirteen and that each is registered.
+#: the owner's list and close -- and the owner's one-tap "seat open"
+#: [0053]. ``tests/contract/test_enquiry_privacy.py`` asserts the fourteen
+#: and that each is registered.
 ENQUIRY_ROUTES: Final[frozenset[tuple[str, str]]] = frozenset(
     {
         ("GET", "/v1/hub/owners/{owner_slug}/batches/{batch_id}/interest-target"),
@@ -234,6 +235,7 @@ ENQUIRY_ROUTES: Final[frozenset[tuple[str, str]]] = frozenset(
         ("DELETE", "/v1/me/hub/interests/{interest_id}"),
         ("GET", "/v1/hub/interests"),
         ("POST", "/v1/hub/interests/{interest_id}/close"),
+        ("POST", "/v1/hub/interests/{interest_id}/seat-open"),
         ("GET", "/v1/hub/owners/{owner_slug}/enquiry-target"),
         ("POST", "/v1/hub/owners/{owner_slug}/enquiries"),
         ("GET", "/v1/me/hub/enquiries"),

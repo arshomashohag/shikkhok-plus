@@ -107,6 +107,13 @@ export const listOwnerInterests = (signal?: AbortSignal) =>
 export const closeInterest = (interestId: string) =>
   request<undefined>('POST', `${INTERESTS}/${enc(interestId)}/close`)
 
+/**
+ * Tell the family a seat is open [0053]: a fixed notice naming the batch,
+ * once per interest. No body, so nothing typed can reach the family.
+ */
+export const tellSeatOpen = (interestId: string) =>
+  request<undefined>('POST', `${INTERESTS}/${enc(interestId)}/seat-open`)
+
 // ---------------------------------------------------------------- words
 
 /** Join requests are switched off: the gated reads answer this 404. */

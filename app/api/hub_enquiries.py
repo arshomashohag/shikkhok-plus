@@ -189,6 +189,16 @@ _INTEREST_CLOSE_ERRORS: Final[_Responses] = {
 }
 
 
+#: The owner's one-tap "a seat is open" [0053].
+_SEAT_OPEN_ERRORS: Final[_Responses] = {
+    **_INTEREST_CLOSE_ERRORS,
+    409: {
+        "model": ErrorEnvelope,
+        "description": "HUB_SEAT_NOTICE_SENT: this family has already been told.",
+    },
+}
+
+
 def _mine(enquiry: MyEnquiry) -> MyEnquiryWire:
     """Render one of the guardian's own requests.
 
@@ -527,4 +537,30 @@ def close_owner_interest(
     :return: An empty 204
     """
     interest.close(session, lens, interest_id, _now())
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    f"{_INTERESTS}/{{interest_id}}/seat-open",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=_SEAT_OPEN_ERRORS,
+    dependencies=[Depends(require_enquiries_on)],
+)
+def tell_interest_seat_open(
+    interest_id: uuid.UUID,
+    lens: Annotated[TeacherLens, Depends(teacher_lens)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Response:
+    """Tell an interested family a seat is open, once [0053].
+
+    The family receives a fixed notice naming the batch; the request has
+    no body, so nothing the owner writes can reach them.
+
+    :param interest_id: The interest
+    :param lens: The owner's lens
+    :param session: The request-scoped session
+    :return: An empty 204
+    """
+    interest.tell_seat_open(session, lens, interest_id, _now())
     return Response(status_code=status.HTTP_204_NO_CONTENT)

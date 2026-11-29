@@ -23,7 +23,7 @@ from app.accounts.phone import canonical_phone
 from app.auth.ceilings import HUB_INTEREST_ACCOUNT_DAILY, CeilingBreach
 from app.errors import AuthorizationError, ConflictError
 from app.hub.enquiries import interest, owner, sending
-from app.notifications.inbox import HUB_INTEREST_RECEIVED
+from app.notifications.inbox import HUB_INTEREST_RECEIVED, HUB_SEAT_OPEN
 from tests.enquiries.support import CASES, enquirable_owner, guardian
 
 #: A morning in Dhaka.
@@ -457,3 +457,88 @@ def test_the_database_holds_an_interest_to_its_shape(owner_session: Session) -> 
             {"o": world.lens.owner_id, "b": world.batch_id, "a": family},
         )
     owner_session.rollback()
+
+
+def test_telling_a_seat_is_open_sends_one_fixed_notice_to_the_family(
+    owner_session: Session, restricted_session: Session
+) -> None:
+    """One inbox item, to the family only, no text; never twice [0053].
+
+    :param owner_session: An arranging session
+    :param restricted_session: The application role's session
+    :return: None
+    """
+    world = enquirable_owner(owner_session)
+    family = guardian(owner_session)
+    shared = interest.share(
+        restricted_session, family, world.owner_slug, world.batch_id, NOW
+    )
+
+    interest.tell_seat_open(restricted_session, world.lens, shared.id, NOW)
+
+    assert _items(owner_session, HUB_SEAT_OPEN, shared.id) == [family]
+    owner_session.rollback()
+    preview = owner_session.execute(
+        sa.text("SELECT preview FROM notification WHERE kind = :k AND source_id = :s"),
+        {"k": HUB_SEAT_OPEN, "s": shared.id},
+    ).scalar_one()
+    assert preview is None
+    [told] = interest.list_for(restricted_session, world.lens)
+    assert told.seat_notice_on == NOW.date()
+    [mine] = interest.mine(restricted_session, family)
+    assert mine.seat_open_on == NOW.date()
+    assert mine.status == "open"
+
+    with pytest.raises(ConflictError) as again:
+        interest.tell_seat_open(restricted_session, world.lens, shared.id, NOW)
+    assert again.value.code == "HUB_SEAT_NOTICE_SENT"
+    restricted_session.rollback()
+    assert _items(owner_session, HUB_SEAT_OPEN, shared.id) == [family]
+
+
+def test_only_the_owner_of_an_open_interest_can_tell_of_a_seat(
+    owner_session: Session, restricted_session: Session
+) -> None:
+    """Another owner, or a closed interest, reads as not found [0053].
+
+    :param owner_session: An arranging session
+    :param restricted_session: The application role's session
+    :return: None
+    """
+    world, other = enquirable_owner(owner_session), enquirable_owner(owner_session)
+    family = guardian(owner_session)
+    shared = interest.share(
+        restricted_session, family, world.owner_slug, world.batch_id, NOW
+    )
+
+    with pytest.raises(AuthorizationError) as refused:
+        interest.tell_seat_open(restricted_session, other.lens, shared.id, NOW)
+    assert refused.value.code == "ENQUIRY_NOT_FOUND"
+    restricted_session.rollback()
+
+    interest.close(restricted_session, world.lens, shared.id, NOW)
+    with pytest.raises(AuthorizationError):
+        interest.tell_seat_open(restricted_session, world.lens, shared.id, NOW)
+    restricted_session.rollback()
+    assert _items(owner_session, HUB_SEAT_OPEN, shared.id) == []
+
+
+def test_withdrawing_forgets_the_seat_notice_too(
+    owner_session: Session, restricted_session: Session
+) -> None:
+    """The family's withdrawal removes the notice with the interest [0053].
+
+    :param owner_session: An arranging session
+    :param restricted_session: The application role's session
+    :return: None
+    """
+    world = enquirable_owner(owner_session)
+    family = guardian(owner_session)
+    shared = interest.share(
+        restricted_session, family, world.owner_slug, world.batch_id, NOW
+    )
+    interest.tell_seat_open(restricted_session, world.lens, shared.id, NOW)
+
+    sending.withdraw(restricted_session, family, shared.id)
+
+    assert _items(owner_session, HUB_SEAT_OPEN, shared.id) == []

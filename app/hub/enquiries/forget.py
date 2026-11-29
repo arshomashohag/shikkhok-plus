@@ -37,12 +37,18 @@ from app.notifications.inbox import (
     HUB_ENQUIRY_ANSWERED,
     HUB_ENQUIRY_RECEIVED,
     HUB_INTEREST_RECEIVED,
+    HUB_SEAT_OPEN,
 )
 
 __all__ = ["for_account", "forget"]
 
 #: Every inbox kind a request or an interest produces, for either party.
-_KINDS: Final = (HUB_ENQUIRY_RECEIVED, HUB_ENQUIRY_ANSWERED, HUB_INTEREST_RECEIVED)
+_KINDS: Final = (
+    HUB_ENQUIRY_RECEIVED,
+    HUB_ENQUIRY_ANSWERED,
+    HUB_INTEREST_RECEIVED,
+    HUB_SEAT_OPEN,
+)
 
 #: The requests themselves.
 _DELETE: Final = sa.text("DELETE FROM listing_enquiry WHERE id = ANY(:ids)")

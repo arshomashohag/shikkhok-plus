@@ -8120,7 +8120,7 @@
         "type": "object"
       },
       "MyInterestWire": {
-        "description": "One of the caller's own interests [0049].\n\nMirrors :class:`~app.hub.enquiries.interest.MyInterest`.\n\n:ivar id: The interest, to take it back\n:ivar owner_public_name: The listing's public name, or None once gone\n:ivar batch_title: The batch's public title, or None once gone\n:ivar status: ``open`` while shared, ``closed`` once the owner saw it\n:ivar shared_on: The day it was shared, in Bangladesh",
+        "description": "One of the caller's own interests [0049].\n\nMirrors :class:`~app.hub.enquiries.interest.MyInterest`.\n\n:ivar id: The interest, to take it back\n:ivar owner_public_name: The listing's public name, or None once gone\n:ivar batch_title: The batch's public title, or None once gone\n:ivar status: ``open`` while shared, ``closed`` once the owner saw it\n:ivar shared_on: The day it was shared, in Bangladesh\n:ivar seat_open_on: The day the owner said a seat is open [0053], or None",
         "properties": {
           "batch_title": {
             "anyOf": [
@@ -8148,6 +8148,18 @@
               }
             ],
             "title": "Owner Public Name"
+          },
+          "seat_open_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seat Open On"
           },
           "shared_on": {
             "format": "date",
@@ -8511,6 +8523,7 @@
               "hub_listing_suspended",
               "hub_review_outcome",
               "hub_reviews_published",
+              "hub_seat_open",
               "marks_available",
               "notice",
               "payment_approved",
@@ -8706,6 +8719,7 @@
               "hub_listing_suspended",
               "hub_review_outcome",
               "hub_reviews_published",
+              "hub_seat_open",
               "marks_available",
               "notice",
               "payment_approved",
@@ -9146,7 +9160,7 @@
         "type": "object"
       },
       "OwnerInterestWire": {
-        "description": "One open interest, as the people who run the listing read it [0049].\n\nMirrors :class:`~app.hub.enquiries.interest.OwnerInterest`. No name:\nonly the number the family chose to share, read from their account now.\n\n:ivar id: The interest, to close it\n:ivar batch_id: The batch, or None once its listing is gone\n:ivar batch_title: Its public title, or None\n:ivar guardian_phone: The family's phone, or None if since removed\n:ivar shared_on: The day it was shared, in Bangladesh",
+        "description": "One open interest, as the people who run the listing read it [0049].\n\nMirrors :class:`~app.hub.enquiries.interest.OwnerInterest`. No name:\nonly the number the family chose to share, read from their account now.\n\n:ivar id: The interest, to close it\n:ivar batch_id: The batch, or None once its listing is gone\n:ivar batch_title: Its public title, or None\n:ivar guardian_phone: The family's phone, or None if since removed\n:ivar shared_on: The day it was shared, in Bangladesh\n:ivar seat_notice_on: The day the owner told the family a seat is open\n    [0053], or None while not yet told",
         "properties": {
           "batch_id": {
             "anyOf": [
@@ -9186,6 +9200,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "seat_notice_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seat Notice On"
           },
           "shared_on": {
             "format": "date",
@@ -26355,6 +26381,103 @@
           }
         },
         "summary": "Close Owner Interest",
+        "tags": [
+          "hub"
+        ]
+      }
+    },
+    "/v1/hub/interests/{interest_id}/seat-open": {
+      "post": {
+        "description": "Tell an interested family a seat is open, once [0053].\n\nThe family receives a fixed notice naming the batch; the request has\nno body, so nothing the owner writes can reach them.\n\n:param interest_id: The interest\n:param lens: The owner's lens\n:param session: The request-scoped session\n:return: An empty 204",
+        "operationId": "tell_interest_seat_open_v1_hub_interests__interest_id__seat_open_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "interest_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Interest Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or an expired one."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "NO_TEACHER_LENS: the caller runs no workspace, or not the one named."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "HUB_ENQUIRIES_OFF: join requests are switched off. ENQUIRY_NOT_FOUND: no open interest of this owner's by that id; another owner's, or one already closed, answers the same."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "HUB_SEAT_NOTICE_SENT: this family has already been told."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request could not be parsed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure; not retryable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A transient failure; retryable"
+          }
+        },
+        "summary": "Tell Interest Seat Open",
         "tags": [
           "hub"
         ]

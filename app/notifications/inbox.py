@@ -39,6 +39,7 @@ __all__ = [
     "HUB_LISTING_SUSPENDED",
     "HUB_REVIEWS_PUBLISHED",
     "HUB_REVIEW_OUTCOME",
+    "HUB_SEAT_OPEN",
     "INBOX_LIMIT",
     "LEGACY_KINDS",
     "MARKS_AVAILABLE",
@@ -151,6 +152,13 @@ HUB_ENQUIRY_ANSWERED: Final[str] = "hub_enquiry_answered"
 #: ``batch_name`` the batch's public title, and ``preview`` is None: the
 #: number shared is never in an inbox. Not legacy.
 HUB_INTEREST_RECEIVED: Final[str] = "hub_interest_received"
+
+#: The owner told an interested family a seat is open [0053], sent once per
+#: interest to the family who shared it. ``source_id`` is the interest,
+#: ``batch_name`` the batch's public title, and ``preview`` is None: the
+#: notice is fixed text, so no words of the owner's reach a family. Not
+#: legacy.
+HUB_SEAT_OPEN: Final[str] = "hub_seat_open"
 
 #: The kinds every client knew before clients began announcing theirs
 #: [PO-10]. **Frozen: never add to it.** A client that does not say which

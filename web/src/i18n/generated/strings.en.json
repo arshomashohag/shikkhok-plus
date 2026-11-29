@@ -1053,6 +1053,7 @@
   "hub_save_failed": "Your changes were not saved. Nothing you typed is lost.",
   "hub_save_first": "Save your changes before publishing.",
   "hub_saved": "Saved.",
+  "hub_seat_notice_sent": "This family has already been told a seat is open.",
   "hub_slug_available": "This address is free.",
   "hub_slug_check": "Check availability",
   "hub_slug_help": "3 to 60 lowercase English letters, digits or hyphens.",
