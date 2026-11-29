@@ -349,7 +349,9 @@ describe('the visibility re-read [NFR8.6]', () => {
     serve('GET /v1/me', me(true), me(true), reread.answer)
     serve('PUT /v1/me/username', put.answer)
     renderApp()
-    await screen.findByTestId('choose-username-gate')
+    // Not findByTestId: the listener is attached a task after the form
+    // appears, and a loaded runner dispatched into that gap (CI, #94).
+    await findListeningGate()
 
     // Hidden is not a return to the tab.
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
