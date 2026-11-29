@@ -238,3 +238,80 @@ export function withAssignment(
     room_id: assignment.room,
   }))
 }
+
+/** How many seats on screen are marked present and absent. Counting marks, not money. */
+export function tally(seats: readonly Pick<Seat, 'present'>[]): {
+  present: number
+  absent: number
+} {
+  const present = seats.filter((s) => s.present).length
+  return { present, absent: seats.length - present }
+}
+
+/**
+ * The week as the schedule editor holds it: one class per slot, each with
+ * its own time. `same` is on when every slot shares one time range, which
+ * is how most batches run; the editor then shows one pair of fields.
+ */
+export interface WeekSlot {
+  weekday: number
+  start: string
+  end: string
+}
+
+export interface WeekDraft {
+  same: boolean
+  start: string
+  end: string
+  slots: WeekSlot[]
+}
+
+export function weekFromSlots(
+  slots: Schemas['ScheduleSlotWire'][],
+  fallback = { start: '16:00', end: '17:30' },
+): WeekDraft {
+  const mapped = slots.map((s) => ({
+    weekday: s.weekday,
+    start: s.start_time.slice(0, 5),
+    end: s.end_time.slice(0, 5),
+  }))
+  const first = mapped[0]
+  return {
+    same: mapped.every((s) => s.start === first?.start && s.end === first?.end),
+    start: first?.start ?? fallback.start,
+    end: first?.end ?? fallback.end,
+    slots: mapped,
+  }
+}
+
+/** Turn a day on (with the shared time) or off (every slot that day). */
+export function toggleDay(draft: WeekDraft, weekday: number): WeekDraft {
+  if (draft.slots.some((s) => s.weekday === weekday)) {
+    return { ...draft, slots: draft.slots.filter((s) => s.weekday !== weekday) }
+  }
+  return { ...draft, slots: [...draft.slots, { weekday, start: draft.start, end: draft.end }] }
+}
+
+/** The days on, in the order a Bangladeshi week runs. */
+export function weekDays(draft: WeekDraft, order: readonly number[]): number[] {
+  const on = new Set(draft.slots.map((s) => s.weekday))
+  return order.filter((d) => on.has(d))
+}
+
+export function slotsFromWeek(draft: WeekDraft): Schemas['ScheduleSlotWire'][] {
+  return [...draft.slots]
+    .sort((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start))
+    .map((s) => ({
+      weekday: s.weekday,
+      start_time: draft.same ? draft.start : s.start,
+      end_time: draft.same ? draft.end : s.end,
+    }))
+}
+
+/** Which time range ends before it starts: the shared one, a slot's index, or none. */
+export function badSlot(draft: WeekDraft): number | 'same' | null {
+  if (draft.slots.length === 0) return null
+  if (draft.same) return draft.end <= draft.start ? 'same' : null
+  const i = draft.slots.findIndex((s) => s.end <= s.start)
+  return i === -1 ? null : i
+}
