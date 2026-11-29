@@ -44,6 +44,12 @@ the code does cannot drift apart.
   request, and your phone number or email address only if you choose
   to share it. You can withdraw it at any time, and it is deleted after
   90 days in any case.
+- On our public hub you can find classes near you. If you choose
+  **Use my location**, your browser's location is rounded to about a
+  kilometre **on your device** before it is used, and it is **never
+  stored**. A teacher's place on the map is a square of about 500
+  metres they chose, never an address. The map is served by us, not by
+  a map company.
 - You can delete your account from inside the app, or from a web page
   without installing anything.
 
@@ -268,6 +274,12 @@ rules, with these differences:
   notice about it. Every interest is deleted 90 days after you shared it,
   and with your account, as a join request is. Never public, and never
   seen by us.
+- **"A seat is open."** The teacher can tell you, once per interest,
+  that a place has opened. You receive a fixed notice in your inbox
+  naming the class: the teacher cannot write anything in it, so no
+  words of theirs reach you through the hub. Contacting them is then up
+  to you. Both of you see the day it was sent; it is deleted with the
+  interest.
 
 ### Page views
 
@@ -292,6 +304,39 @@ all:**
   never used to order search results.
 - **Kept 12 months.** Each day's count is deleted after twelve months. A
   teacher's own preview of their listing is not counted.
+
+### Finding classes near you, and the map
+
+- **Where a teacher teaches.** A teacher or centre may give a place for
+  their listing. We store only the square of about 500 by 500 metres
+  that the place falls in, never the point they gave, so a teacher who
+  teaches at home does not publish their home. Distances and map pins
+  are measured from the middle of that square. A listing without a
+  place is found by its area as before.
+- **Your location, if you choose "Use my location".** Your browser asks
+  your permission first. The location is rounded to two decimal places
+  (about a kilometre) **on your device**, then sent in the address of
+  the search page so we can work out distances. We do not store it, it
+  is not linked to any account, and it is never written to a log. Our
+  web cache may keep a copy of that search page, for that rounded
+  location, for a few minutes, so the next person searching from the
+  same square gets it faster; the copy records nothing about who asked.
+  You can always search by district and area instead.
+- **The map.** The map's pictures, its code and the pins all come from
+  our own website. No map company is contacted when you open it, so
+  none learns what you looked at. The map data is from OpenStreetMap.
+- **Filters** by day, time of day and fee use only what each teacher
+  chose to publish, and store nothing about your search.
+
+### What a class is studying now
+
+A teacher or centre may choose, for each class, to show what it is
+studying now: the topic they last recorded for a class that took place,
+and the month. It is off unless they turn it on, and they see what it
+would show before they do. It never shows the day, the attendance or
+any other record, and a topic that contains a phone number is never
+shown. Teachers are asked never to write a student's name in a topic
+while this is on, and the page can be reported like any other.
 
 ---
 
@@ -430,7 +475,7 @@ These records are about how the service itself is running, not about any person.
 
 **A coaching centre's public listing stays with the centre.** If you are a manager of a coaching centre and delete your account, what the centre published on the public hub -- its own page, its class pages and their photos, and its replies to reviews -- and its answers to whether the hub brought it students are kept, because they belong to the centre and not to you, and the centre's other managers may still run it. Your own account is removed as described above. A solo teacher's public listing is not kept: it is deleted with their account.
 
-<!-- governance manifest digest: a01dfeee1f9dd8c8fc82ee9c2d1e872d6d8a116990ee24539361c9f5417e7c06
+<!-- governance manifest digest: 6562832fee645ff1b088109ba825b92eeb4d6db309989beabde88f5b477e7a50
      Covers every disposition, retention class and basis, so a
      change to any of them fails the drift gate even when it
      does not alter the text above. Regenerate; do not edit. -->

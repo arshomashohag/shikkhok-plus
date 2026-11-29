@@ -354,6 +354,34 @@ Safety answers are unchanged: no new SDK, permission or identifier, and
 nothing collected from app users. Whoever submits the form confirms that
 reading against Play's current definitions.
 
+**9. New: finding classes near you, and the map [0051].** An owner may
+give where they teach; the API snaps it to a 0.005-degree cell (about
+550 by 500 metres) before storing it, so only `place_lat_cell` and
+`place_lng_cell` exist and the point given is never kept. A visitor's
+"Use my location" is rounded to two decimals in their browser by
+`app/hub/public/static/hub.js`, sent as `near=` in the search URL, rounded
+again by the edge function, used to compute distances, and stored
+nowhere; the edge cache keys a page on the rounded value. The map's
+library, worker and basemap are served from the site's own origin
+(`hub-assets/vendor/`, `hub-map/bangladesh.pmtiles`), so no third party
+receives a request. **This is the website, not the Android app**: the
+app's Data Safety answers are unchanged (no location permission, no new
+SDK or identifier). The map is off until the `hub-map` switch is on
+(`infra/README.md`, "Switching the map on").
+
+**10. New: "Now covering" [0052].** Off by default per batch. When on,
+the batch page shows the newest held class's topic, cut to 200
+characters, and its month, through `hub_public_batch_topic`; a topic
+with a phone number is dropped before rendering. The topic is teacher-
+typed class-record text, so the owner sees it before turning it on, and
+the editor's help says never to write a student's name in a topic.
+
+**11. New: "A seat is open" [0053].** One fixed inbox notice to the
+family who shared an interest, once per interest, with no free text.
+It keeps the Families declaration's "no message reaches a child account
+from a teacher" true: the recipient is the adult who shared the
+interest, and the text is ours.
+
 **Families target-audience declaration.** The app's audience includes
 children, so the declaration must say the app carries **user-generated
 content** (teachers' listing text and photos, guardians' reviews and
