@@ -6,7 +6,7 @@
  */
 import type { Lang } from '../../core/format'
 
-export type BatchTab = 'students' | 'classes' | 'exams' | 'notices'
+export type BatchTab = 'students' | 'classes' | 'fees' | 'exams' | 'notices'
 
 const id = (s: string) => encodeURIComponent(s)
 

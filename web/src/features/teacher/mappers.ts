@@ -20,6 +20,7 @@ export interface TodayClass {
   batchName: string
   subjectName: string | null
   startTime: string
+  endTime: string | null
   status: 'cancelled' | 'held' | 'scheduled'
   isNext: boolean
   startsInMinutes: number | null
@@ -86,6 +87,7 @@ export function mapToday(dto: Schemas['TodayResponse']): TodayModel {
       batchName: c.batch_name,
       subjectName: c.subject_name ?? null,
       startTime: c.start_time,
+      endTime: c.end_time ?? null,
       status: c.status,
       isNext: c.is_next,
       startsInMinutes: c.starts_in_minutes ?? null,
