@@ -1,0 +1,17 @@
+{
+  "web_ct_this_week": "এই সপ্তাহ",
+  "web_ct_today_heading": "আজ · {1}",
+  "web_ct_week_nav": "সপ্তাহ",
+  "web_ct_week_of": "সপ্তাহ",
+  "web_ct_week_range": "{1} – {2}",
+  "web_ct_conflict_body": "আর কিছু পাঠানো হয়নি। এখনকার রেকর্ডটি খুলুন, তারপর আবার ক্লাসটি লিখুন।",
+  "web_ct_conflict_reload": "এখনকার রেকর্ড খুলুন",
+  "web_ct_exams_open": "নম্বর দিতে হবে",
+  "web_ct_exams_published": "প্রকাশিত",
+  "web_ct_exams_note": "প্রকাশিত নম্বর শিক্ষার্থী ও অভিভাবকেরা তাদের অগ্রগতি স্ক্রিনে দেখেন।",
+  "web_ct_pay_basis": "হিসাব",
+  "web_ct_pay_paid": "পরিশোধিত",
+  "web_ct_pay_left": "বাকি",
+  "web_ct_pay_payment": "{1} তারিখে {2} পরিশোধ",
+  "web_ct_pay_note": "সেন্টার আপনাকে টাকা দেওয়ার সময় প্রতিটি পরিশোধ লিখে রাখে।"
+}

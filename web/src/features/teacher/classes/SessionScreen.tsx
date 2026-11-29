@@ -27,11 +27,11 @@
  * flags) needs the class's date, and a link from Today or the Classes tab
  * passes it so that read joins the first wave.
  */
-import { useCallback, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { listBatches, type Schemas } from '../../../api/endpoints'
 import { ApiError } from '../../../api/errors'
-import { formatClock, formatLongDay, initial } from '../../../core/format'
+import { formatClock, formatLongDay } from '../../../core/format'
 import { useResource } from '../../../core/useResource'
 import { useWide } from '../../../core/useWide'
 import { useT, type Translator } from '../../../i18n/i18n'
@@ -56,6 +56,7 @@ import {
   submitAttendance,
   writeTopic,
 } from './api'
+import { AttendanceRoster, TallyText } from './AttendanceRoster'
 import { CancelClassSheet, MoveClassSheet } from './ClassChanges'
 import { flashState } from './flash'
 import type { ClassLinkState } from './link'
@@ -409,24 +410,6 @@ function errorText(e: unknown, message: Translator['message'], t: (k: string) =>
   return e instanceof ApiError ? message(e.messageKey, e.details) : t('error_unexpected')
 }
 
-/** "16 present · 2 absent": counted from the marks on screen, nothing else. */
-function TallyText({ seats }: { seats: Seat[] }) {
-  const { t } = useT()
-  const { present, absent } = tally(seats)
-  return (
-    <>
-      <span className="tally-item present">
-        <span className="dot" aria-hidden="true" />
-        {t('web_class_tally_present', present)}
-      </span>
-      <span className="tally-item absent">
-        <span className="dot" aria-hidden="true" />
-        {t('web_class_tally_absent', absent)}
-      </span>
-    </>
-  )
-}
-
 function RecordForm({
   data,
   roster,
@@ -487,8 +470,6 @@ function RecordForm({
     setSeats(next)
     attendanceMid.current = null
   }
-  const mark = (enrollmentId: string, present: boolean) =>
-    editSeats(seats.map((x) => (x.enrollmentId === enrollmentId ? { ...x, present } : x)))
 
   function done(marks: Seat[]) {
     guard.release()
@@ -620,18 +601,6 @@ function RecordForm({
     }
   }
 
-  /** P or A marks the focused student, only while focus is inside the roster. */
-  function onRosterKey(e: KeyboardEvent<HTMLUListElement>) {
-    if (e.altKey || e.ctrlKey || e.metaKey) return
-    const key = e.key.toLowerCase()
-    if (key !== 'p' && key !== 'a') return
-    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-seat]')
-    const id = row?.dataset.seat
-    if (!id) return
-    e.preventDefault()
-    mark(id, key === 'p')
-  }
-
   const writable = roster.writable && fresh
   return (
     <form className="split record-form" onSubmit={save} noValidate>
@@ -668,78 +637,12 @@ function RecordForm({
         </div>
       </div>
 
-      <Section
-        title={t('classday_attendance', seats.length)}
-        aside={
-          roster.writable && seats.length > 0 ? (
-            <button
-              type="button"
-              className="btn btn-tonal btn-small"
-              disabled={!writable}
-              onClick={() => editSeats(seats.map((s) => ({ ...s, present: true })))}
-            >
-              {t('web_class_all_present')}
-            </button>
-          ) : null
-        }
-      >
-        {!roster.writable ? (
-          <div className="card meta">{t('attendance_read_only')}</div>
-        ) : seats.length === 0 ? (
-          <div className="card meta">{t('roster_empty')}</div>
-        ) : (
-          <>
-            <p className="meta" style={{ marginTop: 0 }}>
-              {t('web_class_starts_present')}
-            </p>
-            <ul className="card flush list attendance-list" onKeyDown={onRosterKey}>
-              {seats.map((s, i) => (
-                <li key={s.enrollmentId} className="att-row" data-seat={s.enrollmentId}>
-                  <span className="seat-no meta" aria-hidden="true">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <span className="avatar att-avatar" aria-hidden="true">
-                    {initial(s.displayName)}
-                  </span>
-                  <span className="grow">
-                    <span className="title seat-name">{s.displayName}</span>
-                    {s.present ? null : (
-                      <span className="meta att-word absent">{t('attendance_absent')}</span>
-                    )}
-                  </span>
-                  <span
-                    className="att"
-                    role="group"
-                    aria-label={t('web_class_attendance_for', s.displayName)}
-                  >
-                    <button
-                      type="button"
-                      className="att-p"
-                      aria-pressed={s.present}
-                      aria-label={t('web_class_mark_present', s.displayName)}
-                      disabled={!writable}
-                      onClick={() => mark(s.enrollmentId, true)}
-                    >
-                      P
-                    </button>
-                    <button
-                      type="button"
-                      className="att-a"
-                      aria-pressed={!s.present}
-                      aria-label={t('web_class_mark_absent', s.displayName)}
-                      disabled={!writable}
-                      onClick={() => mark(s.enrollmentId, false)}
-                    >
-                      A
-                    </button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="meta keys-hint">{t('web_class_keys_hint')}</p>
-          </>
-        )}
-      </Section>
+      <AttendanceRoster
+        seats={seats}
+        writable={roster.writable}
+        disabled={!writable}
+        onChange={editSeats}
+      />
 
       {conflict ? (
         <ConflictPanel conflict={conflict} seats={seats} busy={busy} onResolve={resolve} />
