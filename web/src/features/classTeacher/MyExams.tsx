@@ -1,8 +1,15 @@
 /**
- * The exams this person marks at a centre, and one exam's marks: enter a
- * number or mark absent per student, then publish. Names and results only;
- * whether a mark may be entered, and whether the sheet is complete enough to
- * publish, are the server's answers.
+ * The exams this person marks at a centre (CT-Exams-M), and one exam's
+ * marks (CT-Marks-M). The marks are entered on the batch owner's own
+ * {@link MarkSheet}: every box names its student, Enter saves and moves
+ * on, each row has its own Absent and its own error with Retry, and since
+ * the API saves one mark per write there is no per-row Save — the dock
+ * says when every mark is in. Publishing asks first, saying who is told.
+ *
+ * Names and results only. Whether a mark may be entered, and whether the
+ * sheet is complete enough to publish, are the server's answers: this
+ * lens's exam response carries no counts, so Publish is left for the
+ * server to refuse, and a refusal outlines the rows still missing one.
  */
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -13,37 +20,25 @@ import {
   writeMyExamMark,
   type Schemas,
 } from '../../api/endpoints'
-import { ApiError } from '../../api/errors'
-import { formatLongDay, formatMark } from '../../core/format'
-import { toLatinDigits } from '../../core/money'
+import { formatLongDay } from '../../core/format'
 import { useResource } from '../../core/useResource'
 import { useT } from '../../i18n/i18n'
-import { EmptyState, ErrorCard, Loading, Snackbar, TopBar } from '../../ui/components'
-import { ChevronIcon, WarningIcon } from '../../ui/icons'
+import { EmptyState, ErrorCard, Loading, Section, StaleBanner, TopBar } from '../../ui/components'
+import { ChevronIcon } from '../../ui/icons'
+import { mapExaminerResults } from '../teacher/exams/mappers'
+import { MarkSheet } from '../teacher/exams/MarkSheet'
+import { PUBLISH_INCOMPLETE_KEY, PublishStep } from '../teacher/exams/parts'
+import './classTeacher.css'
 
-type Examinee = Schemas['ExamineeResponse']
+type MyExam = Schemas['MyExamResponse']
 
-/** The state line under a student, from the server's result state. */
-export function resultKey(row: Examinee): string | null {
-  if (row.result_state === 'absent') return 'my_exam_absent'
-  if (row.result_state === 'joined_after') return 'my_exam_joined_after'
-  if (row.result_state === 'not_entered') return 'my_exam_not_entered'
-  return null
-}
-
-/** Digits with at most one point: what a mark may be typed as. */
-const MARK_SHAPE = /^(\d+(\.\d*)?|\.\d+)$/
-
-/**
- * The mark to send for a typed number, or null while it is not one.
- * Bangla digits are read as Latin; anything but plain decimal digits
- * (`0x10`, `1e2`, `Infinity`) is not a mark. Format only: whether it is
- * within the exam's total is the server's answer.
- */
-export function markBody(enrollmentId: string, typed: string): Schemas['MarkWriteRequest'] | null {
-  const latin = toLatinDigits(typed).trim()
-  if (!MARK_SHAPE.test(latin)) return null
-  return { enrollment_id: enrollmentId, result_state: 'marked', marks: Number(latin) }
+/** The list's groups, by the server's own flags: to publish, published, cancelled. */
+export function groupMyExams(exams: MyExam[]): { titleKey: string; exams: MyExam[] }[] {
+  return [
+    { titleKey: 'web_ct_exams_open', exams: exams.filter((e) => !e.cancelled && !e.published) },
+    { titleKey: 'web_ct_exams_published', exams: exams.filter((e) => !e.cancelled && e.published) },
+    { titleKey: 'exam_cancelled_chip', exams: exams.filter((e) => e.cancelled) },
+  ].filter((g) => g.exams.length > 0)
 }
 
 export function MyExams() {
@@ -57,37 +52,50 @@ export function MyExams() {
     body = <EmptyState title={t('my_exams_title')} body={t('my_exams_empty')} />
   else
     body = (
-      <ul className="card flush list">
-        {resource.data.map((exam) => (
-          <li key={exam.exam_id}>
-            <Link
-              className="row"
-              to={`/my-exams/${exam.exam_id}`}
-              style={exam.cancelled ? { opacity: 0.55 } : undefined}
-            >
-              <span className="grow">
-                <span className="title">
-                  {exam.title} · {exam.subject_name}
-                </span>
-                <br />
-                <span className="meta">
-                  {[
-                    exam.batch_name,
-                    exam.centre_name,
-                    formatLongDay(exam.date, lang),
-                    exam.cancelled
-                      ? t('timetable_cancelled')
-                      : exam.published
-                        ? t('my_exam_published')
-                        : t('my_exam_draft'),
-                  ].join(' · ')}
-                </span>
-              </span>
-              <ChevronIcon />
-            </Link>
-          </li>
+      <>
+        {resource.error ? (
+          <StaleBanner error={resource.error} loadedAt={resource.loadedAt} />
+        ) : null}
+        {groupMyExams(resource.data).map((group) => (
+          <Section key={group.titleKey} title={t(group.titleKey)}>
+            <ul className="card flush list">
+              {group.exams.map((exam) => (
+                <li key={exam.exam_id}>
+                  <Link className="row" to={`/my-exams/${exam.exam_id}`}>
+                    <span className="grow">
+                      <span className="title" style={{ display: 'block' }}>
+                        {exam.title}
+                      </span>
+                      <span className="meta">
+                        {[
+                          exam.subject_name,
+                          exam.batch_name,
+                          formatLongDay(exam.date, lang),
+                          t('batch_exam_out_of', exam.total_marks),
+                        ].join(' · ')}
+                      </span>
+                      <span className="meta" style={{ display: 'block' }}>
+                        {exam.centre_name}
+                      </span>
+                    </span>
+                    <span className="end">
+                      {exam.cancelled ? (
+                        <span className="chip chip-neutral">{t('timetable_cancelled')}</span>
+                      ) : exam.published ? (
+                        <span className="chip chip-neutral">{t('my_exam_published')}</span>
+                      ) : (
+                        <span className="chip chip-due">{t('my_exam_draft')}</span>
+                      )}
+                    </span>
+                    <ChevronIcon />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
         ))}
-      </ul>
+        <p className="meta">{t('web_ct_exams_note')}</p>
+      </>
     )
   return (
     <>
@@ -97,170 +105,66 @@ export function MyExams() {
   )
 }
 
-function MarkRow({
-  examId,
-  row,
-  total,
-  writable,
-  onSaved,
-  onFailed,
-}: {
-  examId: string
-  row: Examinee
-  total: number
-  writable: boolean
-  onSaved: () => void
-  onFailed: (text: string) => void
-}) {
-  const { t, message } = useT()
-  const [typed, setTyped] = useState(
-    row.marks === null || row.marks === undefined ? '' : String(row.marks),
-  )
-  const [busy, setBusy] = useState(false)
-  const state = resultKey(row)
-
-  async function send(body: Schemas['MarkWriteRequest']) {
-    setBusy(true)
-    try {
-      await writeMyExamMark(examId, body)
-      onSaved()
-    } catch (e) {
-      onFailed(e instanceof ApiError ? message(e.messageKey, e.details) : t('error_unexpected'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const mark = markBody(row.enrollment_id, typed)
-  return (
-    <li>
-      <div className="row">
-        <span className="grow">
-          <span className="title">{row.display_name}</span>
-          {state ? (
-            <>
-              <br />
-              <span className="meta">{t(state)}</span>
-            </>
-          ) : row.marks !== null && row.marks !== undefined ? (
-            <>
-              <br />
-              <span className="meta">
-                {formatMark(row.marks)} / {total}
-              </span>
-            </>
-          ) : null}
-        </span>
-        {writable && row.result_state !== 'joined_after' ? (
-          <>
-            <input
-              aria-label={t('my_exam_marks_label', total)}
-              inputMode="decimal"
-              style={{ width: 72 }}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-            />
-            <button
-              type="button"
-              className="btn btn-text btn-small"
-              disabled={!mark || busy}
-              onClick={() => mark && void send(mark)}
-            >
-              {t('my_exam_save')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-text btn-small"
-              disabled={busy}
-              onClick={() =>
-                void send({ enrollment_id: row.enrollment_id, result_state: 'absent' })
-              }
-            >
-              {t('my_exam_absent')}
-            </button>
-          </>
-        ) : null}
-      </div>
-    </li>
-  )
-}
-
 export function MyExamMarks() {
   const { examId = '' } = useParams()
-  const { t, message } = useT()
-  const { resource, reload } = useResource((signal) => readMyExamResults(examId, signal), [examId])
-  const [snack, setSnack] = useState<string | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const { t, lang } = useT()
+  const { resource, reload } = useResource(
+    (signal) => readMyExamResults(examId, signal).then(mapExaminerResults),
+    [examId],
+  )
+  const [outlineMissing, setOutlineMissing] = useState(false)
 
-  async function publish() {
-    setBusy(true)
-    setFailure(null)
-    try {
-      await publishMyExam(examId)
-      setSnack(t('my_exam_published_done'))
-      reload()
-    } catch (e) {
-      setFailure(e instanceof ApiError ? message(e.messageKey, e.details) : t('error_unexpected'))
-    } finally {
-      setBusy(false)
-    }
+  if (resource.state !== 'loaded') {
+    return (
+      <>
+        <TopBar title={t('my_exams_title')} back="/my-exams" />
+        {resource.state === 'loading' ? (
+          <Loading rows={4} />
+        ) : (
+          <ErrorCard title={t('my_exams_title')} error={resource.error} onRetry={reload} />
+        )}
+      </>
+    )
   }
 
+  const exam = resource.data
+  const stale = resource.error !== null
   return (
     <>
       <TopBar
-        title={resource.state === 'loaded' ? resource.data.exam.title : t('my_exams_title')}
-        subtitle={
-          resource.state === 'loaded'
-            ? `${resource.data.exam.batch_name} · ${resource.data.exam.subject_name}`
-            : undefined
-        }
+        title={`${exam.title} · ${t('batch_exam_out_of', exam.totalMarks)}`}
+        subtitle={[exam.subjectName, exam.batchName, formatLongDay(exam.date, lang)].join(' · ')}
         back="/my-exams"
       />
-      {resource.state === 'loading' ? <Loading rows={3} /> : null}
-      {resource.state === 'failed' ? (
-        <ErrorCard title={t('my_exams_title')} error={resource.error} onRetry={reload} />
+      {resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null}
+      {exam.cancelled ? (
+        <p className="banner">{t('marks_exam_cancelled')}</p>
+      ) : !exam.writable ? (
+        <p className="banner">{t('mark_entry_read_only')}</p>
       ) : null}
-      {resource.state === 'loaded' ? (
-        <>
-          <ul className="card flush list">
-            {resource.data.results.map((row) => (
-              <MarkRow
-                key={`${row.enrollment_id}-${row.result_state}-${row.marks ?? ''}`}
-                examId={examId}
-                row={row}
-                total={resource.data.exam.total_marks}
-                writable={resource.data.writable}
-                onSaved={() => {
-                  setSnack(t('my_class_saved'))
-                  reload()
-                }}
-                onFailed={setFailure}
-              />
-            ))}
-          </ul>
-          {failure ? (
-            <div className="banner error" role="alert" style={{ marginTop: 12 }}>
-              <WarningIcon />
-              <span>{failure}</span>
-            </div>
-          ) : null}
-          {resource.data.writable && !resource.data.exam.published ? (
-            <div className="button-row">
-              <button
-                type="button"
-                className="btn btn-primary grow"
-                disabled={busy}
-                onClick={() => void publish()}
-              >
-                {t('my_exam_publish')}
-              </button>
-            </div>
-          ) : null}
-        </>
-      ) : null}
-      {snack ? <Snackbar text={snack} onDismiss={() => setSnack(null)} /> : null}
+      <MarkSheet
+        rows={exam.rows}
+        total={exam.totalMarks}
+        writable={exam.writable}
+        stale={stale}
+        outlineMissing={outlineMissing}
+        write={(body) => writeMyExamMark(examId, body)}
+        onWritten={reload}
+        footer={
+          exam.writable && !stale ? (
+            <PublishStep
+              rows={exam.rows}
+              published={exam.published}
+              toEnter={null}
+              publish={() => publishMyExam(examId)}
+              onPublished={reload}
+              onRefused={(key) => setOutlineMissing(key === PUBLISH_INCOMPLETE_KEY)}
+            />
+          ) : exam.published ? (
+            <p className="banner">{t('mark_entry_published')}</p>
+          ) : null
+        }
+      />
     </>
   )
 }

@@ -2,18 +2,29 @@
  * The Students tab: every student of this teacher, once, with the
  * batches they sit in [0018]. As `StudentsScreen.kt`.
  *
- * The filter chips and the search go to the server, which answers with
+ * The batch filter and the search go to the server, which answers with
  * the matching list; the client never filters a domain list itself.
+ * What a row says a student owes is the server's `total_outstanding`,
+ * printed as sent: the list decides no fee status of its own [TC-9].
  */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { listBatches } from '../../../api/endpoints'
 import { useDebounced, useResource } from '../../../core/useResource'
 import { useWide } from '../../../core/useWide'
 import { useT } from '../../../i18n/i18n'
 import { initial } from '../../../core/format'
-import { Avatar, EmptyState, ErrorCard, Loading, StaleBanner, TopBar } from '../../../ui/components'
+import {
+  Avatar,
+  EmptyState,
+  ErrorCard,
+  Loading,
+  Snackbar,
+  StaleBanner,
+  TopBar,
+} from '../../../ui/components'
 import { PlusIcon } from '../../../ui/icons'
+import { useFlash } from '../classes/flash'
 import { paths } from '../paths'
 import { listStudents, type StudentFilter } from './api'
 import {
@@ -38,6 +49,13 @@ function PhoneCell({ contact, state }: { contact: string | null; state: LinkStat
       <div className="meta">{t(linkKey(state))}</div>
     </>
   )
+}
+
+/** "Physics A · Chemistry B", or "Not in a batch". */
+function batchNames(s: Student, t: (k: string) => string): string {
+  return s.seats.length === 0
+    ? t('students_not_in_batch')
+    : s.seats.map((seat) => seat.batchName).join(' · ')
 }
 
 /**
@@ -104,9 +122,51 @@ function StudentsTable({ students }: { students: Student[] }) {
   )
 }
 
+/**
+ * The phone form: name, batches and the sign-in state on the left, what
+ * the server says the student owes on the right. The whole row opens the
+ * student.
+ */
+function StudentsRows({ students }: { students: Student[] }) {
+  const { t } = useT()
+  return (
+    <ul className="list card people-list" style={{ padding: 0 }}>
+      {students.map((s) => (
+        <li key={s.id}>
+          <Link to={paths.studentDetail(s.id)} className="row">
+            <Avatar letter={initial(s.name)} />
+            <span className="grow">
+              <span className="title" style={{ display: 'block' }}>
+                {s.name}
+              </span>
+              <span className="meta people-sub">
+                <span>{batchNames(s, t)}</span>
+                {s.studentState === 'pending' ? (
+                  <span>{t('web_people_signin_pending')}</span>
+                ) : null}
+              </span>
+            </span>
+            <span className="end">
+              <span className="amount">{s.totalOutstanding.format()}</span>
+              <span className="meta">{t('web_people_owed_label')}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The batch filter's select value: a batch id, or '' for every batch. */
+function selectedBatch(filter: StudentFilter): string {
+  return filter.kind === 'in-batch' ? filter.batchId : ''
+}
+
 export function StudentsList() {
   const { t } = useT()
   const wide = useWide()
+  const ids = useId()
+  const [flash, dismissFlash] = useFlash()
   const [filter, setFilter] = useState<StudentFilter>({ kind: 'all' })
   const [query, setQuery] = useState('')
   // One request per pause in typing, not per keystroke; the list stays up
@@ -120,18 +180,7 @@ export function StudentsList() {
   )
   const batches = useResource((signal) => listBatches(signal), [])
   const batchList = batches.resource.state === 'loaded' ? batches.resource.data : []
-
-  const chip = (label: string, next: StudentFilter, pressed: boolean, key: string) => (
-    <button
-      key={key}
-      type="button"
-      className="chip chip-filter"
-      aria-pressed={pressed}
-      onClick={() => setFilter(next)}
-    >
-      {label}
-    </button>
-  )
+  const narrowed = filter.kind !== 'all' || searched.trim() !== ''
 
   let body: React.ReactNode
   if (resource.state === 'loading') {
@@ -139,11 +188,18 @@ export function StudentsList() {
   } else if (resource.state === 'failed') {
     body = <ErrorCard title={t('students_error_title')} error={resource.error} onRetry={reload} />
   } else if (resource.data.length === 0) {
-    const narrowed = filter.kind !== 'all' || searched.trim() !== ''
     body = narrowed ? (
       <EmptyState title={t('students_empty_filtered')} />
     ) : (
-      <EmptyState title={t('students_empty_title')} body={t('students_empty_body')} />
+      <EmptyState
+        title={t('students_empty_title')}
+        body={t('web_people_empty_body')}
+        action={
+          <Link to={paths.studentNew()} className="btn btn-primary">
+            {t('students_add')}
+          </Link>
+        }
+      />
     )
   } else {
     body = (
@@ -156,25 +212,11 @@ export function StudentsList() {
             <StudentsTable students={resource.data} />
           </div>
         ) : (
-          <ul className="list card" style={{ padding: 0 }}>
-            {resource.data.map((s) => (
-              <li key={s.id}>
-                <Link to={paths.studentDetail(s.id)} className="row">
-                  <span className="grow">
-                    <span className="title" style={{ display: 'block' }}>
-                      {s.name}
-                    </span>
-                    <span className="meta">
-                      {s.seats.length === 0
-                        ? t('students_not_in_batch')
-                        : s.seats.map((seat) => seat.batchName).join(' · ')}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <StudentsRows students={resource.data} />
         )}
+        <p className="meta" style={{ marginTop: 12 }}>
+          {t('web_people_private_note')}
+        </p>
       </>
     )
   }
@@ -194,32 +236,54 @@ export function StudentsList() {
           ) : null
         }
       />
-      <div className="toolbar" style={{ margin: '0 0 16px' }}>
-        <div className="chips" role="group">
-          {chip(t('students_filter_all'), { kind: 'all' }, filter.kind === 'all', 'all')}
-          {batchList.map((b) =>
-            chip(
-              b.name,
-              { kind: 'in-batch', batchId: b.id },
-              filter.kind === 'in-batch' && filter.batchId === b.id,
-              b.id,
-            ),
-          )}
-          {chip(
-            t('students_filter_unassigned'),
-            { kind: 'unassigned' },
-            filter.kind === 'unassigned',
-            'unassigned',
-          )}
-        </div>
+      <div className="people-toolbar">
+        <label htmlFor={`${ids}-q`} className="visually-hidden">
+          {t('students_search')}
+        </label>
         <input
+          id={`${ids}-q`}
           type="search"
           className="search"
-          aria-label={t('students_search')}
           placeholder={t('students_search')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        <div className="chips" role="group" aria-label={t('web_people_filters')}>
+          {/* One chip for every batch, not one chip per batch: a native
+              select, so arrows and type-ahead work and seven batches never
+              wrap into rows above the list. */}
+          <span className="chip chip-filter chip-select" data-on={filter.kind === 'in-batch'}>
+            <label htmlFor={`${ids}-batch`} className="visually-hidden">
+              {t('web_people_batch_filter')}
+            </label>
+            <select
+              id={`${ids}-batch`}
+              value={selectedBatch(filter)}
+              onChange={(e) =>
+                setFilter(
+                  e.target.value ? { kind: 'in-batch', batchId: e.target.value } : { kind: 'all' },
+                )
+              }
+            >
+              <option value="">{t('web_people_all_batches')}</option>
+              {batchList.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </span>
+          <button
+            type="button"
+            className="chip chip-filter"
+            aria-pressed={filter.kind === 'unassigned'}
+            onClick={() =>
+              setFilter(filter.kind === 'unassigned' ? { kind: 'all' } : { kind: 'unassigned' })
+            }
+          >
+            {t('students_filter_unassigned')}
+          </button>
+        </div>
       </div>
       {body}
       {wide ? null : (
@@ -228,6 +292,7 @@ export function StudentsList() {
           {t('students_add')}
         </Link>
       )}
+      {flash ? <Snackbar text={flash.text} onDismiss={dismissFlash} /> : null}
     </>
   )
 }

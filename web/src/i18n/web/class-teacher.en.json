@@ -1,0 +1,17 @@
+{
+  "web_ct_this_week": "This week",
+  "web_ct_today_heading": "Today · {1}",
+  "web_ct_week_nav": "Week",
+  "web_ct_week_of": "Week",
+  "web_ct_week_range": "{1} – {2}",
+  "web_ct_conflict_body": "Nothing more was sent. Load the record as it is now, then mark the class again.",
+  "web_ct_conflict_reload": "Load the current record",
+  "web_ct_exams_open": "Marks to enter",
+  "web_ct_exams_published": "Published",
+  "web_ct_exams_note": "Students and guardians see published marks on their Progress screen.",
+  "web_ct_pay_basis": "Worked out as",
+  "web_ct_pay_paid": "Paid",
+  "web_ct_pay_left": "Left to pay",
+  "web_ct_pay_payment": "Paid {2} on {1}",
+  "web_ct_pay_note": "The centre records each payment when it pays you."
+}

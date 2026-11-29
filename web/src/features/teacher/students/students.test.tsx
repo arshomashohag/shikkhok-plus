@@ -5,12 +5,10 @@
  */
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { json, renderScreen } from '../../../test/render'
 import { Dues } from '../Dues'
 import { mapBatch } from '../mappers'
-import { AddStudent } from './AddStudent'
 import { FeesTab } from './FeesTab'
 import { NoticesTab } from './NoticesTab'
 import { StudentsTab } from './StudentsTab'
@@ -77,91 +75,7 @@ const noFees = {
 const error = (status: number, code: string, key: string) =>
   json(status, { error: { code, message_key: key, retryable: false } })
 
-describe('Add student (T8)', () => {
-  function renderAdd() {
-    renderScreen(
-      <Routes>
-        <Route path="/batches/:batchId/students/new" element={<AddStudent />} />
-        <Route path="/batches/:batchId" element={<p>batch screen</p>} />
-      </Routes>,
-      '/batches/b1/students/new',
-    )
-  }
-
-  it('keeps the batch fee by default and sends the normalised numbers', async () => {
-    api((m, u) => {
-      if (u.endsWith('/v1/batches') && m === 'GET') return json(200, [batch])
-      if (u.endsWith('/roster')) return json(200, [seat('e1', 'Tasnim')])
-      if (u.endsWith('/enrollments') && m === 'POST') return json(201, seat('e2', 'Rafsan'))
-    })
-    renderAdd()
-    await userEvent.type(await screen.findByLabelText("Student's phone"), '01711-845220')
-    await userEvent.type(screen.getByLabelText('Student name'), 'Rafsan')
-    await userEvent.type(screen.getByLabelText('Guardian phone (optional)'), '+8801913554108')
-    expect(screen.getByRole('switch')).toBeChecked()
-    expect(screen.getByText('Batch fee · ৳1,200')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Fee for this student (optional)')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Add student' }))
-    await screen.findByText('batch screen')
-    expect(bodyOf(calls('POST', '/enrollments')[0]!)).toEqual({
-      display_name: 'Rafsan',
-      student_phone: '01711845220',
-      guardian_phone: '01913554108',
-      fee_amount: null,
-      client_mutation_id: expect.any(String),
-    })
-  })
-
-  it('asks for a different fee only when the toggle is off, as a money string', async () => {
-    api((m, u) => {
-      if (u.endsWith('/v1/batches') && m === 'GET') return json(200, [batch])
-      if (u.endsWith('/roster')) return json(200, [])
-      if (u.endsWith('/enrollments') && m === 'POST') return json(201, seat('e2', 'Rafsan'))
-    })
-    renderAdd()
-    await userEvent.type(await screen.findByLabelText("Student's phone"), '01711845220')
-    await userEvent.type(screen.getByLabelText('Student name'), 'Rafsan')
-    await userEvent.click(screen.getByRole('switch'))
-    const fee = screen.getByLabelText('Fee for this student (optional)')
-    await userEvent.type(fee, '1,000.5')
-    await userEvent.click(screen.getByRole('button', { name: 'Save & add next' }))
-    // Stays open, says how many were added, and clears for the next one.
-    expect(await screen.findByText(/1 added so far/)).toBeInTheDocument()
-    expect(screen.getByLabelText("Student's phone")).toHaveValue('')
-    expect(bodyOf(calls('POST', '/enrollments')[0]!)).toMatchObject({ fee_amount: '1000.50' })
-  })
-
-  it('holds Save until the phone is a mobile number, and says how many digits it has', async () => {
-    api((m, u) => {
-      if (u.endsWith('/v1/batches') && m === 'GET') return json(200, [batch])
-      if (u.endsWith('/roster')) return json(200, [seat('e1', 'Jannatul Ferdous')])
-    })
-    renderAdd()
-    await userEvent.type(await screen.findByLabelText("Student's phone"), '0181920773')
-    await userEvent.type(screen.getByLabelText('Student name'), 'jannatul ferdous')
-    expect(screen.getByText(/This one has 10/)).toBeInTheDocument()
-    expect(screen.getByText(/Jannatul Ferdous is already in this batch/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add student' })).toBeDisabled()
-  })
-
-  it('shows the server’s refusal in its own words', async () => {
-    api((m, u) => {
-      if (u.endsWith('/v1/batches') && m === 'GET') return json(200, [batch])
-      if (u.endsWith('/roster')) return json(200, [])
-      if (u.endsWith('/enrollments'))
-        return error(409, 'CONFLICT', 'enrollment.student_already_in_batch')
-    })
-    renderAdd()
-    await userEvent.type(await screen.findByLabelText("Student's phone"), '01711845220')
-    await userEvent.type(screen.getByLabelText('Student name'), 'Rafsan')
-    await userEvent.click(screen.getByRole('button', { name: 'Add student' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This student is already in this batch.',
-    )
-  })
-})
-
-describe('emails on the roster and the quick-add [W7 steps 7–8]', () => {
+describe('emails on the roster [W7 steps 7–8]', () => {
   const props = { batchId: 'b1', batch: mapBatch(batch), reloadBatch: () => undefined }
 
   it('a declined seat with no phone is named by the guardian email', async () => {
@@ -202,22 +116,6 @@ describe('emails on the roster and the quick-add [W7 steps 7–8]', () => {
         name: 'Actions for Declined seat (no number recorded)',
       }),
     ).toBeInTheDocument()
-  })
-
-  it('the quick-add links to the full form, this batch chosen, to record by email', async () => {
-    api((m, u) => {
-      if (u.endsWith('/v1/batches') && m === 'GET') return json(200, [batch])
-      if (u.endsWith('/roster')) return json(200, [])
-    })
-    renderScreen(
-      <Routes>
-        <Route path="/batches/:batchId/students/new" element={<AddStudent />} />
-      </Routes>,
-      '/batches/b1/students/new',
-    )
-    const link = await screen.findByTestId('add-by-email')
-    expect(link).toHaveTextContent('Record by email instead')
-    expect(link).toHaveAttribute('href', '/students/new?batch=b1')
   })
 })
 

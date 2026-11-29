@@ -23,7 +23,7 @@ import {
   type Student,
   type StudentFields,
 } from './mappers'
-import { NewStudent } from './NewStudent'
+import { NewStudent, StudentAddRedirect } from './NewStudent'
 import { PickStudents } from './PickStudents'
 import { StudentDetail } from './StudentDetail'
 import { StudentsList } from './StudentsList'
@@ -195,8 +195,9 @@ describe('Add student', () => {
     await userEvent.type(await screen.findByLabelText('Student name'), 'Rafiq')
     // Opened from Physics A's roster, so Physics A starts chosen.
     expect(screen.getByLabelText('Fee in Physics A (optional)')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Add to batches/ }))
-    await userEvent.click(screen.getByRole('option', { name: /Chemistry B/ }))
+    // A plain checkbox list: Physics A starts ticked, Chemistry B is one tap.
+    expect(screen.getByRole('checkbox', { name: /Physics A/ })).toBeChecked()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Chemistry B/ }))
     await userEvent.type(screen.getByLabelText('Fee in Chemistry B (optional)'), '900')
     await userEvent.click(screen.getByRole('button', { name: 'Add student' }))
     await waitFor(() => expect(calls('POST', '/v1/students')).toHaveLength(1))
@@ -248,9 +249,12 @@ describe('Student detail', () => {
 
   it('offers removal only when the server says it would succeed [D4]', async () => {
     renderDetail(student('s1', 'Rafiq', [seat('b1', 'Physics A')]))
-    expect(await screen.findByText(/must leave every batch and owe nothing/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Remove student' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Leave batch' })).toBeInTheDocument()
+    const why = await screen.findByText(/must leave every batch and owe nothing/)
+    // Disabled, with the reason it is disabled read as its description.
+    const remove = screen.getByRole('button', { name: 'Remove student' })
+    expect(remove).toBeDisabled()
+    expect(remove).toHaveAttribute('aria-describedby', why.id)
+    expect(screen.getByRole('button', { name: 'Leave batch: Physics A' })).toBeInTheDocument()
   })
 
   describe('removing a place asks first, as the Students tab does [UX-8]', () => {
@@ -318,11 +322,16 @@ describe('Student detail', () => {
 
   it('adds the student to a batch they are not in', async () => {
     renderDetail(student('s1', 'Rafiq', [seat('b1', 'Physics A')]))
-    const select = await screen.findByLabelText('Add to another batch')
+    const select = await screen.findByLabelText('Batch')
     expect(screen.queryByRole('option', { name: /Physics A/ })).toBeNull()
     await userEvent.selectOptions(select, 'b2')
+    // Choosing writes nothing: a keyboard user arrowing through the
+    // options must not enrol the student in each batch they pass.
+    expect(calls('POST', '/enrollments')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Add to batch' }))
     await waitFor(() => expect(calls('POST', '/enrollments')).toHaveLength(1))
     expect(bodyOf(calls('POST', '/enrollments')[0]!)).toEqual({ batch_id: 'b2' })
+    expect(await screen.findByText(/Added to Chemistry B/)).toBeInTheDocument()
   })
 })
 
@@ -344,8 +353,15 @@ describe('Roster picker', () => {
       </Routes>,
       '/batches/b1/students/pick',
     )
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Sadia/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add 1' }))
+    const sadia = await screen.findByRole('checkbox', { name: /Sadia/ })
+    expect(screen.getByRole('button', { name: 'Choose students to add' })).toBeDisabled()
+    // "New student" comes before the list, not after it.
+    expect(screen.getByRole('link', { name: /New student/ })).toHaveAttribute(
+      'href',
+      '/students/new?batch=b1',
+    )
+    await userEvent.click(sadia)
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 student' }))
     await screen.findByText('batch screen')
     expect(bodyOf(calls('POST', '/v1/batches/b1/students')[0]!)).toEqual({ student_ids: ['s2'] })
     expect(screen.queryByText('Tanvir')).toBeNull()
@@ -661,6 +677,228 @@ describe('Student detail — contacts and the Edit sheet', () => {
     await waitFor(() => expect(calls('PATCH', '/v1/students/s1')).toHaveLength(2))
     expect(bodyOf(calls('PATCH', '/v1/students/s1')[1]!)).toEqual(
       bodyOf(calls('PATCH', '/v1/students/s1')[0]!),
+    )
+  })
+})
+
+// ------------------------------------------------- redesign v2 [people]
+
+describe('Students list — phone rows (v2)', () => {
+  function serve(rows: unknown[]) {
+    api((_m, u) => {
+      if (u.endsWith('/v1/batches')) return json(200, batches)
+      if (u.includes('/v1/students')) return json(200, rows)
+    })
+  }
+
+  it('shows what the server says each student owes, and the row opens the student', async () => {
+    serve([
+      student('s1', 'Rafiq', [seat('b1', 'Physics A')], {
+        total_outstanding: '3000.00',
+        student_state: 'accepted',
+      }),
+      student('s2', 'Mehedi', []),
+    ])
+    renderScreen(<StudentsList />)
+    const row = await screen.findByRole('link', { name: /Rafiq/ })
+    expect(row).toHaveAttribute('href', '/students/s1')
+    expect(within(row).getByText('৳3,000')).toBeInTheDocument()
+    expect(within(row).queryByText('Sign-in pending')).toBeNull()
+    // Mehedi has not answered the invitation yet.
+    expect(
+      within(screen.getByRole('link', { name: /Mehedi/ })).getByText('Sign-in pending'),
+    ).toBeInTheDocument()
+  })
+
+  it('filters by one batch select, asking the server, with a labelled search', async () => {
+    serve([student('s1', 'Rafiq', [seat('b1', 'Physics A')])])
+    renderScreen(<StudentsList />)
+    await screen.findByText('Rafiq')
+    expect(screen.getByRole('searchbox', { name: 'Search name or phone' })).toBeInTheDocument()
+    const filter = screen.getByRole('combobox', { name: 'Batch' })
+    await waitFor(() =>
+      expect(within(filter).getByRole('option', { name: 'Chemistry B' })).toBeInTheDocument(),
+    )
+    await userEvent.selectOptions(filter, 'b2')
+    await waitFor(() => expect(calls('GET', 'batch_id=b2')).toHaveLength(1))
+    // One chip for every batch, not one chip per batch.
+    expect(screen.queryByRole('button', { name: 'Physics A' })).toBeNull()
+  })
+
+  it('first time: the empty state carries Add student', async () => {
+    serve([])
+    renderScreen(<StudentsList />)
+    expect(await screen.findByText('No students yet')).toBeInTheDocument()
+    const links = screen.getAllByRole('link', { name: 'Add student' })
+    expect(links.every((l) => l.getAttribute('href') === '/students/new')).toBe(true)
+    expect(links.length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe('Add student — one flow (v2)', () => {
+  function serve() {
+    api((m, u, b) => {
+      if (u.endsWith('/v1/batches')) return json(200, batches)
+      if (u.endsWith('/v1/students') && m === 'GET') return json(200, [])
+      if (u.endsWith('/v1/students') && m === 'POST') {
+        const name = (b as { display_name: string }).display_name
+        return json(201, student(`s-${name}`, name, []))
+      }
+    })
+  }
+  function renderNew(path = '/students/new?batch=b1') {
+    renderScreen(
+      <Routes>
+        <Route path="/students/new" element={<NewStudent />} />
+        <Route path="/batches/:batchId" element={<p>batch screen</p>} />
+        <Route path="/students" element={<p>students screen</p>} />
+      </Routes>,
+      path,
+    )
+  }
+
+  it('Save & add next saves, says so, and opens a fresh form with the batch kept', async () => {
+    serve()
+    renderNew()
+    await userEvent.type(await screen.findByLabelText('Student name'), 'Rafiq')
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add next' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Rafiq added. 1 added so far.')
+    expect(screen.getByLabelText('Student name')).toHaveValue('')
+    expect(screen.getByRole('checkbox', { name: /Physics A/ })).toBeChecked()
+    // The name just added is a "same name" hint on the next form.
+    await userEvent.type(screen.getByLabelText('Student name'), 'Rafiq')
+    expect(screen.getByText(/Rafiq is already on your list/)).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Student name'))
+    await userEvent.type(screen.getByLabelText('Student name'), 'Sadia')
+    await userEvent.click(screen.getByRole('button', { name: 'Add student' }))
+    // Save goes back to the roster it came from, never history.back().
+    expect(await screen.findByText('batch screen')).toBeInTheDocument()
+    const posts = calls('POST', '/v1/students').map(bodyOf) as { client_mutation_id: string }[]
+    expect(posts).toHaveLength(2)
+    expect(posts[0]!.client_mutation_id).not.toBe(posts[1]!.client_mutation_id)
+  })
+
+  it('opened from Students, Save returns to Students', async () => {
+    serve()
+    renderNew('/students/new')
+    await userEvent.type(await screen.findByLabelText('Student name'), 'Mehedi')
+    await userEvent.click(screen.getByRole('button', { name: 'Add student' }))
+    expect(await screen.findByText('students screen')).toBeInTheDocument()
+  })
+
+  it('batches are real checkboxes, usable from the keyboard', async () => {
+    serve()
+    renderNew('/students/new')
+    const chemistry = await screen.findByRole('checkbox', { name: /Chemistry B/ })
+    chemistry.focus()
+    await userEvent.keyboard(' ')
+    expect(chemistry).toBeChecked()
+    expect(screen.getByLabelText('Fee in Chemistry B (optional)')).toBeInTheDocument()
+  })
+
+  it('asks before leaving with something typed, and stays on Keep editing', async () => {
+    serve()
+    renderNew()
+    await userEvent.type(await screen.findByLabelText('Student name'), 'Rafiq')
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Discard this student?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
+    expect(screen.getByLabelText('Student name')).toHaveValue('Rafiq')
+    expect(screen.queryByText('batch screen')).toBeNull()
+  })
+
+  it('the old per-batch quick-add link opens this form with that batch ticked', async () => {
+    serve()
+    renderScreen(
+      <Routes>
+        <Route path="/batches/:batchId/students/new" element={<StudentAddRedirect />} />
+        <Route path="/students/new" element={<NewStudent />} />
+      </Routes>,
+      '/batches/b2/students/new',
+    )
+    expect(await screen.findByRole('checkbox', { name: /Chemistry B/ })).toBeChecked()
+  })
+})
+
+describe('Student detail — leaving and removing (v2)', () => {
+  function serve(body: unknown) {
+    api((m, u) => {
+      if (u.endsWith('/v1/batches')) return json(200, batches)
+      if (u.endsWith('/v1/students/s1') && m === 'GET') return json(200, body)
+      if (u.endsWith('/inactive-from') && m === 'PATCH') return json(200, {})
+      if (u.endsWith('/v1/students/s1') && m === 'DELETE')
+        return new Response(null, { status: 204 })
+    })
+    renderScreen(
+      <Routes>
+        <Route path="/students/:studentId" element={<StudentDetail />} />
+        <Route path="/students" element={<p>students screen</p>} />
+      </Routes>,
+      '/students/s1',
+    )
+  }
+
+  it('every seat opens its seat screen', async () => {
+    serve(student('s1', 'Rafiq', [seat('b1', 'Physics A', { outstanding: '1200.00' })]))
+    expect(await screen.findByRole('link', { name: /Physics A/ })).toHaveAttribute(
+      'href',
+      '/seats/e-b1/fees',
+    )
+  })
+
+  it('Leave says what follows, names the verb in red, and Keep sends nothing', async () => {
+    serve(student('s1', 'Rafiq', [seat('b1', 'Physics A', { outstanding: '1200.00' })]))
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave batch: Physics A' }))
+    const dialog = screen.getByRole('dialog', { name: 'Rafiq leaves Physics A?' })
+    expect(dialog).toHaveTextContent('No new fees from today.')
+    expect(dialog).toHaveTextContent('What is already owed stays owed: ৳1,200.')
+    expect(within(dialog).getByRole('button', { name: 'Leave batch' })).toHaveClass(
+      'btn-destructive',
+    )
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep in batch' }))
+    expect(calls('PATCH', '/inactive-from')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Leave batch: Physics A' }))
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave batch' }),
+    )
+    await waitFor(() =>
+      expect(calls('PATCH', '/v1/enrollments/e-b1/inactive-from')).toHaveLength(1),
+    )
+    expect(await screen.findByText(/Left Physics A/)).toBeInTheDocument()
+  })
+
+  it('Remove student confirms with the named verb, then returns to Students', async () => {
+    serve(student('s1', 'Rafiq', [], { is_removable: true }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove student' }))
+    const dialog = screen.getByRole('dialog', { name: 'Remove Rafiq?' })
+    expect(within(dialog).getByRole('button', { name: 'Keep student' })).toHaveFocus()
+    expect(calls('DELETE', '/v1/students/s1')).toHaveLength(0)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove student' }))
+    expect(await screen.findByText('students screen')).toBeInTheDocument()
+  })
+
+  it('shows only what the teacher recorded, and says the profile is private', async () => {
+    serve(student('s1', 'Rafiq', []))
+    expect(await screen.findByText(/own profile stays private to them/)).toBeInTheDocument()
+  })
+})
+
+describe('Pick students — first time (v2)', () => {
+  it('with nobody to pick, offers New student with this batch ticked', async () => {
+    api((_m, u) => {
+      if (u.endsWith('/v1/batches')) return json(200, batches)
+      if (u.includes('exclude_batch_id=b1')) return json(200, [])
+    })
+    renderScreen(
+      <Routes>
+        <Route path="/batches/:batchId/students/pick" element={<PickStudents />} />
+      </Routes>,
+      '/batches/b1/students/pick',
+    )
+    expect(await screen.findByText('No students to pick yet')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'New student' })).toHaveAttribute(
+      'href',
+      '/students/new?batch=b1',
     )
   })
 })
