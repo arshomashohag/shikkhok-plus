@@ -5,7 +5,7 @@
  * the columns a phone has no room for, and Today gains its three figures.
  * Every value shown is the server's, unchanged.
  */
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -205,7 +205,14 @@ describe('Verify on a wide window', () => {
     )
   }
 
-  it('lists the queue beside the chosen payment, moved with the arrow keys', async () => {
+  /** Put focus in the queue, as a click or Tab would. */
+  async function focusQueue() {
+    const queue = await screen.findByRole('listbox', { name: 'Payments to verify' })
+    act(() => queue.focus())
+    return queue
+  }
+
+  it('lists the queue beside the chosen payment, moved with J, K and the arrows while it has focus', async () => {
     wideWindow(true)
     api({
       '/v1/claims/queue': {
@@ -214,25 +221,41 @@ describe('Verify on a wide window', () => {
       },
     })
     renderQueue()
-    const first = await screen.findByRole('button', { name: /Rafsan/ })
-    expect(first).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('article', { name: 'Rafsan' })).toBeInTheDocument()
-    await userEvent.keyboard('{ArrowDown}')
-    expect(screen.getByRole('button', { name: /Sumaiya/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('article', { name: 'Sumaiya' })).toBeInTheDocument()
+    const queue = await focusQueue()
+    // The hint says when the keys work, and the queue is described by it.
+    expect(queue).toHaveAccessibleDescription(/when the queue has focus/)
+    expect(screen.getByRole('option', { name: /Rafsan/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { name: 'Rafsan' })).toBeInTheDocument()
+    await userEvent.keyboard('j')
+    expect(screen.getByRole('option', { name: /Sumaiya/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { name: 'Sumaiya' })).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowUp}')
+    expect(screen.getByRole('option', { name: /Rafsan/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('answers no key pressed outside the queue: there is no page-wide shortcut', async () => {
+    wideWindow(true)
+    api({ '/v1/claims/queue': { pending: [review('s1', 'Rafsan')], decided_recently: [] } })
+    renderQueue()
+    await screen.findByRole('heading', { name: 'Rafsan' })
+    await userEvent.keyboard('a')
+    await userEvent.keyboard('r')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(fetchMock.mock.calls.every(([u]) => !(u as string).includes('/approval'))).toBe(true)
   })
 
   it('R opens the rejection of the chosen payment; it never rejects from the list', async () => {
     wideWindow(true)
     api({ '/v1/claims/queue': { pending: [review('s1', 'Rafsan')], decided_recently: [] } })
     renderQueue()
-    await screen.findByRole('article', { name: 'Rafsan' })
+    await focusQueue()
     await userEvent.keyboard('r')
-    expect(await screen.findByText('opened payment')).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', { name: 'Reject this payment?' })
+    expect(within(dialog).getByRole('button', { name: 'Reject payment' })).toBeInTheDocument()
     expect(fetchMock.mock.calls.every(([u]) => !(u as string).includes('/rejection'))).toBe(true)
   })
 
-  it('A approves in one tap only what matches and is new', async () => {
+  it('A approves in one tap only what matches and is new, then returns focus to the queue', async () => {
     wideWindow(true)
     fetchMock.mockImplementation(async (url: string) =>
       url.endsWith('/approval')
@@ -240,14 +263,16 @@ describe('Verify on a wide window', () => {
         : json(200, { pending: [review('s1', 'Rafsan')], decided_recently: [] }),
     )
     renderQueue()
-    await screen.findByRole('article', { name: 'Rafsan' })
+    const queue = await focusQueue()
     await userEvent.keyboard('a')
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([u]) => (u as string).endsWith('/s1/approval'))).toBe(true),
     )
+    expect(await screen.findByText('Approved ৳1,200 for Rafsan · Oct 2026')).toBeInTheDocument()
+    await waitFor(() => expect(queue).toHaveFocus())
   })
 
-  it('A on a short payment opens it instead of approving', async () => {
+  it('A on a short payment opens the approve-part sheet instead of approving', async () => {
     wideWindow(true)
     api({
       '/v1/claims/queue': {
@@ -262,9 +287,44 @@ describe('Verify on a wide window', () => {
       },
     })
     renderQueue()
-    await screen.findByRole('article', { name: 'Rafsan' })
+    expect(await screen.findByRole('button', { name: 'Approve part ৳800…' })).toBeInTheDocument()
+    await focusQueue()
     await userEvent.keyboard('a')
-    expect(await screen.findByText('opened payment')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('dialog', { name: 'Approve ৳800 of ৳1,200' }),
+    ).toBeInTheDocument()
+    expect(fetchMock.mock.calls.every(([u]) => !(u as string).includes('/approval'))).toBe(true)
+  })
+
+  it('A on a reused transaction ID asks first, and the filled button rejects', async () => {
+    wideWindow(true)
+    api({
+      '/v1/claims/queue': {
+        pending: [
+          review('s1', 'Rafsan', {
+            duplicate_of: {
+              submission_id: 's0',
+              display_name: 'Sakib',
+              amount: '1200.00',
+              status: 'approved',
+              decided_at: null,
+            },
+          }),
+        ],
+        decided_recently: [],
+      },
+    })
+    renderQueue()
+    expect(await screen.findByRole('button', { name: 'Reject as duplicate…' })).toHaveClass(
+      'btn-destructive',
+    )
+    expect(screen.getByRole('button', { name: 'Approve anyway ৳1,200…' })).toHaveClass(
+      'btn-outline',
+    )
+    await focusQueue()
+    await userEvent.keyboard('a')
+    const ask = await screen.findByRole('dialog', { name: 'Approve a reused TrxID?' })
+    expect(within(ask).getByRole('button', { name: 'Go back' })).toHaveFocus()
     expect(fetchMock.mock.calls.every(([u]) => !(u as string).includes('/approval'))).toBe(true)
   })
 })

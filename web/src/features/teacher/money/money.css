@@ -236,3 +236,144 @@
 .money-record-open {
   margin-top: var(--s3);
 }
+
+/* ------------------------------------------------- v2: deciding a payment */
+
+/* The match checks, before the details. */
+.money-checks h2,
+.money-checks h3 {
+  margin: 0;
+}
+.money-check-list {
+  list-style: none;
+  margin: var(--s2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.money-check-list li {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+}
+.money-check-list li > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.money-check-list p {
+  margin: 0;
+}
+.money-check-list .ok > svg {
+  color: var(--on-paid-container);
+}
+.money-check-list .warn > svg {
+  color: var(--on-partial-container);
+}
+.money-check-list .bad > svg,
+.money-check-list .bad .title {
+  color: var(--on-overdue-container);
+}
+
+/* The decision buttons under a payment: the filled one first, full width. */
+.money-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.money-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.money-actions-row > .btn {
+  flex: 1 1 140px;
+  width: auto;
+}
+
+/* A phone's queue card. */
+.vcard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  border: 1px solid var(--divider);
+}
+.vcard.flagged {
+  border-color: var(--on-overdue-container);
+}
+.vcard-head {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+}
+.vcard-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.vcard-head .end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.vcard-check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.vcard-check.ok {
+  color: var(--on-paid-container);
+}
+.vcard-check.warn {
+  color: var(--on-overdue-container);
+}
+.vcard-actions {
+  margin-top: 0;
+}
+
+/* The wide queue: a listbox the keys belong to while it has focus. */
+.queue-hint {
+  margin: 0 0 var(--s2);
+}
+.queue-list:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.queue-item[aria-selected='true'] {
+  border-left-color: var(--primary);
+  background: var(--info-container);
+}
+.queue-item .danger {
+  color: var(--on-overdue-container);
+}
+.review-head {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+}
+.review-head h2 {
+  margin: 0;
+}
+.review-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.review-head .end {
+  text-align: right;
+}
+.review-detail .money-checks {
+  margin-top: var(--s4);
+  padding: 0;
+}
+.review-actions {
+  flex-wrap: wrap;
+}
+.review-actions .btn-money {
+  width: auto;
+  flex: 1 1 220px;
+}
+.decided-toggle {
+  justify-content: space-between;
+}

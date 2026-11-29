@@ -36,6 +36,21 @@ export function shiftPeriod(period: string, by: number): string {
   return `${year}-${String(month).padStart(2, '0')}`
 }
 
+/**
+ * Today's date in Dhaka, `YYYY-MM-DD`. A form's default date comes from
+ * here, never from `toISOString()`, which is UTC and so reads yesterday
+ * between midnight and 6 am in Bangladesh.
+ */
+export function dhakaToday(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(now)
+}
+
+/** A `YYYY-MM-DD` date moved by whole days. Calendar arithmetic, not money. */
+export function shiftDay(isoDate: string, by: number): string {
+  const [y = 1970, m = 1, d = 1] = isoDate.split('-').map((n) => Number.parseInt(n, 10))
+  return new Date(Date.UTC(y, m - 1, d + by)).toISOString().slice(0, 10)
+}
+
 /** Whether a string is a `YYYY-MM` period the API will accept. */
 export function isPeriod(value: string): boolean {
   return /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(value)

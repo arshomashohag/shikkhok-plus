@@ -7,11 +7,12 @@
  */
 import { useId, useState } from 'react'
 import type { Schemas } from '../../../api/endpoints'
-import { formatMonth } from '../../../core/format'
+import { formatMonthYear } from '../../../core/format'
 import { useT } from '../../../i18n/i18n'
 import { Sheet } from '../../../ui/components'
 import { WarningIcon } from '../../../ui/icons'
 import type { PaymentReview } from '../mappers'
+import { coveredMonths } from './decide'
 import {
   REVIEW_NOTE_MAX,
   sheetBody,
@@ -45,6 +46,8 @@ export function ApprovalSheet({
   const body = sheetBody(review, input, correcting)
   const amountId = useId()
   const difference = state.shownDifference?.format() ?? null
+  // Anything changed from how the sheet opened is the teacher's typing.
+  const dirty = JSON.stringify(input) !== JSON.stringify(initial)
 
   const comparison =
     state.side === 'exact'
@@ -79,6 +82,7 @@ export function ApprovalSheet({
       }
       subtitle={t('verify_sheet_sub', review.batchName)}
       onClose={onClose}
+      dirty={dirty}
     >
       {errorText ? (
         <div className="banner error" role="alert">
@@ -90,7 +94,7 @@ export function ApprovalSheet({
       <dl className="money-lines">
         {review.children.map((c) => (
           <div key={c.enrollmentId}>
-            <dt>{t('verify_child_line', c.displayName, formatMonth(c.period, lang))}</dt>
+            <dt>{t('verify_child_line', c.displayName, formatMonthYear(c.period, lang))}</dt>
             <dd className="amount">{c.owed.format()}</dd>
           </div>
         ))}
@@ -111,19 +115,33 @@ export function ApprovalSheet({
             value={input.typed}
             onChange={(e) => setInput((i) => typeAmount(review, i, e.target.value))}
             aria-invalid={input.typed !== '' && state.received === null ? true : undefined}
+            aria-describedby={`${amountId}-state ${amountId}-help`}
           />
         </div>
         {input.typed !== '' && state.received === null ? (
-          <span className="field-error">{t('fee_invalid')}</span>
+          <span className="field-error" id={`${amountId}-state`}>
+            {t('fee_invalid')}
+          </span>
         ) : comparison ? (
-          <span className={state.side === 'exact' ? 'meta accent' : 'meta danger'}>
+          <span
+            id={`${amountId}-state`}
+            className={state.side === 'exact' ? 'meta accent' : 'meta danger'}
+          >
             {comparison}
           </span>
         ) : null}
+        <span className="help" id={`${amountId}-help`}>
+          {t('web_verify_received_help', review.totalAmount.format())}
+        </span>
       </div>
 
       {state.needsDisposition ? (
-        <DispositionChoice value={input.disposition} difference={difference} onChoose={choose} />
+        <DispositionChoice
+          value={input.disposition}
+          difference={difference}
+          months={coveredMonths(review, lang)}
+          onChoose={choose}
+        />
       ) : null}
 
       {state.needsChild ? (
@@ -159,10 +177,14 @@ export function ApprovalSheet({
         <label htmlFor={`${amountId}-note`}>{t('verify_note_to_them')}</label>
         <textarea
           id={`${amountId}-note`}
+          aria-describedby={`${amountId}-note-help`}
           maxLength={REVIEW_NOTE_MAX}
           value={input.note}
           onChange={(e) => setInput((i) => ({ ...i, note: e.target.value }))}
         />
+        <span className="help" id={`${amountId}-note-help`}>
+          {t('verify_reject_reason_count', input.note.length, REVIEW_NOTE_MAX)}
+        </span>
       </div>
 
       <div className="button-row">
@@ -183,26 +205,44 @@ export function ApprovalSheet({
 }
 
 /**
- * Carry forward or waive: the question a short amount must answer [BR5.4].
+ * Keep it owed or waive: the question a short amount must answer [BR5.4].
  * Neither is preselected, because the two have opposite consequences for
  * the family. Shared by this sheet and the "Record payment" sheet, so the
  * teacher reads the same choice in the same words on both.
+ *
+ * The words are the server's rule (`app/fees/verification.py`): keeping
+ * it owed writes nothing and leaves each month's shortfall on that month,
+ * settled oldest first by the next payment; waiving forgives the
+ * shortfall in every unpaid month, each on its own month. The amount is
+ * named only when the server has said what it is.
  */
 export function DispositionChoice({
   value,
   difference,
+  months,
   onChoose,
 }: {
   value: Disposition | null
   /** The shortfall in words, when the server has said what it is. */
   difference: string | null
+  /** The unpaid months it applies to, with their years, when known. */
+  months?: string
   onChoose: (disposition: Disposition) => void
 }) {
   const { t } = useT()
   const name = useId()
+  const waive = difference
+    ? months
+      ? t('web_money_waive_amount_months', difference, months)
+      : t('web_money_waive_amount', difference)
+    : months
+      ? t('web_money_waive_months', months)
+      : t('web_money_waive')
   return (
     <fieldset className="field">
-      <legend className="visually-hidden">{t('fees_verification_disposition_required')}</legend>
+      <legend>
+        {difference ? t('web_money_still_owed_amount', difference) : t('web_money_still_owed')}
+      </legend>
       <label className="choice">
         <input
           type="radio"
@@ -211,7 +251,7 @@ export function DispositionChoice({
           onChange={() => onChoose('carried')}
         />
         <span>
-          <span className="title">{t('verify_carry_forward')}</span>
+          <span className="title">{t('web_money_keep_owed')}</span>
           <br />
           <span className="meta">
             {difference
@@ -228,9 +268,9 @@ export function DispositionChoice({
           onChange={() => onChoose('waived')}
         />
         <span>
-          <span className="title">{t('verify_waive')}</span>
+          <span className="title">{waive}</span>
           <br />
-          <span className="meta">{t('verify_waive_body')}</span>
+          <span className="meta">{t('web_money_waive_body')}</span>
         </span>
       </label>
     </fieldset>

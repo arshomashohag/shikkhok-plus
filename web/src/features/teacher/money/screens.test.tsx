@@ -159,13 +159,13 @@ describe('SeatFees', () => {
     const amount = within(sheet).getByLabelText('Amount you received')
     expect(amount).toHaveValue('1500')
     expect(within(sheet).getByLabelText('Received as')).toHaveValue('cash')
-    expect(within(sheet).queryByText('Carry forward')).toBeNull()
+    expect(within(sheet).queryByText('Keep it owed')).toBeNull()
 
     await userEvent.clear(amount)
     await userEvent.type(amount, '1000')
     const confirm = within(sheet).getByRole('button', { name: 'Record ৳1,000' })
     expect(confirm).toBeDisabled()
-    await userEvent.click(within(sheet).getByText('Carry forward'))
+    await userEvent.click(within(sheet).getByText('Keep it owed'))
     await userEvent.type(
       within(sheet).getByLabelText('Note to the family (optional)'),
       'Rest later',
