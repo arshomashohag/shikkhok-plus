@@ -1,26 +1,36 @@
 /**
- * Results (`/exams/:examId/results`): a marked exam, read-only, for
- * review before publishing and for checking after. Each recorded result
- * opens its history; corrections are made on the marks screen, which this
- * links to for the whole exam or one student.
+ * Results (`/exams/:examId/results`): a marked exam, for review before
+ * publishing and for checking after. Each recorded result opens its
+ * history, and each row has its own Correct, which opens a sheet for that
+ * one student's mark; the whole exam can still be opened on the marks
+ * screen.
  *
  * What it shows is the server's: each seat's state and mark, whether the
- * exam is published, and whether it is still writable. No average or
- * rank is worked out here; families see those on their marksheet, which
- * the server computes.
+ * exam is published, and whether it is still writable. No average, high,
+ * low or distribution is worked out here: the results response carries
+ * none, and the client never computes one.
  */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import type { Schemas } from '../../../api/endpoints'
+import { ApiError } from '../../../api/errors'
 import { formatMark, formatShortDate } from '../../../core/format'
 import { useResource } from '../../../core/useResource'
 import { useT } from '../../../i18n/i18n'
 import { useInCentre } from '../../../session/useInCentre'
 import { ExaminerControl } from './Examiner'
-import { EmptyState, ErrorCard, Loading, StaleBanner, TopBar } from '../../../ui/components'
+import { EmptyState, ErrorCard, Loading, Sheet, StaleBanner, TopBar } from '../../../ui/components'
 import { paths } from '../paths'
-import { readResults } from './api'
-import { mapResults, progressOf, rollLabel, STATE_KEYS, type ResultRow } from './mappers'
-import { CancelExam, HistorySheet, PublishBar } from './parts'
+import { publishExam, readResults, writeMark } from './api'
+import {
+  cleanTyped,
+  mapResults,
+  progressOf,
+  STATE_KEYS,
+  typedMark,
+  type ResultRow,
+} from './mappers'
+import { CancelExam, HistorySheet, ownerHistory, PublishStep } from './parts'
 
 export function ExamResults() {
   const { examId = '' } = useParams()
@@ -31,6 +41,7 @@ export function ExamResults() {
     [examId],
   )
   const [historyFor, setHistoryFor] = useState<ResultRow | null>(null)
+  const [correcting, setCorrecting] = useState<ResultRow | null>(null)
 
   if (resource.state === 'loading') {
     return (
@@ -55,10 +66,11 @@ export function ExamResults() {
   return (
     <>
       <TopBar
-        title={`${results.exam.title} · ${t('batch_exam_out_of', results.exam.totalMarks)}`}
+        title={t('web_exams_results_title', results.exam.title)}
         subtitle={[
           results.exam.subjectName,
           formatShortDate(results.exam.date, lang),
+          t('batch_exam_out_of', results.exam.totalMarks),
           of > 0 ? t('exam_entered_count', done, of) : null,
         ]
           .filter(Boolean)
@@ -86,11 +98,20 @@ export function ExamResults() {
         <EmptyState title={t('mark_entry_empty_title')} body={t('mark_entry_empty_body')} />
       ) : (
         <>
-          {fresh ? <PublishBar results={results} onPublished={reload} /> : null}
-          <ul className="card flush list mark-list">
-            {results.rows.map((row, index) => (
+          {fresh && results.writable ? (
+            <PublishStep
+              rows={results.rows}
+              published={results.exam.published}
+              toEnter={results.toEnter}
+              publish={() => publishExam(examId)}
+              onPublished={reload}
+            />
+          ) : results.exam.published ? (
+            <p className="banner">{t('mark_entry_published')}</p>
+          ) : null}
+          <ul className="card flush list mark-list" aria-label={t('web_marks_list_label')}>
+            {results.rows.map((row) => (
               <li key={row.enrollmentId} className="mark-row">
-                <span className="mark-roll">{rollLabel(index)}</span>
                 <span className="mark-name">{row.displayName}</span>
                 <span className="mark-value">
                   {row.marks !== null ? (
@@ -118,18 +139,21 @@ export function ExamResults() {
                     </button>
                   ) : null}
                   {row.editable && fresh ? (
-                    <Link
+                    <button
+                      type="button"
                       className="btn btn-text btn-small"
-                      to={`${paths.examMarks(examId)}?seat=${encodeURIComponent(row.enrollmentId)}`}
+                      aria-haspopup="dialog"
+                      onClick={() => setCorrecting(row)}
                       aria-label={`${t('web_exams_correct_one')} · ${row.displayName}`}
                     >
                       {t('web_exams_correct_one')}
-                    </Link>
+                    </button>
                   ) : null}
                 </span>
               </li>
             ))}
           </ul>
+          {results.exam.published ? <p className="meta">{t('web_exams_correct_note')}</p> : null}
           {results.writable && fresh ? (
             <div className="button-row">
               <Link className="btn btn-tonal grow" to={paths.examMarks(examId)}>
@@ -140,8 +164,127 @@ export function ExamResults() {
         </>
       )}
       {historyFor ? (
-        <HistorySheet examId={examId} row={historyFor} onClose={() => setHistoryFor(null)} />
+        <HistorySheet
+          row={historyFor}
+          load={ownerHistory(examId, historyFor.enrollmentId)}
+          onClose={() => setHistoryFor(null)}
+        />
+      ) : null}
+      {correcting ? (
+        <CorrectSheet
+          row={correcting}
+          total={results.exam.totalMarks}
+          published={results.exam.published}
+          write={(body) => writeMark(examId, body)}
+          onClose={() => setCorrecting(null)}
+          onSaved={() => {
+            setCorrecting(null)
+            reload()
+          }}
+        />
       ) : null}
     </>
+  )
+}
+
+/**
+ * Correct one student's mark: a new number, or Absent. Nothing is sent
+ * until Save correction; the old mark stays in the history, which the
+ * server keeps. The marks API takes no reason, so none is asked for.
+ */
+function CorrectSheet({
+  row,
+  total,
+  published,
+  write,
+  onClose,
+  onSaved,
+}: {
+  row: ResultRow
+  total: number
+  published: boolean
+  write: (body: Schemas['MarkWriteRequest']) => Promise<unknown>
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const { t, message } = useT()
+  const id = useId()
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const mark = typedMark(typed)
+  const now =
+    row.marks !== null
+      ? `${formatMark(row.marks)} ${t('mark_entry_out_of', total)}`
+      : t(STATE_KEYS[row.state])
+
+  async function save(body: Pick<Schemas['MarkWriteRequest'], 'result_state' | 'marks'>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await write({ enrollment_id: row.enrollmentId, ...body })
+      onSaved()
+    } catch (e) {
+      setError(
+        e instanceof ApiError && !e.offline
+          ? message(e.messageKey, e.details)
+          : t('web_marks_not_saved_offline'),
+      )
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet
+      title={t('web_exams_correct_title', row.displayName)}
+      subtitle={t('web_exams_correct_now', now)}
+      onClose={onClose}
+      dirty={typed !== ''}
+    >
+      <div className="field">
+        <label htmlFor={`${id}-mark`}>{t('web_exams_correct_new')}</label>
+        <input
+          id={`${id}-mark`}
+          inputMode="decimal"
+          autoComplete="off"
+          value={typed}
+          onChange={(e) => setTyped(cleanTyped(e.target.value))}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={`${id}-help${error ? ` ${id}-error` : ''}`}
+        />
+        <span className="help" id={`${id}-help`}>
+          {t('web_exams_correct_out_of', total)}
+        </span>
+        {error ? (
+          <span className="field-error" id={`${id}-error`} role="alert">
+            {error}
+          </span>
+        ) : null}
+      </div>
+      {published ? <p className="banner">{t('web_exams_correct_note')}</p> : null}
+      <div className="button-row">
+        <button
+          type="button"
+          className="btn btn-primary btn-money"
+          disabled={busy || mark === null}
+          onClick={() => mark !== null && void save({ result_state: 'marked', marks: mark })}
+        >
+          {t('web_exams_correct_save')}
+        </button>
+        {row.state !== 'absent' ? (
+          <button
+            type="button"
+            className="btn btn-outline btn-money"
+            disabled={busy}
+            onClick={() => void save({ result_state: 'absent', marks: null })}
+          >
+            {t('web_exams_correct_absent')}
+          </button>
+        ) : null}
+        <button type="button" className="btn btn-text btn-money" onClick={onClose}>
+          {t('web_exams_correct_keep', now)}
+        </button>
+      </div>
+    </Sheet>
   )
 }
