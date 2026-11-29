@@ -6,8 +6,10 @@
  * board draws: names still show when fee status could not load, and fee
  * status is hidden rather than shown out of date.
  *
- * Seat actions follow `StudentsTab.kt`: tap a student to open Fee history,
- * Mark inactive and — only where the server says `is_removable` — Remove.
+ * Every row opens the seat (its fee history, where a payment is recorded).
+ * The other seat actions follow `StudentsTab.kt` and sit behind the row's
+ * "⋯": Mark inactive and — only where the server says `is_removable` —
+ * Remove.
  * A declined seat (usually a mistyped number) shows its actions at once.
  * A removal the server refuses comes back with a code naming the remedy,
  * and the refusal offers exactly that remedy.
@@ -29,7 +31,7 @@ import {
   Sheet,
   Snackbar,
 } from '../../../ui/components'
-import { PlusIcon } from '../../../ui/icons'
+import { MoreIcon, PlusIcon } from '../../../ui/icons'
 import type { BatchTabProps } from '../area'
 import { paths, seatState } from '../paths'
 import { removeEnrollment, setInactiveFrom } from './api'
@@ -171,7 +173,7 @@ export function StudentsTab({ batchId, batch }: BatchTabProps) {
         {wide ? (
           <section className="card flush">
             <div className="panel-head">
-              <h2>{batch?.name ?? ''}</h2>
+              <h2>{t('web_students_count', seats.length)}</h2>
               <Link to={addLink} className="btn btn-primary btn-small">
                 <PlusIcon />
                 {t('batch_add_student')}
@@ -192,7 +194,18 @@ export function StudentsTab({ batchId, batch }: BatchTabProps) {
                 <tbody>
                   {seats.map((seat) => (
                     <tr key={seat.enrollmentId}>
-                      <td className="title">{label(seat)}</td>
+                      <td className="title">
+                        {seat.declined ? (
+                          label(seat)
+                        ) : (
+                          <Link
+                            to={paths.seatFees(seat.enrollmentId)}
+                            state={seatState(seat.displayName, batch?.name)}
+                          >
+                            {label(seat)}
+                          </Link>
+                        )}
+                      </td>
                       <td>
                         <span className={seat.declined ? 'meta danger' : 'meta'}>
                           {seatLine(seat, formatPhone)
@@ -213,15 +226,6 @@ export function StudentsTab({ batchId, batch }: BatchTabProps) {
                       <td className="num">
                         {actionable ? (
                           <span className="row-actions">
-                            {!seat.declined ? (
-                              <Link
-                                className="btn btn-text btn-small"
-                                to={paths.seatFees(seat.enrollmentId)}
-                                state={seatState(seat.displayName, batch?.name)}
-                              >
-                                {t('batch_fee_history')}
-                              </Link>
-                            ) : null}
                             {!seat.declined && seat.inactiveFrom === null ? (
                               <button
                                 type="button"
@@ -250,51 +254,65 @@ export function StudentsTab({ batchId, batch }: BatchTabProps) {
             </div>
           </section>
         ) : (
-          <ul className="card flush list">
+          <ul className="card flush list has-fab">
             {seats.map((seat) => {
               const expanded = seat.declined || open === seat.enrollmentId
               const line = seatLine(seat, formatPhone)
                 .map(([key, ...args]) => t(key, ...args))
                 .join(' · ')
+              const canInactive = !seat.declined && seat.inactiveFrom === null
+              const hasActions = seat.declined || canInactive || seat.isRemovable
+              const content = (
+                <>
+                  <span className="grow">
+                    <span className="title" style={{ display: 'block' }}>
+                      {label(seat)}
+                    </span>
+                    <span className={seat.declined ? 'meta danger' : 'meta'}>{line}</span>
+                  </span>
+                  {seat.declined ? (
+                    <span className="chip chip-due">{t('batch_declined')}</span>
+                  ) : seat.chip && !feesError ? (
+                    <FeeChip chip={seat.chip} />
+                  ) : null}
+                </>
+              )
               return (
                 <li key={seat.enrollmentId} className="seat">
-                  <button
-                    type="button"
-                    className="row"
-                    aria-expanded={expanded}
-                    aria-label={t('web_students_actions_for', label(seat))}
-                    onClick={() =>
-                      seat.declined ||
-                      setOpen((cur) => (cur === seat.enrollmentId ? null : seat.enrollmentId))
-                    }
-                  >
-                    <span className="grow">
-                      <span className="title" style={{ display: 'block' }}>
-                        {label(seat)}
-                      </span>
-                      <span className={seat.declined ? 'meta danger' : 'meta'}>{line}</span>
-                    </span>
+                  <div className="seat-line">
                     {seat.declined ? (
-                      <span className="chip chip-due">{t('batch_declined')}</span>
-                    ) : seat.chip && !feesError ? (
-                      <FeeChip chip={seat.chip} />
+                      <div className="row seat-main">{content}</div>
+                    ) : (
+                      // The whole row opens the seat: fee history, record a payment.
+                      <Link
+                        className="row seat-main"
+                        to={paths.seatFees(seat.enrollmentId)}
+                        state={seatState(seat.displayName, batch?.name)}
+                      >
+                        {content}
+                      </Link>
+                    )}
+                    {actionable && hasActions ? (
+                      <button
+                        type="button"
+                        className="icon-btn seat-more"
+                        aria-expanded={expanded}
+                        aria-label={t('web_students_actions_for', label(seat))}
+                        onClick={() =>
+                          seat.declined ||
+                          setOpen((cur) => (cur === seat.enrollmentId ? null : seat.enrollmentId))
+                        }
+                      >
+                        <MoreIcon size={22} />
+                      </button>
                     ) : null}
-                  </button>
+                  </div>
                   {seat.declined ? (
                     <p className="meta seat-help">{t('batch_declined_help')}</p>
                   ) : null}
                   {expanded && actionable ? (
                     <div className="seat-actions">
-                      {!seat.declined ? (
-                        <Link
-                          className="btn btn-text btn-small"
-                          to={paths.seatFees(seat.enrollmentId)}
-                          state={seatState(seat.displayName, batch?.name)}
-                        >
-                          {t('batch_fee_history')}
-                        </Link>
-                      ) : null}
-                      {!seat.declined && seat.inactiveFrom === null ? (
+                      {canInactive ? (
                         <button
                           type="button"
                           className="btn btn-text btn-small"
@@ -319,6 +337,7 @@ export function StudentsTab({ batchId, batch }: BatchTabProps) {
             })}
           </ul>
         )}
+        {actionable ? null : <p className="meta">{t('web_students_actions_offline')}</p>}
         {wide ? null : (
           <Link to={addLink} className="btn btn-primary fab">
             <PlusIcon />
@@ -336,7 +355,8 @@ export function StudentsTab({ batchId, batch }: BatchTabProps) {
         <ConfirmSheet
           title={t('roster_remove_confirm_title')}
           body={t('roster_remove_confirm_body', label(dialog.seat))}
-          confirmLabel={t('roster_remove_confirm')}
+          confirmLabel={t('web_students_remove_confirm')}
+          cancelLabel={t('web_students_keep_seat')}
           busy={busy}
           onConfirm={() => void remove(dialog.seat)}
           onCancel={() => setDialog(null)}

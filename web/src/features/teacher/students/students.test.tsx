@@ -11,6 +11,7 @@ import { json, renderScreen } from '../../../test/render'
 import { Dues } from '../Dues'
 import { mapBatch } from '../mappers'
 import { AddStudent } from './AddStudent'
+import { FeesTab } from './FeesTab'
 import { NoticesTab } from './NoticesTab'
 import { StudentsTab } from './StudentsTab'
 
@@ -231,13 +232,13 @@ describe('Students tab', () => {
     })
     renderScreen(<StudentsTab {...props} />)
     expect(await screen.findByText('1 of 2 accepted.')).toBeInTheDocument()
+    // Every row opens the seat. No child's name in the URL [C-35]: it
+    // travels as navigation state.
+    expect(screen.getByRole('link', { name: /Rafsan/ })).toHaveAttribute('href', '/seats/e2/fees')
     await userEvent.click(screen.getByRole('button', { name: 'Actions for Rafsan' }))
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
-    // No child's name in the URL [C-35]: it travels as navigation state.
-    expect(screen.getByRole('link', { name: 'Fee history' })).toHaveAttribute(
-      'href',
-      '/seats/e2/fees',
-    )
+    // The row and its actions are two controls, never one link twice.
+    expect(screen.queryByRole('link', { name: 'Fee history' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Actions for Tasnim' }))
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
   })
@@ -252,9 +253,10 @@ describe('Students tab', () => {
     renderScreen(<StudentsTab {...props} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for Tasnim' }))
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
-    await userEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }),
-    )
+    const confirm = await screen.findByRole('dialog', { name: 'Remove this place?' })
+    // The safe choice has focus; the destructive one names its verb.
+    expect(within(confirm).getByRole('button', { name: 'Keep student' })).toHaveFocus()
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Remove student' }))
     const refused = await screen.findByRole('dialog', { name: "This place can't be removed" })
     await userEvent.click(within(refused).getByRole('button', { name: 'Mark inactive' }))
     await waitFor(() => expect(calls('PATCH', '/e1/inactive-from')).toHaveLength(1))
@@ -339,25 +341,146 @@ describe('Notices tab', () => {
     renderScreen(<NoticesTab {...props} />)
     expect(await screen.findByText('Bring the worksheet')).toBeInTheDocument()
 
-    await userEvent.type(screen.getByLabelText('Write a notice'), '  Test on Saturday  ')
+    // The composer comes before the list.
+    const composer = screen.getByLabelText('New notice to this batch')
+    expect(
+      composer.compareDocumentPosition(screen.getByText('Bring the worksheet')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    await userEvent.type(composer, '  Test on Saturday  ')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    // A notice reaches every family: Send asks first, showing the text.
+    const ask = await screen.findByRole('dialog', { name: 'Send this notice?' })
+    expect(ask).toHaveTextContent('Test on Saturday')
+    expect(calls('POST', '/announcements')).toHaveLength(0)
+    await userEvent.click(within(ask).getByRole('button', { name: 'Send notice' }))
     await waitFor(() => expect(calls('POST', '/announcements')).toHaveLength(1))
     expect(bodyOf(calls('POST', '/announcements')[0]!)).toEqual({ body: 'Test on Saturday' })
     expect(await screen.findByText('Test on Saturday')).toBeInTheDocument()
-    expect(screen.getByLabelText('Write a notice')).toHaveValue('')
+    expect(screen.getByLabelText('New notice to this batch')).toHaveValue('')
 
     const first = screen.getAllByRole('article')[1]!
     await userEvent.click(within(first).getByRole('button', { name: 'Remove' }))
     await userEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Take down notice' }),
     )
     await waitFor(() => expect(calls('DELETE', '/v1/announcements/n1')).toHaveLength(1))
+  })
+
+  it('keeps the text and says why when a notice could not be sent', async () => {
+    api((m, u) => {
+      if (u.endsWith('/announcements') && m === 'GET') return json(200, [])
+      if (u.endsWith('/announcements') && m === 'POST')
+        return json(503, {
+          error: { code: 'TRANSIENT', message_key: 'error.unexpected', retryable: true },
+        })
+    })
+    renderScreen(<NoticesTab {...props} />)
+    const composer = await screen.findByLabelText('New notice to this batch')
+    await userEvent.type(composer, 'Test on Saturday')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send notice' }),
+    )
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Notice not sent.')
+    expect(composer).toHaveValue('Test on Saturday')
+    expect(composer).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('asks before throwing away an edited notice', async () => {
+    api(() =>
+      json(200, [
+        {
+          announcement_id: 'n1',
+          body: 'Bring the worksheet',
+          created_at: new Date().toISOString(),
+          edited: false,
+        },
+      ]),
+    )
+    renderScreen(<NoticesTab {...props} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Edit notice' })
+    await userEvent.type(within(sheet).getByLabelText('Notice'), ' and pens')
+    await userEvent.keyboard('{Escape}')
+    expect(
+      await screen.findByRole('dialog', { name: 'Discard what you typed?' }),
+    ).toBeInTheDocument()
   })
 
   it('empty: says what a notice is for', async () => {
     api(() => json(200, []))
     renderScreen(<NoticesTab {...props} />)
     expect(await screen.findByText('No notices yet')).toBeInTheDocument()
+  })
+})
+
+describe('Fees tab', () => {
+  const props = { batchId: 'b1', batch: mapBatch(batch), reloadBatch: () => undefined }
+
+  it('shows the server’s month, each seat opening the seat, and the extra fees', async () => {
+    api((_m, u) => {
+      if (u.endsWith('/b1/fees'))
+        return json(200, {
+          charged: '2400.00',
+          collected: '1200.00',
+          counts: { checking: 1, owed: 1, paid: 1 },
+          period: '2026-11',
+          seats: [
+            {
+              enrollment_id: 'e1',
+              display_name: 'Tasnim',
+              outstanding: '0.00',
+              current_status: 'paid',
+            },
+            {
+              enrollment_id: 'e2',
+              display_name: 'Rafsan',
+              outstanding: '1200.00',
+              verifying: '1200.00',
+              current_status: 'unpaid',
+            },
+          ],
+        })
+      if (u.endsWith('/extra-fees'))
+        return json(200, {
+          fees: [
+            {
+              extra_fee_id: 'x1',
+              purpose: 'exam',
+              label: 'Model test fee',
+              exam_title: null,
+              amount: '500.00',
+              due_on: '2026-12-05',
+              student_count: 2,
+              paid_count: 1,
+              owing_count: 1,
+              charged_total: '1000.00',
+              collected_total: '500.00',
+              owed_total: '500.00',
+            },
+          ],
+        })
+    })
+    renderScreen(<FeesTab {...props} />)
+    expect(await screen.findByRole('heading', { name: 'Nov 2026' })).toBeInTheDocument()
+    expect(screen.getByText('৳1,200')).toBeInTheDocument()
+    expect(screen.getByText('of ৳2,400 charged')).toBeInTheDocument()
+    expect(screen.getByText('1 to verify')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Rafsan/ })).toHaveAttribute('href', '/seats/e2/fees')
+    expect(screen.getByRole('link', { name: /Open Nov 2026/ })).toHaveAttribute(
+      'href',
+      '/batches/b1/month/2026-11',
+    )
+    expect(await screen.findByRole('link', { name: /Model test fee/ })).toHaveAttribute(
+      'href',
+      '/extra-fees/x1',
+    )
+    expect(screen.getByRole('link', { name: 'Raise fee' })).toHaveAttribute(
+      'href',
+      '/batches/b1/fees/new',
+    )
   })
 })
 
