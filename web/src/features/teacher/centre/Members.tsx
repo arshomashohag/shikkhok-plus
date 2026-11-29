@@ -1,31 +1,46 @@
 /**
  * A centre's managers and teachers: who is in, who was invited, who left.
+ * **The one place anyone is invited to use the app for the centre**;
+ * pay terms live in Staff & payroll.
  *
  * Every rule is the server's: an invitation grants nothing until accepted,
  * a removal takes effect on the member's next request, and the last
- * manager cannot be removed. This screen asks and shows the answer.
+ * manager cannot be removed. This screen asks and shows the answer. A
+ * member is managed from a sheet that names them; there is no Remove on
+ * your own row, and removing asks first, in red, naming the person.
  *
  * An invitation goes by phone, email or both [FR6.4]; a member invited
  * by email alone has no phone, and the card shows the address instead
- * (`contactLine`) [C2].
+ * (`contactLine`) [C2]. A teacher invited with a phone number is sent
+ * through the staff route, which records them and offers app access in
+ * one step, so their record is waiting in Staff for their pay terms.
  */
 import { useState } from 'react'
-import { inviteMember, listMembers, revokeMember, type Schemas } from '../../../api/endpoints'
-import { ApiError } from '../../../api/errors'
-import { formatPhone, normalisePhone } from '../../../core/format'
+import { Link } from 'react-router'
+import {
+  inviteMember,
+  inviteStaffTeacher,
+  listMembers,
+  revokeMember,
+  type Schemas,
+} from '../../../api/endpoints'
+import { formatPhone, initial, normalisePhone } from '../../../core/format'
 import { useResource } from '../../../core/useResource'
+import { useWide } from '../../../core/useWide'
 import { useT } from '../../../i18n/i18n'
 import { readIdentifier } from '../../auth/identifier'
 import {
-  EmptyState,
+  Avatar,
   ErrorCard,
   Loading,
+  Section,
   Sheet,
   Snackbar,
   StaleBanner,
   TopBar,
 } from '../../../ui/components'
-import { PlusIcon, WarningIcon } from '../../../ui/icons'
+import { PlusIcon } from '../../../ui/icons'
+import { Badge, ConfirmStep, failureText, FailureNote } from './centreUi'
 
 type Member = Schemas['MemberResponse']
 type Role = Member['role']
@@ -36,6 +51,13 @@ export function memberState(m: Member): string {
   if (m.decision === 'pending') return 'centre_member_pending'
   if (m.decision === 'declined') return 'centre_member_declined'
   return 'centre_member_accepted'
+}
+
+const STATE_TONE: Record<string, string> = {
+  centre_member_revoked: 'chip-neutral',
+  centre_member_pending: 'chip-partial',
+  centre_member_declined: 'chip-neutral',
+  centre_member_accepted: 'chip-paid',
 }
 
 /**
@@ -79,12 +101,25 @@ export function inviteBody(
   return body
 }
 
-function failureText(e: unknown, t: (k: string) => string, message: (k: string) => string) {
-  const error = e instanceof ApiError ? e : null
-  return error?.offline
-    ? t('web_money_offline_nothing_changed')
-    : message(error?.messageKey ?? 'error.unexpected')
+/**
+ * A teacher invited with a phone number becomes a staff record and an
+ * invitation in one step, with no pay terms yet ("Not paid"), which the
+ * manager sets in Staff. Null for a manager, or without a phone.
+ */
+export function staffTeacherBody(
+  invite: Schemas['MemberInviteRequest'],
+): Schemas['StaffTeacherRequest'] | null {
+  if (invite.role !== 'teacher' || !invite.phone) return null
+  return {
+    display_name: invite.display_name,
+    phone: invite.phone,
+    email: invite.email ?? null,
+    pay_basis: 'none',
+    pay_rate: null,
+  }
 }
+
+const ROLES: readonly Role[] = ['teacher', 'manager']
 
 function InviteSheet({ onClose, onSent }: { onClose: () => void; onSent: (name: string) => void }) {
   const { t, message } = useT()
@@ -101,7 +136,9 @@ function InviteSheet({ onClose, onSent }: { onClose: () => void; onSent: (name: 
     setBusy(true)
     setFailure(null)
     try {
-      await inviteMember(body)
+      const asStaff = staffTeacherBody(body)
+      if (asStaff) await inviteStaffTeacher(asStaff)
+      else await inviteMember(body)
       onSent(body.display_name)
     } catch (e) {
       setFailure(failureText(e, t, message))
@@ -153,20 +190,30 @@ function InviteSheet({ onClose, onSent }: { onClose: () => void; onSent: (name: 
           {t('centre_invite_by_help')}
         </span>
       </div>
-      <div className="field">
-        <label htmlFor="cm-role">{t('centre_invite_role_label')}</label>
-        <select id="cm-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-          <option value="teacher">{t('centre_member_role_teacher')}</option>
-          <option value="manager">{t('centre_member_role_manager')}</option>
-        </select>
-        <span className="help">{t('centre_invite_help')}</span>
-      </div>
-      {failure ? (
-        <div className="banner error" role="alert">
-          <WarningIcon />
-          <span>{failure}</span>
-        </div>
-      ) : null}
+      <fieldset className="field centre-fieldset">
+        <legend>{t('centre_invite_role_label')}</legend>
+        {ROLES.map((r) => (
+          <label key={r} className="choice">
+            <input
+              type="radio"
+              name="cm-role"
+              value={r}
+              checked={role === r}
+              onChange={() => setRole(r)}
+            />
+            <span>
+              <strong>{t(`centre_member_role_${r}`)}</strong>
+              <span className="help centre-block">{t(`web_members_role_${r}_help`)}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="help">
+        {role === 'teacher' && !phone.trim() && email.trim()
+          ? t('web_members_invite_no_record')
+          : t('web_members_invite_help')}
+      </p>
+      {failure ? <FailureNote text={failure} onRetry={() => void send()} /> : null}
       <div className="button-row">
         <button type="button" className="btn btn-outline" onClick={onClose}>
           {t('action_cancel')}
@@ -178,6 +225,42 @@ function InviteSheet({ onClose, onSent }: { onClose: () => void; onSent: (name: 
           onClick={() => void send()}
         >
           {t('centre_invite_submit')}
+        </button>
+      </div>
+    </Sheet>
+  )
+}
+
+/** One member, and what can be done about them. */
+function ManageSheet({
+  member,
+  onClose,
+  onRemove,
+}: {
+  member: Member
+  onClose: () => void
+  onRemove: () => void
+}) {
+  const { t } = useT()
+  return (
+    <Sheet
+      title={member.display_name}
+      subtitle={[
+        t(`centre_member_role_${member.role}`),
+        contactLine(member),
+        t(memberState(member)),
+      ]
+        .filter((part) => part !== null)
+        .join(' · ')}
+      onClose={onClose}
+    >
+      <p className="meta">{t('web_members_manage_body')}</p>
+      <div className="button-row">
+        <button type="button" className="btn btn-danger btn-money" onClick={onRemove}>
+          {t('web_members_remove_open')}
+        </button>
+        <button type="button" className="btn btn-text btn-money" data-autofocus onClick={onClose}>
+          {t('web_centre_close')}
         </button>
       </div>
     </Sheet>
@@ -205,96 +288,112 @@ function RemoveSheet({
       onRemoved()
     } catch (e) {
       setFailure(failureText(e, t, message))
-    } finally {
       setBusy(false)
     }
   }
 
   return (
-    <Sheet title={t('centre_member_remove')} onClose={onClose}>
-      <p style={{ marginTop: 0 }}>{t('centre_member_remove_confirm', member.display_name)}</p>
-      {failure ? (
-        <div className="banner error" role="alert">
-          <WarningIcon />
-          <span>{failure}</span>
-        </div>
-      ) : null}
-      <div className="button-row">
-        <button type="button" className="btn btn-outline" onClick={onClose}>
-          {t('action_cancel')}
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary grow"
-          disabled={busy}
-          onClick={() => void confirm()}
-        >
-          {t('centre_member_remove')}
-        </button>
-      </div>
-    </Sheet>
+    <ConfirmStep
+      title={t('web_members_remove_title', member.display_name)}
+      confirmLabel={t('web_members_remove_confirm')}
+      cancelLabel={t('web_centre_keep')}
+      tone="danger"
+      busy={busy}
+      failure={failure}
+      onConfirm={() => void confirm()}
+      onCancel={onClose}
+    >
+      <p className="meta">{t('web_members_remove_body')}</p>
+    </ConfirmStep>
   )
 }
 
 export function Members() {
   const { t } = useT()
+  const wide = useWide()
   const { resource, reload } = useResource((signal) => listMembers(signal), [])
   const [inviting, setInviting] = useState(false)
+  const [managing, setManaging] = useState<Member | null>(null)
   const [removing, setRemoving] = useState<Member | null>(null)
   const [snack, setSnack] = useState<string | null>(null)
-  // Remove a member only from a read the server just confirmed.
+  // Manage a member only from a read the server just confirmed.
   const fresh = resource.state === 'loaded' && !resource.refreshing && resource.error === null
+
+  const row = (m: Member) => {
+    const state = memberState(m)
+    return (
+      <li key={m.member_id}>
+        <div className="row">
+          <Avatar letter={initial(m.display_name)} primary={m.is_you} />
+          <span className="grow">
+            <span className="title">{m.display_name}</span>
+            {m.is_you ? <Badge tone="chip-neutral">{t('centre_member_you')}</Badge> : null}
+            <span className="meta centre-block">
+              {[t(`centre_member_role_${m.role}`), contactLine(m)]
+                .filter((part) => part !== null)
+                .join(' · ')}
+            </span>
+            <span className="centre-block">
+              <Badge tone={STATE_TONE[state] ?? 'chip-neutral'}>{t(state)}</Badge>
+            </span>
+          </span>
+          {m.revoked || m.is_you ? null : (
+            <button
+              type="button"
+              className="btn btn-outline btn-small"
+              disabled={!fresh}
+              aria-label={t('web_members_manage_named', m.display_name)}
+              onClick={() => setManaging(m)}
+            >
+              {t('web_members_manage')}
+            </button>
+          )}
+        </div>
+      </li>
+    )
+  }
 
   let body: React.ReactNode
   if (resource.state === 'loading') body = <Loading rows={3} />
   else if (resource.state === 'failed')
     body = <ErrorCard title={t('centre_members_title')} error={resource.error} onRetry={reload} />
-  else
+  else {
+    const live = resource.data.filter((m) => !m.revoked)
+    const managers = live.filter((m) => m.role === 'manager')
+    const teachers = live.filter((m) => m.role === 'teacher')
+    const removed = resource.data.filter((m) => m.revoked)
     body = (
       <>
         {resource.error ? (
           <StaleBanner error={resource.error} loadedAt={resource.loadedAt} />
         ) : null}
-        {resource.data.length <= 1 ? (
-          <EmptyState title={t('centre_members_title')} body={t('centre_members_empty')} />
+        {live.filter((m) => !m.is_you).length === 0 ? (
+          <p className="meta">{t('centre_members_empty')}</p>
         ) : null}
-        <ul className="card flush list">
-          {resource.data.map((m) => (
-            <li key={m.member_id}>
-              <div className="row" style={m.revoked ? { opacity: 0.55 } : undefined}>
-                <span className="grow">
-                  <span className="title">
-                    {m.display_name}
-                    {m.is_you ? ` · ${t('centre_member_you')}` : ''}
-                  </span>
-                  <br />
-                  <span className="meta">
-                    {[t(`centre_member_role_${m.role}`), contactLine(m), t(memberState(m))]
-                      .filter((part) => part !== null)
-                      .join(' · ')}
-                  </span>
-                </span>
-                {m.revoked ? null : (
-                  <button
-                    type="button"
-                    className="btn btn-text btn-small"
-                    disabled={!fresh}
-                    onClick={() => setRemoving(m)}
-                  >
-                    {t('centre_member_remove')}
-                  </button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+        {managers.length > 0 ? (
+          <Section title={t('web_members_managers', managers.length)}>
+            <ul className="card flush list centre-people">{managers.map(row)}</ul>
+          </Section>
+        ) : null}
+        {teachers.length > 0 ? (
+          <Section title={t('web_members_teachers', teachers.length)}>
+            <ul className="card flush list centre-people">{teachers.map(row)}</ul>
+          </Section>
+        ) : null}
+        {removed.length > 0 ? (
+          <Section title={t('web_members_removed', removed.length)}>
+            <ul className="card flush list centre-people">{removed.map(row)}</ul>
+          </Section>
+        ) : null}
       </>
     )
+  }
 
   return (
     <>
       <TopBar
-        title={t('centre_members_title')}
+        title={t('web_nav_members')}
+        back={wide ? undefined : '/more'}
         actions={
           <button
             type="button"
@@ -302,10 +401,13 @@ export function Members() {
             onClick={() => setInviting(true)}
           >
             <PlusIcon size={18} />
-            {t('centre_invite_title')}
+            {t('web_members_invite')}
           </button>
         }
       />
+      <p className="meta">
+        {t('web_members_intro')} <Link to="/centre-staff">{t('web_nav_staff_payroll')}</Link>
+      </p>
       {body}
       {inviting ? (
         <InviteSheet
@@ -314,6 +416,16 @@ export function Members() {
             setInviting(false)
             setSnack(t('centre_invite_sent', name))
             reload()
+          }}
+        />
+      ) : null}
+      {managing ? (
+        <ManageSheet
+          member={managing}
+          onClose={() => setManaging(null)}
+          onRemove={() => {
+            setRemoving(managing)
+            setManaging(null)
           }}
         />
       ) : null}

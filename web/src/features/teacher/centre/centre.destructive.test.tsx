@@ -92,7 +92,7 @@ describe('Payroll: removing a bonus or deduction', () => {
     const dialog = screen.getByRole('dialog', { name: 'Remove this bonus or deduction?' })
     expect(dialog).toHaveTextContent('“Advance” will no longer be counted in Sumi’s pay')
     expect(sent('DELETE', '/adjustments/')).toHaveLength(0)
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Advance' }))
     await waitFor(() => expect(sent('DELETE', '/adjustments/a2')).toHaveLength(1))
     expect(sent('DELETE', '/adjustments/a1')).toHaveLength(0)
   })
@@ -100,7 +100,7 @@ describe('Payroll: removing a bonus or deduction', () => {
   it('sends nothing when cancelled', async () => {
     open()
     await userEvent.click(await screen.findByRole('button', { name: 'Remove Advance' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Keep' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(sent('DELETE', '/adjustments/')).toHaveLength(0)
   })

@@ -24,6 +24,7 @@ import {
   WarningIcon,
 } from '../../ui/icons'
 import { paths } from '../teacher/paths'
+import { OpenCentreChanges } from '../teacher/centre/OpenCentreChanges'
 
 type Workspace = Schemas['WorkspaceResponse']
 
@@ -86,6 +87,7 @@ function OpenCentreSheet({ onClose }: { onClose: () => void }) {
           onChange={(e) => setManagerName(e.target.value)}
         />
       </div>
+      <OpenCentreChanges />
       {failure ? (
         <div className="banner error" role="alert">
           <WarningIcon />

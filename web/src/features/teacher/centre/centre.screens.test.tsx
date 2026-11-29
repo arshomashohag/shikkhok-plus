@@ -3,13 +3,15 @@
  * are shown under a banner and cannot be acted on, and a week switch
  * never shows the old week's classes.
  */
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { translate, translateMessage } from '../../../i18n/i18n'
 import { json, renderScreen } from '../../../test/render'
+import { dhakaToday } from '../money/format'
 import { Members } from './Members'
-import { Timetable } from './Timetable'
+import { Timetable, weekLabel } from './Timetable'
+import { weekStartOf } from './timetable'
 
 const fetchMock = vi.fn()
 beforeEach(() => vi.stubGlobal('fetch', fetchMock))
@@ -33,14 +35,43 @@ describe('Members', () => {
   it('shows a failed re-read and allows no removal until a read succeeds', async () => {
     fetchMock.mockResolvedValueOnce(json(200, [member('m0', 'You'), member('m1', 'Sumi')]))
     renderScreen(<Members />)
-    const remove = await screen.findAllByRole('button', { name: 'Remove' })
-    expect(remove[0]).toBeEnabled()
+    const manage = await screen.findAllByRole('button', { name: /^Manage / })
+    expect(manage[0]).toBeEnabled()
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
     act(() => {
       window.dispatchEvent(new Event('online'))
     })
     expect(await screen.findByText('Offline.')).toBeInTheDocument()
-    for (const b of screen.getAllByRole('button', { name: 'Remove' })) expect(b).toBeDisabled()
+    for (const b of screen.getAllByRole('button', { name: /^Manage / })) expect(b).toBeDisabled()
+  })
+
+  it('offers no Manage on your own row', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(200, [{ ...member('m0', 'Mahfuz'), is_you: true }, member('m1', 'Sumi')]),
+    )
+    renderScreen(<Members />)
+    expect(await screen.findByRole('button', { name: 'Manage Sumi' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Manage Mahfuz' })).toBeNull()
+  })
+
+  it('removes a member only through a red confirmation that names them', async () => {
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit = {}) =>
+      init.method === 'POST'
+        ? new Response(null, { status: 204 })
+        : json(200, [{ ...member('m0', 'Mahfuz'), is_you: true }, member('m1', 'Sumi')]),
+    )
+    renderScreen(<Members />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Manage Sumi' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove from centre…' }))
+    const dialog = screen.getByRole('dialog', { name: 'Remove Sumi from the centre?' })
+    const confirm = within(dialog).getByRole('button', { name: 'Remove member' })
+    expect(confirm).toHaveClass('btn-destructive')
+    const revokes = () =>
+      fetchMock.mock.calls.filter(([u]) => (u as string).endsWith('/members/m1/revoke'))
+    expect(revokes()).toHaveLength(0)
+    await userEvent.click(confirm)
+    await waitFor(() => expect(revokes()).toHaveLength(1))
+    expect(await screen.findByText('Sumi was removed.')).toBeInTheDocument()
   })
 
   // Regression, written first [functional-spec § 1 defect 2]: one
@@ -56,7 +87,7 @@ describe('Members', () => {
     renderScreen(<Members />)
     expect(await screen.findByText(/rina@example\.com/)).toBeInTheDocument()
     expect(screen.getByText('Rina')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: /^Manage / })).toHaveLength(2)
   })
 })
 
@@ -126,30 +157,105 @@ describe('Members — invite by phone or email [FR6.4] [W8]', () => {
     )
     expect(translateMessage('en', 'centre.member.already_invited')).toContain('contact')
   })
+
+  it('a teacher invited by phone is recorded as staff and invited in one step', async () => {
+    const staffPosts = () =>
+      fetchMock.mock.calls.filter(
+        ([u, i]) =>
+          (u as string).endsWith('/v1/centre/staff/teachers') &&
+          (i as RequestInit).method === 'POST',
+      )
+    await openInvite(() => json(201, member('m2', 'Rina')))
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit = {}) =>
+      init.method === 'POST'
+        ? json(201, { staff_id: 's2' })
+        : json(200, [member('m0', 'You'), member('m1', 'Sumi')]),
+    )
+    await userEvent.type(screen.getByLabelText(/Name/), 'Rina')
+    await userEvent.type(
+      screen.getByLabelText(translate('en', 'centre_invite_phone_label')),
+      '01711-234567',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: translate('en', 'centre_invite_submit') }),
+    )
+    await waitFor(() => expect(staffPosts()).toHaveLength(1))
+    expect(JSON.parse((staffPosts()[0]![1] as RequestInit).body as string)).toEqual({
+      display_name: 'Rina',
+      phone: '01711234567',
+      email: null,
+      pay_basis: 'none',
+      pay_rate: null,
+    })
+    expect(invites()).toHaveLength(0)
+  })
+})
+
+const cls = (over: Record<string, unknown> = {}) => ({
+  session_id: 'c1',
+  batch_id: 'b1',
+  batch_name: 'Physics A',
+  subject: null,
+  date: dhakaToday(),
+  start_time: '16:00:00',
+  duration_minutes: 60,
+  status: 'scheduled',
+  teacher_member_id: 'm1',
+  teacher_name: 'Sumi',
+  room_id: null,
+  room_name: null,
+  overridden: false,
+  ...over,
 })
 
 describe('Timetable', () => {
+  it('labels the week with its dates and year, and jumps back to this week', async () => {
+    fetchMock.mockResolvedValue(json(200, []))
+    renderScreen(<Timetable />)
+    const thisWeek = weekLabel(weekStartOf(dhakaToday()), 'en')
+    expect(await screen.findByRole('heading', { name: thisWeek })).toBeInTheDocument()
+    expect(thisWeek).toMatch(/ – .* \d{4}$/)
+    expect(screen.queryByRole('button', { name: 'This week' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    expect(screen.queryByRole('heading', { name: thisWeek })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'This week' }))
+    expect(screen.getByRole('heading', { name: thisWeek })).toBeInTheDocument()
+  })
+
+  it('marks a cancelled class with a badge, and a class with no teacher', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        json(
+          200,
+          url.includes('/v1/centre/timetable')
+            ? [
+                cls({ session_id: 'c1', status: 'cancelled' }),
+                cls({
+                  session_id: 'c2',
+                  batch_name: 'Maths B',
+                  start_time: '18:00:00',
+                  teacher_member_id: null,
+                  teacher_name: null,
+                }),
+              ]
+            : [],
+        ),
+      ),
+    )
+    renderScreen(<Timetable />)
+    const cancelled = (await screen.findByText('Physics A')).closest('button')!
+    expect(within(cancelled).getByText('Cancelled')).toHaveClass('chip')
+    expect(cancelled).not.toHaveStyle({ opacity: '0.55' })
+    const open = screen.getByText('Maths B').closest('button')!
+    expect(within(open).getByText('No teacher yet')).toBeInTheDocument()
+  })
+
   it('drops this week’s classes while the next week loads', async () => {
-    const cls = {
-      session_id: 'c1',
-      batch_id: 'b1',
-      batch_name: 'Physics A',
-      subject: null,
-      date: new Date().toISOString().slice(0, 10),
-      start_time: '16:00:00',
-      duration_minutes: 60,
-      status: 'scheduled',
-      teacher_member_id: null,
-      teacher_name: null,
-      room_id: null,
-      room_name: null,
-      overridden: false,
-    }
     let calls = 0
     fetchMock.mockImplementation((url: string) => {
       if (!url.includes('/v1/centre/timetable')) return Promise.resolve(json(200, []))
       calls += 1
-      return calls === 1 ? Promise.resolve(json(200, [cls])) : new Promise<Response>(() => {})
+      return calls === 1 ? Promise.resolve(json(200, [cls()])) : new Promise<Response>(() => {})
     })
     renderScreen(<Timetable />)
     expect(await screen.findByText('Physics A')).toBeInTheDocument()
