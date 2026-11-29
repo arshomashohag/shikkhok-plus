@@ -12865,11 +12865,13 @@ export interface components {
      *     :ivar self_name: The name the person chose for themselves. Lands on
      *         ``Profile.self_name`` and never on an ``Enrollment.display_name``
      *         [BR3.1]
-     *     :ivar address_house: House or flat. **Required**, on every path,
-     *         including a number a teacher already added (decided 2026-11-05)
-     *     :ivar address_road: Road or area, required
-     *     :ivar address_city: City or district, required
-     *     :ivar address_postcode: Four digits, required
+     *     :ivar address_house: House or flat, or None. **Optional** for every
+     *         role since 2026-11-29 (owner decision, redesign v2): the address
+     *         was required from 2026-11-05, which asked children for their home
+     *         address at sign-up. Each part is still validated when given
+     *     :ivar address_road: Road or area, or None
+     *     :ivar address_city: City or district, or None
+     *     :ivar address_postcode: Four digits, or None
      *     :ivar centre_name: The centre's name. Required for ``coaching`` and
      *         refused for every other role
      *     :ivar username: The username, as typed [U1: BR2.1]. Required; judged
@@ -12877,26 +12879,14 @@ export interface components {
      *         ``account.username.*`` key rather than a generic 422 (ADR-003)
      */
     SignupRequest: {
-      /**
-       * Address City
-       * @description City or district.
-       */
-      address_city: string
-      /**
-       * Address House
-       * @description House or flat number.
-       */
-      address_house: string
-      /**
-       * Address Postcode
-       * @description Four digits; Bangla digits are accepted and stored as Latin.
-       */
-      address_postcode: string
-      /**
-       * Address Road
-       * @description Road number or name, and area.
-       */
-      address_road: string
+      /** Address City */
+      address_city?: string | null
+      /** Address House */
+      address_house?: string | null
+      /** Address Postcode */
+      address_postcode?: string | null
+      /** Address Road */
+      address_road?: string | null
       /** Centre Name */
       centre_name?: string | null
       /** Email */

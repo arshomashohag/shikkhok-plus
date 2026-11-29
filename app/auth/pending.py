@@ -89,10 +89,10 @@ class SignupDraft:
     email: str | None
     role: str
     self_name: str
-    address_house: str
-    address_road: str
-    address_city: str
-    address_postcode: str
+    address_house: str | None
+    address_road: str | None
+    address_city: str | None
+    address_postcode: str | None
     centre_name: str | None
     username: str | None = None
 
@@ -137,10 +137,10 @@ def save_draft(
     identifier: Identifier,
     role: str,
     self_name: str,
-    address_house: str,
-    address_road: str,
-    address_city: str,
-    address_postcode: str,
+    address_house: str | None,
+    address_road: str | None,
+    address_city: str | None,
+    address_postcode: str | None,
     centre_name: str | None,
     now: dt.datetime,
     username: str | None = None,

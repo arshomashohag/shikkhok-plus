@@ -635,8 +635,9 @@ class Profile(Base):
         hand, so ``address`` joins it in this same Unit [BR3.4]. Written
         by nothing since ``0016``; kept so an address typed before it is
         not lost
-    :ivar address_house: House or flat, required at sign-up since
-        ``0016``; owner-private like the rest of this row
+    :ivar address_house: House or flat. Asked at sign-up: required from
+        ``0016``, optional since 2026-11-29 (``0054``); owner-private like
+        the rest of this row
     :ivar address_road: Road or area
     :ivar address_city: City or district
     :ivar address_postcode: The four-digit postcode
@@ -936,10 +937,10 @@ class PendingSignup(Base):
     email: Mapped[str | None] = mapped_column(String(254), nullable=True, unique=True)
     role: Mapped[str] = mapped_column(String(16), nullable=False)
     self_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    address_house: Mapped[str] = mapped_column(Text, nullable=False)
-    address_road: Mapped[str] = mapped_column(Text, nullable=False)
-    address_city: Mapped[str] = mapped_column(Text, nullable=False)
-    address_postcode: Mapped[str] = mapped_column(String(4), nullable=False)
+    address_house: Mapped[str | None] = mapped_column(Text, nullable=True)
+    address_road: Mapped[str | None] = mapped_column(Text, nullable=True)
+    address_city: Mapped[str | None] = mapped_column(Text, nullable=True)
+    address_postcode: Mapped[str | None] = mapped_column(String(4), nullable=True)
     centre_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     otp_request_id: Mapped[uuid.UUID | None] = mapped_column(
         PgUUID(as_uuid=True),

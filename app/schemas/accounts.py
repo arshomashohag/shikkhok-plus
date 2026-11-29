@@ -73,11 +73,13 @@ class SignupRequest(IdentifierFields):
     :ivar self_name: The name the person chose for themselves. Lands on
         ``Profile.self_name`` and never on an ``Enrollment.display_name``
         [BR3.1]
-    :ivar address_house: House or flat. **Required**, on every path,
-        including a number a teacher already added (decided 2026-11-05)
-    :ivar address_road: Road or area, required
-    :ivar address_city: City or district, required
-    :ivar address_postcode: Four digits, required
+    :ivar address_house: House or flat, or None. **Optional** for every
+        role since 2026-11-29 (owner decision, redesign v2): the address
+        was required from 2026-11-05, which asked children for their home
+        address at sign-up. Each part is still validated when given
+    :ivar address_road: Road or area, or None
+    :ivar address_city: City or district, or None
+    :ivar address_postcode: Four digits, or None
     :ivar centre_name: The centre's name. Required for ``coaching`` and
         refused for every other role
     :ivar username: The username, as typed [U1: BR2.1]. Required; judged
@@ -97,10 +99,10 @@ class SignupRequest(IdentifierFields):
     )
     role: SignupRoleName
     self_name: str = Field(min_length=1, max_length=120)
-    address_house: HouseField
-    address_road: RoadField
-    address_city: CityField
-    address_postcode: PostcodeField
+    address_house: HouseField | None = None
+    address_road: RoadField | None = None
+    address_city: CityField | None = None
+    address_postcode: PostcodeField | None = None
     centre_name: str | None = Field(default=None, min_length=1, max_length=120)
 
     @model_validator(mode="after")

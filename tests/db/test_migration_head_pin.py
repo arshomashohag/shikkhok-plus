@@ -74,11 +74,12 @@ VERSIONS: Final[pathlib.Path] = (
 #: and ``0050`` -- the hub's page-view counts -- once more, and ``0051`` --
 #: an owner's place as a grid cell and its view -- again, and ``0052`` --
 #: "Now covering" and its view -- once more, and ``0053`` -- the seat-open
-#: notice on an interest -- again.
-EXPECTED_REVISIONS: Final[int] = 53
+#: notice on an interest -- again, and ``0054`` -- the sign-up address
+#: made optional -- once more.
+EXPECTED_REVISIONS: Final[int] = 54
 
-#: The head ``0053`` leaves behind.
-EXPECTED_HEAD: Final[str] = "0053"
+#: The head ``0054`` leaves behind.
+EXPECTED_HEAD: Final[str] = "0054"
 
 
 def _revision_files() -> list[pathlib.Path]:

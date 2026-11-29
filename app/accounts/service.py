@@ -238,18 +238,30 @@ def already_added(session: Session, contact: str | Identifier) -> AlreadyAdded:
 
 @dataclass(frozen=True, slots=True)
 class PostalAddress:
-    """An address in the four parts sign-up asks for.
+    """An address in the four parts sign-up asks for, each optional.
 
-    :ivar house: House or flat
-    :ivar road: Road or area
-    :ivar city: City or district
-    :ivar postcode: Four digits
+    Optional since 2026-11-29 (owner decision): a person may give some,
+    all or none of the parts.
+
+    :ivar house: House or flat, or None
+    :ivar road: Road or area, or None
+    :ivar city: City or district, or None
+    :ivar postcode: Four digits, or None
     """
 
-    house: str
-    road: str
-    city: str
-    postcode: str
+    house: str | None
+    road: str | None
+    city: str | None
+    postcode: str | None
+
+    def is_empty(self) -> bool:
+        """Whether no part was given.
+
+        :return: True when every part is None
+        """
+        return all(
+            part is None for part in (self.house, self.road, self.city, self.postcode)
+        )
 
 
 def create_account(
@@ -429,9 +441,8 @@ def create_account_rows(
     :param email: The address it is keyed on, or None
     :param role: The claimed role; nothing verifies it [BR4.2]
     :param self_name: The name the person chose for themselves
-    :param address: The address, in its four parts. The signup request
-        requires it on every path since 2026-11-05; None only for a
-        caller that is not a person signing up
+    :param address: The address, in its four parts, each optional since
+        2026-11-29; None for a caller that is not a person signing up
     :param centre_name: The centre's name, for ``COACHING`` only
     :param now: The moment of creation, or None for the clock
     :param account_id: The id to create the account with, or None for a

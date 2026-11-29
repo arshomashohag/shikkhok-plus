@@ -1,11 +1,13 @@
-"""The address in four parts, required at sign-up (decided 2026-11-05).
+"""The address in four parts, optional at sign-up (decided 2026-11-29).
 
-Three things are asserted here. Sign-up refuses a body missing any part
-or carrying a postcode that is not four digits, and stores the four
-parts on the person's own profile; Bangla digits in a postcode are the
-same postcode. The owner reads the parts back from ``/v1/me``. And a
-part can be corrected but never blanked, because the address is
-required.
+It was required from 2026-11-05; the owner made it optional for every
+role in the redesign, so a child is not asked for a home address before
+using the app. Four things are asserted here. Sign-up accepts a body
+with any part, or the whole address, left out and stores exactly what
+was given on the person's own profile. A part that is given is still
+validated: spaces are not a part and a postcode is four digits, Bangla
+digits being the same postcode. The owner reads the parts back from
+``/v1/me``. And a part can be corrected but never blanked.
 """
 
 from __future__ import annotations
@@ -98,10 +100,10 @@ def test_sign_up_stores_the_four_parts(
 
 
 @pytest.mark.parametrize("missing", PARTS)
-def test_sign_up_refuses_a_missing_part(
+def test_sign_up_accepts_a_missing_part(
     client: TestClient, owner_session: Session, missing: str
 ) -> None:
-    """Every part is required, on every path, so no account is created.
+    """Every part is optional: the account is created and that part is empty.
 
     :param client: A client against the restricted engine
     :param owner_session: A session able to read fixture data
@@ -110,9 +112,27 @@ def test_sign_up_refuses_a_missing_part(
     """
     phone, status = _signup(client, **{missing: None})
 
-    assert status == 422
-    owner_session.expire_all()
-    assert owner_session.query(Account).filter(Account.phone == phone).count() == 0
+    assert status == 201
+    profile = _profile_of(owner_session, phone)
+    assert getattr(profile, missing) is None
+    given = [part for part in PARTS if part != missing]
+    assert all(getattr(profile, part) == ADDRESS[part] for part in given)
+
+
+def test_sign_up_accepts_no_address_at_all(
+    client: TestClient, owner_session: Session
+) -> None:
+    """A student can sign up without giving any part of a home address.
+
+    :param client: A client against the restricted engine
+    :param owner_session: A session able to read fixture data
+    :return: None
+    """
+    phone, status = _signup(client, **dict.fromkeys(PARTS))
+
+    assert status == 201
+    profile = _profile_of(owner_session, phone)
+    assert all(getattr(profile, part) is None for part in PARTS)
 
 
 @pytest.mark.parametrize("blank", PARTS)
@@ -186,7 +206,7 @@ def test_the_owner_reads_and_corrects_the_parts(
 def test_a_part_can_be_corrected_but_not_blanked(
     client: TestClient, owner_session: Session, blank: str
 ) -> None:
-    """The address is required, so an edit cannot empty a part.
+    """An edit corrects a part; an empty string is refused, not stored.
 
     :param client: A client against the restricted engine
     :param owner_session: A session able to arrange fixture data

@@ -12710,33 +12710,61 @@
       },
       "SignupRequest": {
         "additionalProperties": false,
-        "description": "Create an account for a number or an address nobody has registered.\n\nThe number is **typed by the person** and never read from the SIM\n[TC-4, D-35]: there is no device-side source for this field, here\nor anywhere in this product.\n\n:ivar phone: The number this identity is keyed on, or None\n:ivar email: Or the address [0032]; exactly one of the two. No\n    password here: it is chosen after the code is verified, with the\n    token that verification yields, so the person who proved the\n    destination is the one who sets it\n:ivar role: The claimed role; nothing verifies it [BR4.2]\n:ivar self_name: The name the person chose for themselves. Lands on\n    ``Profile.self_name`` and never on an ``Enrollment.display_name``\n    [BR3.1]\n:ivar address_house: House or flat. **Required**, on every path,\n    including a number a teacher already added (decided 2026-11-05)\n:ivar address_road: Road or area, required\n:ivar address_city: City or district, required\n:ivar address_postcode: Four digits, required\n:ivar centre_name: The centre's name. Required for ``coaching`` and\n    refused for every other role\n:ivar username: The username, as typed [U1: BR2.1]. Required; judged\n    by FR1 on the server, not here, so a refusal carries its own\n    ``account.username.*`` key rather than a generic 422 (ADR-003)",
+        "description": "Create an account for a number or an address nobody has registered.\n\nThe number is **typed by the person** and never read from the SIM\n[TC-4, D-35]: there is no device-side source for this field, here\nor anywhere in this product.\n\n:ivar phone: The number this identity is keyed on, or None\n:ivar email: Or the address [0032]; exactly one of the two. No\n    password here: it is chosen after the code is verified, with the\n    token that verification yields, so the person who proved the\n    destination is the one who sets it\n:ivar role: The claimed role; nothing verifies it [BR4.2]\n:ivar self_name: The name the person chose for themselves. Lands on\n    ``Profile.self_name`` and never on an ``Enrollment.display_name``\n    [BR3.1]\n:ivar address_house: House or flat, or None. **Optional** for every\n    role since 2026-11-29 (owner decision, redesign v2): the address\n    was required from 2026-11-05, which asked children for their home\n    address at sign-up. Each part is still validated when given\n:ivar address_road: Road or area, or None\n:ivar address_city: City or district, or None\n:ivar address_postcode: Four digits, or None\n:ivar centre_name: The centre's name. Required for ``coaching`` and\n    refused for every other role\n:ivar username: The username, as typed [U1: BR2.1]. Required; judged\n    by FR1 on the server, not here, so a refusal carries its own\n    ``account.username.*`` key rather than a generic 422 (ADR-003)",
         "properties": {
           "address_city": {
-            "description": "City or district.",
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Address City",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "City or district.",
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address City"
           },
           "address_house": {
-            "description": "House or flat number.",
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Address House",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "House or flat number.",
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address House"
           },
           "address_postcode": {
-            "description": "Four digits; Bangla digits are accepted and stored as Latin.",
-            "title": "Address Postcode",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "Four digits; Bangla digits are accepted and stored as Latin.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Postcode"
           },
           "address_road": {
-            "description": "Road number or name, and area.",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Address Road",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "Road number or name, and area.",
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Road"
           },
           "centre_name": {
             "anyOf": [
@@ -12800,10 +12828,6 @@
           }
         },
         "required": [
-          "address_city",
-          "address_house",
-          "address_postcode",
-          "address_road",
           "role",
           "self_name",
           "username"
