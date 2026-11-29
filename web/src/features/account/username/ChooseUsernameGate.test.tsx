@@ -170,6 +170,23 @@ describe('ChooseUsernameGate', () => {
   })
 })
 
+describe('ChooseUsernameGate, as the v2 board draws it [Auth-Gates-M]', () => {
+  it('says why it is needed, naming the contact the account already signs in with', () => {
+    renderGate()
+    expect(screen.getByRole('heading', { name: en('choose_username_title') })).toBeInTheDocument()
+    expect(screen.getByText(/needs one before you continue/)).toHaveTextContent('karim@example.com')
+    expect(screen.getByText(en('web_username_gate_change_note'))).toBeInTheDocument()
+  })
+
+  it('keeps the rule in sight, and shows no marketing panel or Help', () => {
+    renderGate()
+    expect(field()).toHaveAccessibleDescription(/English letters, numbers/)
+    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Help' })).toBeNull()
+    expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument()
+  })
+})
+
 describe('gateRefusal', () => {
   const err = (key: string, retryable = false, status = 400) =>
     new ApiError(status, 'X', key, retryable)
