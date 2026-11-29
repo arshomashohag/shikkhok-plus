@@ -409,3 +409,76 @@
   padding: 0;
   margin: 0 0 var(--s3);
 }
+
+/* "Received as": native radios drawn as chips, the checked one filled. */
+.record-channel {
+  position: relative;
+}
+.record-channel input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.record-channel:has(input:checked) {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: var(--primary);
+}
+.record-channel:has(input:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------- v2: seat */
+.seat-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.seat-summary p {
+  margin: 0;
+}
+.seat-summary-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.seat-summary-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.seat-summary-head .end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s1);
+}
+.seat-tabs {
+  margin-top: var(--s4);
+}
+.seat-year {
+  margin: var(--s4) 0 var(--s2);
+}
+.seat-month {
+  align-items: flex-start;
+}
+.seat-month-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.seat-month-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.seat-carried {
+  margin-top: var(--s1);
+  font-style: italic;
+}
+.seat-more {
+  margin-top: var(--s3);
+}

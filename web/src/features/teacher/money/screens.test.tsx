@@ -1,5 +1,5 @@
 /** Fee history, payment methods and collections, as screens. */
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes, useLocation, type InitialEntry } from 'react-router'
@@ -8,7 +8,7 @@ import { BatchMonthScreen } from './BatchMonth'
 import { Collections } from './Collections'
 import { EditPaymentMethod, NewPaymentMethod, PaymentMethods } from './PaymentMethods'
 import { readSeatNames, seatState } from './paths'
-import { SeatFees } from './SeatFees'
+import { SeatFees, SeatProgress } from './Seat'
 
 /** Stands in for the progress screen: shows only the names it was handed. */
 function ProgressNames() {
@@ -39,8 +39,8 @@ function at(path: InitialEntry, route: string, element: React.ReactElement) {
   )
 }
 
-describe('SeatFees', () => {
-  it('shows what is outstanding, the strip, and each month with its payment line', async () => {
+describe('Seat', () => {
+  it('shows what the seat owes, and each month with its year, payment line and kept-owed line', async () => {
     fetchMock.mockResolvedValue(
       json(200, {
         cycles: [
@@ -82,19 +82,29 @@ describe('SeatFees', () => {
       '/seats/:enrollmentId/fees',
       <SeatFees />,
     )
-    expect(await screen.findByText('Outstanding: ৳1,600')).toBeInTheDocument()
-    expect(screen.getByText('Tasnim · Math')).toBeInTheDocument()
+    expect(await screen.findByText('৳1,600')).toBeInTheDocument()
+    expect(screen.getByText('Owes now')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Tasnim' })).toBeInTheDocument()
+    expect(screen.getByText('Math')).toBeInTheDocument()
     expect(screen.getByText('৳800 by bKash on 12 Oct · partly approved')).toBeInTheDocument()
     expect(screen.getByText('Note: Rest next month')).toBeInTheDocument()
-    // The names travel with the link, not in it.
-    expect(screen.getByRole('link', { name: 'Progress' })).toHaveAttribute(
+    expect(screen.getByText('Rest kept owed: ৳400 stays on this month.')).toBeInTheDocument()
+    // Two tabs, each its own address; the names travel with the link, not in it.
+    expect(screen.getByRole('tab', { name: 'Fee history' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByRole('tab', { name: 'Progress' })).toHaveAttribute(
       'href',
       '/seats/e1/progress',
     )
-    // Newest first.
-    const months = screen.getAllByText(/^(October|November)$/).map((n) => n.textContent)
-    expect(months).toEqual(['November', 'October'])
-    expect(screen.getByLabelText('October: Partly paid')).toBeInTheDocument()
+    // Newest first, every month with its year, under the year.
+    expect(screen.getByRole('heading', { level: 2, name: '2026' })).toBeInTheDocument()
+    const months = screen.getAllByRole('heading', { level: 3 }).map((n) => n.textContent)
+    expect(months).toEqual(['Nov 2026', 'Oct 2026'])
+    // Reminders are not offered per seat: the screen says where they live.
+    expect(screen.queryByRole('button', { name: /Remind/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Open Dues' })).toHaveAttribute('href', '/dues')
   })
 
   it('never shows names a URL carries: a crafted link cannot title a seat', async () => {
@@ -117,7 +127,7 @@ describe('SeatFees', () => {
       </Routes>,
       { pathname: '/seats/e1/fees', state: seatState('Tasnim', 'Math') },
     )
-    await userEvent.click(await screen.findByRole('link', { name: 'Progress' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Progress' }))
     expect(await screen.findByText('progress for Tasnim · Math')).toBeInTheDocument()
   })
 
@@ -155,16 +165,23 @@ describe('SeatFees', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Record payment' }))
 
     const sheet = screen.getByRole('dialog')
-    expect(within(sheet).getByText('Owed now: ৳1,500')).toBeInTheDocument()
+    expect(within(sheet).getByText('Owed now: ৳1,500 across Oct 2026.')).toBeInTheDocument()
     const amount = within(sheet).getByLabelText('Amount you received')
     expect(amount).toHaveValue('1500')
-    expect(within(sheet).getByLabelText('Received as')).toHaveValue('cash')
+    expect(within(sheet).getByRole('radio', { name: 'Cash' })).toBeChecked()
+    expect(within(sheet).getByLabelText('Date received')).toBeInTheDocument()
     expect(within(sheet).queryByText('Keep it owed')).toBeNull()
 
     await userEvent.clear(amount)
     await userEvent.type(amount, '1000')
     const confirm = within(sheet).getByRole('button', { name: 'Record ৳1,000' })
     expect(confirm).toBeDisabled()
+    // The reason it is held back is linked to it.
+    expect(confirm).toHaveAccessibleDescription('Choose whether the rest stays owed or is waived.')
+    // The waive option says what it waives, in the server's words.
+    expect(
+      within(sheet).getByText('Waive the shortfall in every unpaid month (Oct 2026)'),
+    ).toBeInTheDocument()
     await userEvent.click(within(sheet).getByText('Keep it owed'))
     await userEvent.type(
       within(sheet).getByLabelText('Note to the family (optional)'),
@@ -184,6 +201,57 @@ describe('SeatFees', () => {
     })
     // The history is read again, so what shows is what the server recorded.
     expect(calls('GET', '/v1/enrollments/e1/fees').length).toBe(2)
+  })
+
+  it('sends the date received only once the teacher picks another day', async () => {
+    fetchMock.mockImplementation(async (_u: string, init: RequestInit) =>
+      init.method === 'POST' ? json(201, {}) : json(200, owing),
+    )
+    at('/seats/e1/fees', '/seats/:enrollmentId/fees', <SeatFees />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Record payment' }))
+    const sheet = screen.getByRole('dialog')
+    const date = within(sheet).getByLabelText('Date received')
+    expect(date).toHaveAccessibleDescription('Not in the future, and not before the seat began.')
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'bKash' }))
+    fireEvent.change(date, { target: { value: '2026-10-20' } })
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Record ৳1,500' }))
+    expect(await screen.findByText('Payment recorded')).toBeInTheDocument()
+    const [sent] = calls('POST', '/v1/enrollments/e1/payments')
+    expect(JSON.parse(sent![1].body as string)).toMatchObject({
+      channel: 'bKash',
+      paid_on: '2026-10-20',
+    })
+  })
+
+  it('opens the Progress tab at its own address, under the same header', async () => {
+    fetchMock.mockImplementation(async (u: string) =>
+      (u as string).includes('/dashboard')
+        ? json(200, {
+            attendance_percent: null,
+            present: 0,
+            held: 0,
+            exam_average_percent: null,
+            direction: null,
+            owed: '1500.00',
+            attendance: [],
+            exams: [],
+            fee_months: [],
+          })
+        : json(200, owing),
+    )
+    at(
+      { pathname: '/seats/e1/progress', state: seatState('Tasnim', 'Math') },
+      '/seats/:enrollmentId/progress',
+      <SeatProgress />,
+    )
+    expect(await screen.findByRole('tab', { name: 'Progress' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByRole('heading', { level: 1, name: 'Tasnim' })).toBeInTheDocument()
+    expect(screen.getByRole('tabpanel', { name: 'Progress' })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Progress range' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Record payment' })).toBeInTheDocument()
   })
 
   it('keeps the sheet open with the server’s refusal, and resends under the same key', async () => {

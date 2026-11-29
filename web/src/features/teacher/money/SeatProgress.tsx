@@ -1,43 +1,27 @@
 /**
- * One student's progress, as their teacher sees it (`DashboardScreen.kt`,
- * teacher reader): attendance, exam average and what is owed as tiles,
- * then attendance by month, exam marks against the batch, and the fee
- * months with a link back to the fee history.
+ * A seat's progress (`DashboardScreen.kt`): attendance, exam average and
+ * what is owed as tiles, then attendance by month, exam marks against the
+ * batch, and the fee months with a link to the fee history.
+ *
+ * The teacher reads it as the Progress tab of the seat screen (`Seat.tsx`,
+ * `embedded`); a family reads it as a screen of its own.
  */
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
-import { formatMark, formatShortDate, formatShortMonth } from '../../../core/format'
+import { Link } from 'react-router'
+import { formatMark, formatMonthYear, formatShortDate } from '../../../core/format'
 import { useResource } from '../../../core/useResource'
 import type { Schemas } from '../../../api/endpoints'
 import { useT } from '../../../i18n/i18n'
 import { ErrorCard, Loading, Section, StaleBanner, TopBar } from '../../../ui/components'
-import { readSeatDashboard, type DashboardRange } from './api'
+import type { DashboardRange } from './api'
 import { ARROW, mapDashboard, type Dashboard } from './dashboard'
-import { moneyPaths, readSeatNames, seatState } from './paths'
-import { MonthStrip } from './SeatFees'
+import { MonthStrip } from './MonthStrip'
 
 const RANGES: [DashboardRange, string][] = [
   ['6m', 'dashboard_range_6m'],
   ['year', 'dashboard_range_year'],
   ['all', 'dashboard_range_all'],
 ]
-
-export function SeatProgress() {
-  const { enrollmentId = '' } = useParams()
-  // From the link that opened this, never from the URL [C-35].
-  const { name, batch } = readSeatNames(useLocation().state)
-  const { t } = useT()
-  return (
-    <DashboardView
-      title={t('screen_title_progress')}
-      subtitle={[name, batch].filter(Boolean).join(' · ') || undefined}
-      load={(range, signal) => readSeatDashboard(enrollmentId, range, signal)}
-      feesLink={moneyPaths.seatFees(enrollmentId)}
-      feesLinkState={seatState(name, batch)}
-      cacheKey={enrollmentId}
-    />
-  )
-}
 
 /**
  * The seat dashboard for any reader: the teacher's view of a student and
@@ -51,6 +35,7 @@ export function DashboardView({
   feesLink,
   feesLinkState,
   cacheKey,
+  embedded = false,
 }: {
   title: string
   subtitle?: string
@@ -60,6 +45,8 @@ export function DashboardView({
   feesLinkState?: unknown
   /** Re-read when this changes (the seat). */
   cacheKey: string
+  /** Drawn inside the seat screen: no top bar, no link to the fee history tab beside it. */
+  embedded?: boolean
 }) {
   const { t } = useT()
   const [range, setRange] = useState<DashboardRange>('6m')
@@ -70,8 +57,8 @@ export function DashboardView({
 
   return (
     <>
-      <TopBar title={title} subtitle={subtitle} back />
-      <div className="chips" role="group" aria-label={title}>
+      {embedded ? null : <TopBar title={title} subtitle={subtitle} back />}
+      <div className="chips" role="group" aria-label={t('web_seat_progress_range')}>
         {RANGES.map(([value, label]) => (
           <button
             key={value}
@@ -94,7 +81,11 @@ export function DashboardView({
             {resource.error ? (
               <StaleBanner error={resource.error} loadedAt={resource.loadedAt} />
             ) : null}
-            <Body d={resource.data} feesLink={feesLink} feesLinkState={feesLinkState} />
+            <Body
+              d={resource.data}
+              feesLink={embedded ? null : feesLink}
+              feesLinkState={feesLinkState}
+            />
           </>
         )}
       </div>
@@ -108,7 +99,7 @@ function Body({
   feesLinkState,
 }: {
   d: Dashboard
-  feesLink: string
+  feesLink: string | null
   feesLinkState?: unknown
 }) {
   const { t, lang } = useT()
@@ -148,7 +139,7 @@ function Body({
       <Section title={t('dashboard_attendance_title')}>
         <ul className="card money-bars">
           {d.attendance.map((m) => {
-            const month = formatShortMonth(m.period, lang)
+            const month = formatMonthYear(m.period, lang)
             return (
               <li
                 key={m.period}
@@ -216,9 +207,11 @@ function Body({
       <Section
         title={t('dashboard_fees_title')}
         aside={
-          <Link className="btn btn-text btn-small" to={feesLink} state={feesLinkState}>
-            {t('dashboard_fees_history')}
-          </Link>
+          feesLink ? (
+            <Link className="btn btn-text btn-small" to={feesLink} state={feesLinkState}>
+              {t('dashboard_fees_history')}
+            </Link>
+          ) : null
         }
       >
         <MonthStrip months={d.feeMonths} />
