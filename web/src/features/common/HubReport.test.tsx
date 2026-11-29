@@ -245,7 +245,7 @@ describe('HubReport from a signed-out start', () => {
       </I18nProvider>,
     )
 
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/signin')
     await userEvent.type(screen.getByLabelText('Username, phone or email'), 'rina_b')
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse')

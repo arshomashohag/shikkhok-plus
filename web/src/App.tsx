@@ -19,6 +19,8 @@ import { ErrorCard, Loading } from './ui/components'
 import { SignIn } from './features/auth/SignIn'
 import { SignUp } from './features/auth/SignUp'
 import { PasswordCode } from './features/auth/PasswordCode'
+import { SignUpAddress } from './features/auth/SignUpAddress'
+import { useAddressStepDue } from './session/onboarding'
 import { Today } from './features/teacher/Today'
 import { Batches, CreateBatch } from './features/teacher/Batches'
 import { BatchDetail } from './features/teacher/BatchDetail'
@@ -149,6 +151,7 @@ export function App() {
 function AppRoutes() {
   const { session, refresh, signOut } = useSession()
   const { t } = useT()
+  const addressDue = useAddressStepDue()
 
   if (session.state === 'signed-out') {
     return (
@@ -189,7 +192,7 @@ function AppRoutes() {
           {/* Always a way out, even when the failure offers no Retry [NFR3.15]. */}
           <div className="button-row">
             <button type="button" className="btn btn-text" onClick={signOut}>
-              {t('more_log_out')}
+              {t('web_auth_sign_out')}
             </button>
           </div>
         </div>
@@ -200,6 +203,9 @@ function AppRoutes() {
   // Not a route: a typed URL, Back and Forward all land here, and the
   // URL is kept for when the gate lifts [FR5.2] [NFR3.14].
   if (session.state === 'username-required') return <ChooseUsernameGate me={session.me} />
+
+  // Sign-up's optional address step, for a brand-new account only.
+  if (addressDue) return <SignUpAddress />
 
   if (session.choosing) return <LensPicker options={session.options} />
 

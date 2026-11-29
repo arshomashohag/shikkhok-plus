@@ -1,12 +1,12 @@
 /**
  * Sign in with a username, a mobile number or an email address, typed in
- * one field, and a password [FR4.1] [FR4.2].
+ * one field, and a password [FR4.1] [FR4.2] [Auth-SignIn-M/D].
  *
  * The client never classifies what was typed: it checks only that the
  * field is not blank and sends it trimmed, as typed, as `login`; no
  * shape check, no `phone` or `email` key [FR11.3] [NFR1.2]. An
  * `email.invalid` (a login with an `@` that is no address) is shown
- * under the field; every other refusal goes in the banner.
+ * under the field; every other refusal under the password.
  *
  * Nothing typed is handed to the code flow: its links carry no route
  * state, which the browser would keep in `history.state` [functional-spec
@@ -14,29 +14,31 @@
  *
  * A wrong password, an unknown account and an account that has no
  * password yet get the same answer from the server
- * (`auth.password.wrong`) [D-33], and the same words here, with a static
- * pointer to the code flow (`PasswordCode.tsx`), which is also how an
- * account made before passwords gets its first one.
+ * (`auth.password.wrong`) [D-33], and the same words here. **One** way
+ * to the code flow (`PasswordCode.tsx`) sits under the form at all
+ * times, "Get a code instead": it covers a forgotten password and a
+ * first sign-in alike.
+ *
+ * The password has Show | Hide, which matters on a Bangla keyboard. A
+ * refusal moves focus to the field it concerns.
  *
  * For an account with two-step verification on, the password yields a
  * challenge instead of tokens, and an authenticator code follows
  * (`MfaStep.tsx`); the session starts only after that.
  */
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { signInWithPassword, type Schemas, type VerifyResponse } from '../../api/endpoints'
 import { ApiError, UNEXPECTED_KEY } from '../../api/errors'
 import { useT } from '../../i18n/i18n'
 import { useSession } from '../../session/session'
+import { MailIcon } from '../../ui/icons'
 import { AuthFrame } from './AuthFrame'
 import { MfaStep, type Challenge } from './MfaStep'
 import { describedBy, Field, PasswordInput, useFailureText } from './parts'
 
 /** The challenge's lifetime when an older server does not say. */
 const CHALLENGE_S = 300
-
-/** Refusals after which the code flow is the way in. */
-const POINT_TO_CODE = new Set(['auth.password.wrong', 'auth.password.too_many_attempts'])
 
 export function SignIn() {
   const { t } = useT()
@@ -45,22 +47,33 @@ export function SignIn() {
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
+  const [shown, setShown] = useState(false)
   const [busy, setBusy] = useState(false)
   const [loginError, setLoginError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [pointToCode, setPointToCode] = useState(false)
   /** Why the form is showing again, when the second step lapsed. */
   const [notice, setNotice] = useState<string | null>(null)
+  const loginRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
+  /** Where focus goes once a refusal is on screen. */
+  const [focusAfter, setFocusAfter] = useState<'login' | 'password' | null>(null)
 
   useEffect(() => {
     document.title = `${t('auth_verify')} · ShikkhokPlus`
   }, [t])
 
+  // A refusal moves focus to the field it concerns, whose description
+  // names it, so the keyboard is not left on a disabled button.
+  useEffect(() => {
+    if (busy || !focusAfter) return
+    ;(focusAfter === 'login' ? loginRef : passwordRef).current?.focus()
+    setFocusAfter(null)
+  }, [busy, focusAfter])
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setLoginError(null)
     setError(null)
-    setPointToCode(false)
     setNotice(null)
     const typed = login.trim()
     // Non-blank is the only condition: no shape check, no classification.
@@ -68,6 +81,7 @@ export function SignIn() {
     if (!typed) return
     if (!password) {
       setError(t('web_auth_password_required'))
+      setFocusAfter('password')
       return
     }
     setBusy(true)
@@ -83,10 +97,12 @@ export function SignIn() {
       }
       signIn(tokensFrom(answer))
     } catch (err) {
-      if (err instanceof ApiError && err.messageKey === 'email.invalid') setLoginError(failure(err))
-      else {
+      if (err instanceof ApiError && err.messageKey === 'email.invalid') {
+        setLoginError(failure(err))
+        setFocusAfter('login')
+      } else {
         setError(failure(err))
-        setPointToCode(err instanceof ApiError && POINT_TO_CODE.has(err.messageKey))
+        setFocusAfter('password')
       }
       setPassword('')
       setBusy(false)
@@ -104,8 +120,14 @@ export function SignIn() {
 
   if (challenge)
     return (
-      <AuthFrame>
-        <MfaStep key={challenge.token} challenge={challenge} onDone={signIn} onRestart={restart} />
+      <AuthFrame back={{ label: t('web_auth_back_to_signin'), onClick: () => restart(false) }}>
+        <MfaStep
+          key={challenge.token}
+          challenge={challenge}
+          who={login.trim()}
+          onDone={signIn}
+          onRestart={restart}
+        />
       </AuthFrame>
     )
 
@@ -113,14 +135,15 @@ export function SignIn() {
     <AuthFrame>
       <form onSubmit={onSubmit} noValidate>
         <h1>{t('web_auth_signin_title')}</h1>
-        <p className="meta">{t('web_auth_signin_body')}</p>
+        <p className="auth2-lead">{t('web_auth_signin_body')}</p>
         {notice ? (
-          <div className="banner info" role="status" style={{ marginTop: 16 }}>
+          <div className="auth2-note" role="status">
             {notice}
           </div>
         ) : null}
         <Field id="login" label={t('auth_login_label')} error={loginError}>
           <input
+            ref={loginRef}
             id="login"
             name="username"
             type="text"
@@ -135,50 +158,46 @@ export function SignIn() {
             autoFocus
           />
         </Field>
-        <Field id="password" label={t('web_auth_password_label')}>
+        <Field id="password" label={t('web_auth_password_label')} help={t('web_auth_show_hint')}>
           <PasswordInput
             id="password"
+            inputRef={passwordRef}
             value={password}
             onChange={setPassword}
             autoComplete="current-password"
             invalid={Boolean(error)}
-            describedBy={error ? 'signin-error' : undefined}
+            describedBy={error ? 'password-help signin-error' : 'password-help'}
             disabled={busy}
+            shown={shown}
+            onToggleShown={() => setShown((s) => !s)}
           />
         </Field>
         {error ? (
-          <div id="signin-error" className="banner error" role="alert" style={{ marginTop: 16 }}>
-            <span>
-              {error}
-              {pointToCode ? (
-                <>
-                  <br />
-                  {t('web_auth_password_wrong_hint')}{' '}
-                  <Link to="/signin/code">{t('web_auth_get_code')}</Link>
-                </>
-              ) : null}
-            </span>
+          <div id="signin-error" className="auth2-note error" role="alert">
+            {error}
           </div>
         ) : null}
-        <div className="button-row">
+        <div className="auth2-actions">
           <button
             type="submit"
-            className="btn btn-primary btn-money"
+            className="btn btn-primary btn-block"
             disabled={busy || !login.trim()}
           >
             {busy ? t('web_auth_signing_in') : t('auth_verify')}
           </button>
         </div>
-        <p className="meta" style={{ marginTop: 16 }}>
-          <Link to="/signin/code">{t('web_auth_forgot_password')}</Link>
-        </p>
-        <p className="meta">
-          {t('web_auth_first_password')} <Link to="/signin/code">{t('web_auth_get_code')}</Link>
-        </p>
-        <p className="meta" style={{ marginTop: 24 }}>
-          {t('auth_new_here')} <Link to="/signup">{t('auth_create_account')}</Link>
-        </p>
       </form>
+
+      <div className="auth2-or">{t('web_auth_or')}</div>
+      <Link to="/signin/code" className="btn btn-outline btn-block">
+        <MailIcon />
+        {t('web_auth_code_instead')}
+      </Link>
+      <p className="auth2-small auth2-center">{t('web_auth_code_instead_hint')}</p>
+
+      <p className="auth2-foot">
+        {t('auth_new_here')} <Link to="/signup">{t('auth_create_account')}</Link>
+      </p>
     </AuthFrame>
   )
 }

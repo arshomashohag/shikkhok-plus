@@ -91,3 +91,12 @@ export function usePrefs(): PrefsValue {
   if (!value) throw new Error('usePrefs outside PrefsProvider')
   return value
 }
+
+/**
+ * The preferences when a provider is mounted, else null; never throws.
+ * The signed-out screens' language switch uses it, so a screen rendered
+ * without the provider (a test) shows the switch and changes nothing.
+ */
+export function useOptionalPrefs(): PrefsValue | null {
+  return useContext(PrefsContext)
+}

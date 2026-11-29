@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react'
 import { Link, Outlet } from 'react-router'
 import { usePrefs } from '../core/prefs'
-import { MarkOnBlue } from '../features/auth/AuthFrame'
+import { MarkOnBlue } from '../features/auth/MarkOnBlue'
 import { useT } from '../i18n/i18n'
 import { CheckIcon, ShieldIcon } from '../ui/icons'
 import { endAdminSession, type AdminSession } from './session'

@@ -1,15 +1,19 @@
 /**
  * The end of the code flow: choose a password, and with it, for an
  * account with two-step verification on, a code from the authenticator
- * app or a recovery code. The answer is the token pair; nothing is stored
- * before it.
+ * app or a recovery code [Auth-Password-M]. The answer is the token
+ * pair; nothing is stored before it.
  *
- * The setup token the code bought lasts ten minutes and works once. When
- * it lapses — on screen, or as the server's 401 `auth.password.setup_expired`
+ * The setup token the code bought lasts ten minutes and works once. The
+ * time left is shown, from the lifetime the server stated. When it
+ * lapses — on screen, or as the server's 401 `auth.password.setup_expired`
  * — the person starts again with a new code. The call is anonymous, so
  * that 401 never reaches token renewal or sign-out.
+ *
+ * A mismatch is shown under "Type the password again", where it is; a
+ * length refusal under the new password. One Show | Hide reveals both.
  */
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   setUpPassword,
   type Identifier,
@@ -20,7 +24,15 @@ import { ApiError, UNEXPECTED_KEY } from '../../api/errors'
 import { sixDigits } from '../../core/codes'
 import { useT } from '../../i18n/i18n'
 import { newPasswordProblem } from './identifier'
-import { describedBy, Field, HiddenUsername, PasswordInput, useFailureText } from './parts'
+import {
+  clock,
+  describedBy,
+  Field,
+  HiddenUsername,
+  PasswordInput,
+  secondsUntil,
+  useFailureText,
+} from './parts'
 
 export interface PasswordSetup {
   token: string
@@ -79,12 +91,21 @@ export function setupLapsed(e: unknown): boolean {
 export function ChoosePassword({
   setup,
   initialError,
+  notice,
+  head,
+  who,
   onDone,
   onRestart,
 }: {
   setup: PasswordSetup
   /** A refusal already met, e.g. sign-up's first try with its password. */
   initialError?: string | null
+  /** Why this step is here, shown calmly above the form. */
+  notice?: string | null
+  /** The step bar and its words, from the owning flow. */
+  head?: ReactNode
+  /** The number or address the account was confirmed with, as shown. */
+  who?: string
   onDone: (tokens: Schemas['TokenResponse']) => void
   /** Back to the start of the code flow; `expired` says why. */
   onRestart: (expired: boolean) => void
@@ -93,13 +114,18 @@ export function ChoosePassword({
   const failure = useFailureText()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [shown, setShown] = useState(false)
   const [recoveryMode, setRecoveryMode] = useState(false)
   const [code, setCode] = useState('')
   const [recovery, setRecovery] = useState('')
   const [busy, setBusy] = useState(false)
   const [passwordError, setPasswordError] = useState<string | null>(initialError ?? null)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
   const [mfaError, setMfaError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [left, setLeft] = useState(() => secondsUntil(setup.expiresAt))
+  const passwordRef = useRef<HTMLInputElement>(null)
+  const confirmRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(
@@ -109,14 +135,26 @@ export function ChoosePassword({
     return () => window.clearTimeout(timer)
   }, [setup, onRestart])
 
+  useEffect(() => {
+    const tick = window.setInterval(() => setLeft(secondsUntil(setup.expiresAt)), 1000)
+    return () => window.clearInterval(tick)
+  }, [setup])
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setPasswordError(null)
+    setConfirmError(null)
     setMfaError(null)
     setFormError(null)
     const problem = newPasswordProblem(password, confirm)
+    if (problem === 'web_auth_password_mismatch') {
+      setConfirmError(t('web_auth_password_mismatch_show'))
+      confirmRef.current?.focus()
+      return
+    }
     if (problem) {
       setPasswordError(t(problem))
+      passwordRef.current?.focus()
       return
     }
     const proof = setup.mfaRequired
@@ -149,8 +187,24 @@ export function ChoosePassword({
   const newHelp = t('web_auth_password_rule')
   return (
     <form onSubmit={onSubmit} noValidate>
+      {head}
       <h1>{t('web_auth_choose_title')}</h1>
-      <p className="meta">{t('web_auth_choose_body')}</p>
+      <p className="auth2-lead">
+        {who ? (
+          <>
+            {t('web_auth_choose_for')} <strong>{who}</strong>.{' '}
+          </>
+        ) : null}
+        {t('web_auth_choose_body')}
+      </p>
+      {notice ? (
+        <div className="auth2-note ok" role="status">
+          {notice}
+        </div>
+      ) : null}
+      <div className="auth2-note" role="timer" aria-live="off">
+        {t('web_auth_choose_time_left', clock(left))}
+      </div>
       <HiddenUsername value={setup.username} />
       <Field
         id="new-password"
@@ -160,6 +214,7 @@ export function ChoosePassword({
       >
         <PasswordInput
           id="new-password"
+          inputRef={passwordRef}
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
@@ -167,15 +222,22 @@ export function ChoosePassword({
           describedBy={describedBy('new-password', true, Boolean(passwordError))}
           disabled={busy}
           autoFocus
+          shown={shown}
+          onToggleShown={() => setShown((s) => !s)}
+          controls="new-password confirm-password"
         />
       </Field>
-      <Field id="confirm-password" label={t('web_auth_confirm_password')}>
+      <Field id="confirm-password" label={t('web_auth_confirm_password')} error={confirmError}>
         <PasswordInput
           id="confirm-password"
+          inputRef={confirmRef}
           value={confirm}
           onChange={setConfirm}
           autoComplete="new-password"
+          invalid={Boolean(confirmError)}
+          describedBy={describedBy('confirm-password', false, Boolean(confirmError))}
           disabled={busy}
+          shown={shown}
         />
       </Field>
 
@@ -227,21 +289,19 @@ export function ChoosePassword({
       ) : null}
 
       {formError ? (
-        <div className="banner error" role="alert" style={{ marginTop: 16 }}>
+        <div className="auth2-note error" role="alert">
           {formError}
         </div>
       ) : null}
 
-      <div className="button-row">
-        <button type="submit" className="btn btn-primary btn-money" disabled={busy}>
+      <div className="auth2-actions">
+        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
           {busy ? t('web_auth_saving_password') : t('web_auth_save_password')}
         </button>
-      </div>
-      <div className="button-row">
         {setup.mfaRequired ? (
           <button
             type="button"
-            className="btn btn-text"
+            className="btn btn-text btn-block"
             disabled={busy}
             onClick={() => {
               setRecoveryMode((r) => !r)
@@ -253,7 +313,7 @@ export function ChoosePassword({
         ) : null}
         <button
           type="button"
-          className="btn btn-text"
+          className="btn btn-text btn-block"
           disabled={busy}
           onClick={() => onRestart(false)}
         >

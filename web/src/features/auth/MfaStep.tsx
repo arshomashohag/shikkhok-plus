@@ -1,20 +1,27 @@
 /**
  * Signing in, second step: a code from the authenticator app, or a
- * recovery code instead, for an account with two-step verification on.
+ * recovery code instead, for an account with two-step verification on
+ * [Auth-TwoStep-M].
  *
  * The password has already been checked; what it bought is a five-minute
  * challenge that grants nothing by itself. **No token exists until this
  * step succeeds**, so nothing is stored before then, and a 401 here means
  * only that the challenge lapsed: the person starts again from the
- * sign-in form. The call is anonymous (`finishSignIn`), so that 401 never
- * reaches token renewal or sign-out. (The code flow's own authenticator
- * field is on its password step, `ChoosePassword.tsx`.)
+ * sign-in form, the login they typed kept. The call is anonymous
+ * (`finishSignIn`), so that 401 never reaches token renewal or sign-out.
+ * (The code flow's own authenticator field is on its password step,
+ * `ChoosePassword.tsx`.)
+ *
+ * The time left is shown and counted down, with a warning in the last
+ * minute. It is the challenge's own lifetime as the server stated it; the
+ * server still decides when it has lapsed.
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { finishSignIn, type Schemas } from '../../api/endpoints'
 import { ApiError } from '../../api/errors'
 import { useT } from '../../i18n/i18n'
 import { sixDigits } from '../../core/codes'
+import { clock, secondsUntil } from './parts'
 
 export interface Challenge {
   token: string
@@ -22,12 +29,18 @@ export interface Challenge {
   expiresAt: number
 }
 
+/** The seconds left at which the step warns that time is short. */
+const WARN_AT_S = 60
+
 export function MfaStep({
   challenge,
+  who,
   onDone,
   onRestart,
 }: {
   challenge: Challenge
+  /** The login as typed on the form, shown as "Signing in as". */
+  who?: string
   onDone: (tokens: Schemas['TokenResponse']) => void
   /** Back to the sign-in form; `expired` says why, for the notice there. */
   onRestart: (expired: boolean) => void
@@ -39,6 +52,7 @@ export function MfaStep({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [locked, setLocked] = useState<string | null>(null)
+  const [left, setLeft] = useState(() => secondsUntil(challenge.expiresAt))
   const codeRef = useRef<HTMLInputElement>(null)
   const recoveryRef = useRef<HTMLInputElement>(null)
 
@@ -50,6 +64,11 @@ export function MfaStep({
     )
     return () => window.clearTimeout(timer)
   }, [challenge, onRestart])
+
+  useEffect(() => {
+    const tick = window.setInterval(() => setLeft(secondsUntil(challenge.expiresAt)), 1000)
+    return () => window.clearInterval(tick)
+  }, [challenge])
 
   // Keep the cursor in the field being typed into, including after a
   // wrong code re-enables it.
@@ -100,31 +119,60 @@ export function MfaStep({
     if (typed) void submit({ recovery_code: typed })
   }
 
+  const whoCard = who ? (
+    <div className="auth2-who">
+      <div className="grow">
+        <span className="lbl">{t('web_auth_signing_in_as')}</span>
+        <strong>{who}</strong>
+      </div>
+      <span className="auth2-timer" role="timer" aria-label={t('web_auth_time_left', clock(left))}>
+        {t('web_auth_time_left', clock(left))}
+      </span>
+    </div>
+  ) : null
+
   if (locked)
     return (
       <div>
-        <h1>{t('web_mfa_signin_title')}</h1>
-        <div className="banner error" role="alert" style={{ margin: '16px 0' }}>
+        <p className="auth2-over">{t('web_mfa_title')}</p>
+        <h1>{t('web_mfa_locked_title')}</h1>
+        {whoCard}
+        <div className="auth2-note warn" role="alert">
           {locked}
         </div>
-        <div className="button-row">
-          <button type="button" className="btn btn-outline" onClick={() => onRestart(false)}>
+        <p className="auth2-small">{t('web_mfa_locked_hint')}</p>
+        <div className="auth2-actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            onClick={() => onRestart(false)}
+          >
             {t('web_mfa_start_again')}
           </button>
         </div>
       </div>
     )
 
-  const errorLine = error ? (
-    <span className="field-error" role="alert">
-      {error}
-    </span>
-  ) : null
+  const errorLine = (id: string) =>
+    error ? (
+      <span id={id} className="field-error" role="alert">
+        {error}
+      </span>
+    ) : null
 
   return (
     <div>
-      <h1>{t('web_mfa_signin_title')}</h1>
-      {recoveryMode ? null : <p className="meta">{t('web_mfa_signin_body')}</p>}
+      <p className="auth2-over">{t('web_mfa_title')}</p>
+      <h1>{recoveryMode ? t('web_mfa_recovery_title') : t('web_mfa_signin_title')}</h1>
+      <p className="auth2-lead">
+        {recoveryMode ? t('web_mfa_recovery_body') : t('web_mfa_signin_body')}
+      </p>
+      {whoCard}
+      {left <= WARN_AT_S ? (
+        <div className="auth2-note warn" role="status">
+          {t('web_auth_time_short')}
+        </div>
+      ) : null}
       {recoveryMode ? (
         <form onSubmit={onRecovery} noValidate>
           <div className="field">
@@ -143,15 +191,21 @@ export function MfaStep({
               disabled={busy}
               onChange={(e) => setRecovery(e.target.value)}
               aria-invalid={error ? true : undefined}
-              aria-describedby="mfa-recovery-help"
+              aria-describedby={
+                error ? 'mfa-recovery-help mfa-recovery-error' : 'mfa-recovery-help'
+              }
             />
             <span id="mfa-recovery-help" className="help">
               {t('web_mfa_recovery_help')}
             </span>
-            {errorLine}
+            {errorLine('mfa-recovery-error')}
           </div>
-          <div className="button-row">
-            <button type="submit" className="btn btn-primary" disabled={busy || !recovery.trim()}>
+          <div className="auth2-actions">
+            <button
+              type="submit"
+              className="btn btn-primary btn-block"
+              disabled={busy || !recovery.trim()}
+            >
               {busy ? t('auth_checking_code') : t('auth_verify')}
             </button>
           </div>
@@ -159,33 +213,39 @@ export function MfaStep({
       ) : (
         <div className="field">
           <label htmlFor="mfa-code">{t('web_mfa_code_label')}</label>
-          <input
-            ref={codeRef}
-            id="mfa-code"
-            name="totp"
-            className="otp-input"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={code}
-            disabled={busy}
-            onChange={(e) => onCode(e.target.value)}
-            aria-invalid={error ? true : undefined}
-            aria-describedby="mfa-code-help"
-          />
+          <div className={error ? 'auth2-otp bad' : busy ? 'auth2-otp off' : 'auth2-otp'}>
+            <div className="auth2-otp-cells" aria-hidden="true">
+              {Array.from({ length: 6 }, (_, i) => (
+                <span key={i} className={i === code.length && !busy ? 'on' : undefined}>
+                  {code[i] ?? ''}
+                </span>
+              ))}
+            </div>
+            <input
+              ref={codeRef}
+              id="mfa-code"
+              name="totp"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={code}
+              disabled={busy}
+              onChange={(e) => onCode(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'mfa-code-help mfa-code-error' : 'mfa-code-help'}
+            />
+          </div>
           <span id="mfa-code-help" className="help">
-            {busy ? t('auth_checking_code') : t('auth_code_auto_checks')}
+            {busy ? t('auth_checking_code') : t('web_mfa_code_help')}
           </span>
-          {errorLine}
+          {errorLine('mfa-code-error')}
         </div>
       )}
-      <p className="help" style={{ margin: '8px 0 0' }}>
-        {t('web_mfa_challenge_time')}
-      </p>
-      <div className="button-row">
+      <div className="auth2-actions">
         <button
           type="button"
-          className="btn btn-text"
+          className="btn btn-text btn-block"
           disabled={busy}
           onClick={() => {
             setRecoveryMode((r) => !r)
@@ -194,7 +254,14 @@ export function MfaStep({
         >
           {recoveryMode ? t('web_mfa_use_app') : t('web_mfa_use_recovery')}
         </button>
-        <button type="button" className="btn btn-text" onClick={() => onRestart(false)}>
+      </div>
+      <p className="auth2-small auth2-center">{t('web_mfa_challenge_time')}</p>
+      <div className="auth2-actions">
+        <button
+          type="button"
+          className="btn btn-outline btn-block"
+          onClick={() => onRestart(false)}
+        >
           {t('web_mfa_start_again')}
         </button>
       </div>
