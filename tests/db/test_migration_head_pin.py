@@ -71,11 +71,14 @@ VERSIONS: Final[pathlib.Path] = (
 #: -- join requests and the enquirable view -- again, and ``0048`` -- a
 #: batch listing's seat counts and their view -- once more, and ``0049`` --
 #: a family's interest in a batch, a second kind of join request -- again,
-#: and ``0050`` -- the hub's page-view counts -- once more.
-EXPECTED_REVISIONS: Final[int] = 50
+#: and ``0050`` -- the hub's page-view counts -- once more, and ``0051`` --
+#: an owner's place as a grid cell and its view -- again, and ``0052`` --
+#: "Now covering" and its view -- once more, and ``0053`` -- the seat-open
+#: notice on an interest -- again.
+EXPECTED_REVISIONS: Final[int] = 53
 
-#: The head ``0050`` leaves behind.
-EXPECTED_HEAD: Final[str] = "0050"
+#: The head ``0053`` leaves behind.
+EXPECTED_HEAD: Final[str] = "0053"
 
 
 def _revision_files() -> list[pathlib.Path]:

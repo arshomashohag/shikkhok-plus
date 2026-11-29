@@ -31,12 +31,17 @@ DEFAULT_CSP: Final[str] = (
     "default-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )
 
-#: The public hub's page policy, verbatim from the plan: its own
-#: stylesheet, images and fonts, a search form posting to itself, and no
-#: script of any kind. The JSON-LD data block is not a script a browser
-#: runs, so nothing here grants one.
+#: The public hub's page policy: its own stylesheet, images and fonts, a
+#: search form posting to itself, and -- since [0051] -- scripts, the map's
+#: worker and its tile requests **from this origin only**. No inline
+#: script, no eval, no third-party host: the map's libraries and basemap
+#: are served by this site, so no map provider learns who looked. The
+#: JSON-LD and map-pin data blocks are not scripts a browser runs, so
+#: nothing here grants them. ``data:`` images are the map controls' own
+#: inline icons; a data URI fetches nothing, so it can reach no one.
 HUB_PAGE_CSP: Final[str] = (
-    "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; "
+    "default-src 'none'; style-src 'self'; img-src 'self' data:; "
+    "font-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; "
     "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 )
 

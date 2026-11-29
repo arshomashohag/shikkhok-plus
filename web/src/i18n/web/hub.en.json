@@ -196,5 +196,21 @@
   "web_hub_views_explain": "How many times your public pages were opened. This counts visits, not people, and nothing about who opened a page is kept.",
   "web_hub_views_owner_page": "Your page",
   "web_hub_views_counts": "{1} this week · {2} in 30 days",
-  "web_hub_views_batch_gone": "A class no longer listed"
+  "web_hub_views_batch_gone": "A class no longer listed",
+  "web_hub_field_place": "Where you teach (optional)",
+  "web_hub_place_help": "Shows families how far away you are, and puts you on the map. We keep only a square of about 500 metres around this point, never the exact spot, and families see only the distance and your area.",
+  "web_hub_place_locate": "Use this device's location",
+  "web_hub_place_clear": "Remove place",
+  "web_hub_place_locate_failed": "Could not read this device's location. Type or paste it instead.",
+  "web_hub_batch_show_topic": "Show what this batch is studying now",
+  "web_hub_batch_topic_help": "Shows the topic you last logged for a class that was held, and the month, on the batch's public page. While this is on, never write a student's name or a phone number in a topic.",
+  "web_hub_batch_topic_would_show": "The page would show: {1}",
+  "web_hub_batch_topic_has_phone": "Your latest topic contains a phone number, so the page will not show it.",
+  "web_hub_batch_topic_none": "No topic logged for a held class yet.",
+  "web_hub_seat_open": "Tell them a seat is open",
+  "web_hub_seat_open_snack": "They have been told a seat is open.",
+  "web_hub_seat_open_sent_on": "Told a seat is open, {1}",
+  "web_hub_seat_open_mine": "The teacher said a seat is open, {1}. Contact them to ask.",
+  "web_hub_seat_open_inbox_title": "A seat may be open · {1}",
+  "web_hub_seat_open_inbox_body": "The teacher says a seat is open in this class you were interested in. Contact them to ask."
 }

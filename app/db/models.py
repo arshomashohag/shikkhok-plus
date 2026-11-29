@@ -3728,6 +3728,15 @@ def _hub_len(column: str, limit: int, table: str) -> CheckConstraint:
     )
 
 
+#: The hub's place grid [0051]: a stored place is a cell 1/200 of a degree
+#: on each side, roughly 550 by 500 metres in Bangladesh.
+HUB_PLACE_CELLS_PER_DEGREE = 200
+
+#: Bangladesh's bounds as cells: (south, north) and (west, east).
+HUB_PLACE_LAT_CELLS: tuple[int, int] = (4100, 5340)
+HUB_PLACE_LNG_CELLS: tuple[int, int] = (17600, 18540)
+
+
 class OwnerListing(Base):
     """What an owner chooses to publish about themselves [0036].
 
@@ -3750,6 +3759,10 @@ class OwnerListing(Base):
     :ivar search_text: The indexed text, computed by the database
     :ivar accepts_enquiries: Whether the owner agreed to receive join
         requests [0047]; separate from publishing, and false until they do
+    :ivar place_lat_cell: Where the owner teaches [0051], as a cell of the
+        :data:`HUB_PLACE_CELLS_PER_DEGREE` grid, never the point given;
+        NULL when the owner gave no place
+    :ivar place_lng_cell: The same cell's longitude index
     """
 
     __tablename__ = "owner_listing"
@@ -3816,6 +3829,8 @@ class OwnerListing(Base):
     accepts_enquiries: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    place_lat_cell: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    place_lng_cell: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     search_text: Mapped[str | None] = mapped_column(
         TSVECTOR,
         Computed(
@@ -3850,6 +3865,18 @@ class OwnerListing(Base):
         _hub_len("bio_bn", 4000, "owner_listing"),
         _hub_len("qualifications", 1000, "owner_listing"),
         _hub_len("street_address", 200, "owner_listing"),
+        CheckConstraint(
+            "(place_lat_cell IS NULL) = (place_lng_cell IS NULL)",
+            name=conv("ck_owner_listing_place_both_or_neither"),
+        ),
+        CheckConstraint(
+            "place_lat_cell IS NULL OR ("
+            f"place_lat_cell BETWEEN {HUB_PLACE_LAT_CELLS[0]} "
+            f"AND {HUB_PLACE_LAT_CELLS[1]} "
+            f"AND place_lng_cell BETWEEN {HUB_PLACE_LNG_CELLS[0]} "
+            f"AND {HUB_PLACE_LNG_CELLS[1]})",
+            name=conv("ck_owner_listing_place_in_bangladesh"),
+        ),
         Index("ix_owner_listing_status", "status"),
         Index("ix_owner_listing_district_code", "district_code"),
         Index("ix_owner_listing_search_text", "search_text", postgresql_using="gin"),
@@ -3899,6 +3926,8 @@ class BatchListing(Base):
     :ivar show_fee: Whether the fee is shown publicly
     :ivar show_schedule: Whether the weekly timetable is shown publicly
     :ivar show_seats: Whether the seat counts are shown publicly [0048]
+    :ivar show_topic: Whether the batch page shows the topic last logged for
+        a held class, and its month [0052]
     :ivar seat_capacity: How many seats the batch has, as the owner states it
     :ivar seats_free: How many of them are free, as the owner states it
     :ivar seats_updated_at: When the owner last changed either count
@@ -3939,6 +3968,9 @@ class BatchListing(Base):
     )
     show_fee: Mapped[bool] = mapped_column(Boolean, nullable=False)
     show_schedule: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    show_topic: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     show_seats: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
@@ -4800,8 +4832,17 @@ class ListingEnquiry(Base):
     closed_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    #: When the owner told this interested family a seat is open [0053];
+    #: once per interest, and only an interest carries one.
+    seat_notice_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     __table_args__ = (
+        CheckConstraint(
+            "seat_notice_at IS NULL OR kind = 'interest'",
+            name=conv("ck_listing_enquiry_seat_notice_interest_only"),
+        ),
         CheckConstraint(
             "student_name IS NULL OR char_length(btrim(student_name)) BETWEEN 1 AND 80",
             name=conv("ck_listing_enquiry_student_name"),

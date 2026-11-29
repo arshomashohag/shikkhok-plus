@@ -179,3 +179,19 @@ resource "aws_ssm_parameter" "hub_enquiries" {
     ignore_changes = [value]
   }
 }
+
+# **The hub map switch** [0051], on the same terms: `on` or `off`, created
+# `off`. Turn it on only once the basemap is uploaded, since the search page
+# would otherwise draw an empty map. See infra/README.md "Switching the map
+# on".
+resource "aws_ssm_parameter" "hub_map" {
+  name  = "/shikkhokplus/${var.name_prefix}/hub-map"
+  type  = "String"
+  value = "off"
+
+  description = "Hub search map switch: on or off. Read by the deploy, never set by an apply."
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}

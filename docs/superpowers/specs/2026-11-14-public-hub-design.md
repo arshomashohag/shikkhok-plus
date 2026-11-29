@@ -25,6 +25,9 @@ Anti-goals. Each of these would make the hub a failure even if it works:
 - a child's name, photo, marks or attendance appears publicly;
 - a teacher can work out which family wrote a review;
 - the hub needs JavaScript, cookies or a third-party script on public pages;
+  *(amended 2026-11-28: the search page loads one first-party script for
+  "Use my location" and the map, and every page still works without it.
+  Cookies and third-party scripts stay out.)*
 - hosting rises past the USD 50/month ceiling.
 
 ## Owner decisions, 2026-11-14
@@ -42,6 +45,9 @@ Anti-goals. Each of these would make the hub a failure even if it works:
 | D9 | Reviews are built only if the directory meets the day-90 demand bar in §9. Demand is judged from the opt-in rate and an in-app question to teachers. *(Amended 2026-11-28.)* Page views are counted as one number per page per day, shown only to that page's owner, and nothing about a visitor is stored; the demand gates still do not use them. |
 | D11 | Reporting is for signed-in users: a "Report" link on each page opens the app with the item pre-filled. There is no anonymous form and no email route (§10). |
 | D10 | No PDFs in V1. Syllabus and routine are structured text fields. |
+| D12 | *(2026-11-28.)* **Distance, "near me" and a map.** An owner may give a place, stored only as a 0.005-degree grid cell (`0051`). A visitor's location is rounded to two decimals in the browser and stored nowhere. The map's library, worker and basemap are served from the site's own origin, so no map provider is contacted; it is off until the basemap is uploaded and the `hub-map` switch is on. Search also filters by day, time of day and fee, and can list batches. |
+| D13 | *(2026-11-28.)* **"Now covering"**, per batch, off by default (`0052`): the newest held class's topic and month, never shown with a phone number, previewed to the owner first. |
+| D14 | *(2026-11-28.)* **"A seat is open"** (`0053`): one fixed inbox notice to an interested family, once per interest, with no free text from the teacher. |
 
 ## What the codebase already gives us
 
@@ -184,7 +190,12 @@ with their author; moderation events are kept 12 months, invalidations 7 days.
   drained by a cron job.
 - Pages carry no JavaScript and use the CSP
   `default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`.
-  Search is a plain GET form.
+  Search is a plain GET form. *(Amended 2026-11-28, D12: the search page
+  loads `hub.js` from this origin, and with the map on, the map library
+  and its worker; the CSP adds `script-src 'self'; worker-src 'self';
+  connect-src 'self'` and `data:` images for the map controls' icons.
+  Still no inline script and no third-party host, and every page works
+  without the script.)*
 - The site module's "there is no API behind it" comment is rewritten in the
   same change.
 

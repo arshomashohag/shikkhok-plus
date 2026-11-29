@@ -112,6 +112,8 @@ export interface Draft {
   upazilaCode: string
   streetAddress: string
   phone: string
+  /** Where the owner teaches, `lat,lng`; the server keeps only its grid cell [0051]. */
+  place: string
 }
 
 export function draftOf(l: Listing): Draft {
@@ -129,6 +131,7 @@ export function draftOf(l: Listing): Draft {
     upazilaCode: l.upazila_code ?? '',
     streetAddress: l.street_address ?? '',
     phone: l.public_contact_phone ?? '',
+    place: l.place ?? '',
   }
 }
 
@@ -165,6 +168,7 @@ export function updateBody(draft: Draft, l: Listing): Schemas['OwnerListingUpdat
   }
   if (draft.streetAddress !== was.streetAddress) body.street_address = draft.streetAddress
   if (draft.phone.trim() !== was.phone) body.public_contact_phone = draft.phone.trim()
+  if (draft.place.trim() !== was.place) body.place = draft.place.trim()
   return Object.keys(body).length > 0 ? body : null
 }
 
@@ -195,6 +199,8 @@ export interface BatchDraft {
   showFee: boolean
   showSchedule: boolean
   showSeats: boolean
+  /** "Now covering": the topic last logged for a held class, shown publicly [0052]. */
+  showTopic: boolean
   /** As typed; blank leaves the stored count alone. */
   seatsTotal: string
   seatsFree: string
@@ -216,6 +222,7 @@ export function batchDraftOf(b: BatchListing): BatchDraft {
     showFee: b.show_fee ?? false,
     showSchedule: b.show_schedule ?? false,
     showSeats: b.show_seats ?? false,
+    showTopic: b.show_topic ?? false,
     seatsTotal: b.seat_capacity === null ? '' : String(b.seat_capacity),
     seatsFree: b.seats_free === null ? '' : String(b.seats_free),
   }
@@ -261,6 +268,7 @@ export function batchBody(d: BatchDraft): Schemas['BatchListingUpdateRequest'] {
     show_fee: d.showFee,
     show_schedule: d.showSchedule,
     show_seats: d.showSeats,
+    show_topic: d.showTopic,
     seat_capacity: seatCount(d.seatsTotal),
     seats_free: seatCount(d.seatsFree),
   }

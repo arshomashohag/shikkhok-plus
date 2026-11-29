@@ -1,4 +1,4 @@
-"""The edge, the CDN and the origin read the same seven query keys.
+"""The edge, the CDN and the origin read the same thirteen query keys.
 
 Three lists name the public hub's query keys and must never drift apart:
 
@@ -11,7 +11,7 @@ Three lists name the public hub's query keys and must never drift apart:
 A key in the edge list but not the cache policy would be accepted and then
 dropped, so every value of it shared one cache entry; a key in the origin
 list but not the edge's would be refused before the origin saw it. The
-count is asserted because three comments state it ("seven").
+count is asserted because three comments state it ("thirteen").
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ FUNCTION: Final = ROOT / "infra" / "modules" / "site" / "functions" / "hub-query
 SITE_MODULE: Final = ROOT / "infra" / "modules" / "site" / "main.tf"
 
 #: The number the comments in all three files state.
-KEY_COUNT: Final = 7
+KEY_COUNT: Final = 13
 
 
 def _list_literal(text: str, pattern: str) -> list[str]:
@@ -79,11 +79,25 @@ def test_edge_and_origin_query_keys_agree() -> None:
 
 
 def test_edge_lowercases_only_allowed_keys() -> None:
-    """Every key the edge lowercases is one it allows, ``sort`` among them."""
+    """Every key the edge lowercases is one it allows, ``sort`` among them.
+
+    The six filter keys of [Task 9] and [0051] are lowercased too; ``q`` is
+    not, and nor are the area codes, which are uppercase.
+    """
     lowered = _edge_lowercased()
 
     assert set(lowered) <= set(_edge_keys())
-    assert lowered == ["subject", "level", "sort"]
+    assert lowered == [
+        "subject",
+        "level",
+        "sort",
+        "day",
+        "time",
+        "fee",
+        "show",
+        "near",
+        "km",
+    ]
 
 
 def test_the_reader_fires_on_a_drifted_list() -> None:

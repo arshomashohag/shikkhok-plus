@@ -37,6 +37,7 @@ from app.hub.public.settings import reviews_enabled
 from app.hub.public.views import HubReply, HubReview, RatingSummary
 
 __all__ = [
+    "BATCH_SCORE_MILLI",
     "BELOW_THRESHOLD",
     "MAX_REVIEWS",
     "SCORE_MILLI",
@@ -67,6 +68,18 @@ SCORE_MILLI: Final[str] = """(
     JOIN hub_public_batch b ON b.batch_id = g.batch_id
     WHERE b.owner_slug = o.slug
 )"""
+
+#: A batch's Bayesian score in thousandths, for a batch search's
+#: ``sort=rating``: the owner score's prior and weight over this one batch.
+#: A scalar subquery over the outer ``hub_public_batch b``; below the
+#: threshold the batch has no rating row and scores exactly 3500.
+BATCH_SCORE_MILLI: Final[str] = """coalesce((
+    SELECT round(
+        (17500 + 1000 * g.rating_sum)::numeric / (5 + g.review_count)
+    )::int
+    FROM hub_public_rating g
+    WHERE g.batch_id = b.batch_id
+), 3500)"""
 
 #: Batches' ratings; a batch below the threshold has no row.
 _BATCH_RATINGS: Final = sa.text(

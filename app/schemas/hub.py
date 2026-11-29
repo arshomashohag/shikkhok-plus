@@ -104,6 +104,9 @@ class OwnerListingUpdateRequest(BaseModel):
     :ivar public_contact_phone: The one number shown publicly
     :ivar accepts_enquiries: Whether the owner agrees to receive join
         requests; stored even while join requests are switched off
+    :ivar place: Where the owner teaches, ``latitude,longitude`` in decimal
+        degrees; the server keeps only the grid cell around it [0051], and
+        an empty string removes it
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -122,6 +125,7 @@ class OwnerListingUpdateRequest(BaseModel):
     street_address: str | None = Field(default=None, max_length=200)
     public_contact_phone: str | None = Field(default=None, max_length=40)
     accepts_enquiries: bool | None = None
+    place: str | None = Field(default=None, max_length=40)
 
 
 class OwnerListingResponse(BaseModel):
@@ -153,6 +157,8 @@ class OwnerListingResponse(BaseModel):
         requests
     :ivar enquiries_offered: Whether join requests are switched on, so the
         editor offers the choice; false whatever the owner chose while off
+    :ivar place: The centre of the grid cell the owner's place was snapped
+        to [0051], ``latitude,longitude`` to three decimals, or None
     """
 
     status: ListingStatus
@@ -178,6 +184,7 @@ class OwnerListingResponse(BaseModel):
     is_centre: bool
     accepts_enquiries: bool
     enquiries_offered: bool
+    place: str | None = None
 
 
 class PublishRequest(BaseModel):
@@ -272,6 +279,8 @@ class BatchListingUpdateRequest(BaseModel):
     :ivar show_seats: Whether the seat counts are public; needs both counts
     :ivar seat_capacity: How many seats the batch has, as the owner states it
     :ivar seats_free: How many of them are free, as the owner states it
+    :ivar show_topic: Whether the page shows the topic last logged for a
+        held class, and its month [0052]
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -290,10 +299,24 @@ class BatchListingUpdateRequest(BaseModel):
     show_fee: bool | None = None
     show_schedule: bool | None = None
     show_seats: bool | None = None
+    show_topic: bool | None = None
     # The column's range; the 1-to-500 rule, and that the free count fits
     # the capacity, are the service's, which answers with a message key.
     seat_capacity: int | None = Field(default=None, ge=0, le=32767)
     seats_free: int | None = Field(default=None, ge=0, le=32767)
+
+
+class LatestTopicWire(BaseModel):
+    """What "Now covering" would show for a batch [0052].
+
+    :ivar text: The topic last logged for a held class, as the page cuts it
+    :ivar month: The first day of the month that class was held in
+    :ivar has_phone: The topic holds a phone number, so no page shows it
+    """
+
+    text: str
+    month: dt.date
+    has_phone: bool
 
 
 class BatchListingResponse(BaseModel):
@@ -323,6 +346,9 @@ class BatchListingResponse(BaseModel):
     :ivar seat_capacity: How many seats the owner stated, or None
     :ivar seats_free: How many free seats the owner stated, or None
     :ivar seats_updated_at: When the owner last changed either count
+    :ivar show_topic: Whether the page shows the latest logged topic, or None
+    :ivar latest_topic: What the page would show as "Now covering", shown
+        to the owner whether or not it is on, or None with nothing logged
     :ivar fee: The batch fee, only while ``show_fee`` is set
     :ivar teacher_names: The teachers the page may name
     :ivar checklist: Each requirement and whether it is met
@@ -350,6 +376,8 @@ class BatchListingResponse(BaseModel):
     seat_capacity: int | None
     seats_free: int | None
     seats_updated_at: dt.datetime | None
+    show_topic: bool | None = None
+    latest_topic: LatestTopicWire | None = None
     fee: MoneyField | None
     teacher_names: list[str]
     checklist: list[ChecklistItemWire]

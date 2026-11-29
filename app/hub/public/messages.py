@@ -174,6 +174,59 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "search_any_level": {"en": "Any class", "bn": "যেকোনো শ্রেণি"},
     "search_upazilas": {"en": "Upazilas", "bn": "উপজেলা"},
     "search_whole_city": {"en": "All of {name}", "bn": "{name}-এর সব এলাকা"},
+    # The batch filters [Task 9] and the visitor's place [0051].
+    "search_show": {"en": "Show", "bn": "দেখান"},
+    "search_show_teachers": {"en": "Teachers and centres", "bn": "শিক্ষক ও সেন্টার"},
+    "search_show_batches": {"en": "Batches", "bn": "ব্যাচ"},
+    "search_days": {"en": "Days", "bn": "দিন"},
+    "search_time": {"en": "Time", "bn": "সময়"},
+    "search_any_time": {"en": "Any time", "bn": "যেকোনো সময়"},
+    "search_time_morning": {"en": "Morning (before 12 pm)", "bn": "সকাল (১২টার আগে)"},
+    "search_time_afternoon": {
+        "en": "Afternoon (12 to 5 pm)",
+        "bn": "দুপুর-বিকেল (১২টা থেকে ৫টা)",
+    },
+    "search_time_evening": {"en": "Evening (from 5 pm)", "bn": "সন্ধ্যা (৫টা থেকে)"},
+    "search_fee": {"en": "Fee per month", "bn": "মাসিক ফি"},
+    "search_any_fee": {"en": "Any fee", "bn": "যেকোনো ফি"},
+    "search_fee_upto": {"en": "Up to {amount}", "bn": "{amount} পর্যন্ত"},
+    "search_km": {"en": "How far", "bn": "কত দূর"},
+    "search_any_km": {"en": "Any distance", "bn": "যেকোনো দূরত্ব"},
+    "search_km_within": {"en": "Within {km} km", "bn": "{km} কিমি-র মধ্যে"},
+    "sort_fee": {"en": "Lowest fee", "bn": "সবচেয়ে কম ফি"},
+    "sort_nearest": {"en": "Nearest first", "bn": "সবচেয়ে কাছে আগে"},
+    "distance_about": {"en": "about {km} km away", "bn": "প্রায় {km} কিমি দূরে"},
+    "batch_by": {"en": "by {name}", "bn": "{name}"},
+    "nearby_heading": {"en": "Other batches nearby", "bn": "কাছাকাছি অন্য ব্যাচ"},
+    "now_covering_heading": {"en": "Now covering", "bn": "এখন পড়ানো হচ্ছে"},
+    "now_covering_note": {
+        "en": "From the teacher's class records, {month}.",
+        "bn": "শিক্ষকের ক্লাসের রেকর্ড থেকে, {month}।",
+    },
+    "distance_from_here": {
+        "en": "about {km} km from this batch",
+        "bn": "এই ব্যাচ থেকে প্রায় {km} কিমি",
+    },
+    "locate_me": {"en": "Use my location", "bn": "আমার অবস্থান ব্যবহার করুন"},
+    "locate_failed": {
+        "en": "Your location could not be read. Choose your district instead.",
+        "bn": "আপনার অবস্থান পড়া যায়নি। এর বদলে জেলা বেছে নিন।",
+    },
+    "locate_note": {
+        "en": (
+            "Your location is rounded to about a kilometre on your device "
+            "and never stored."
+        ),
+        "bn": (
+            "আপনার অবস্থান আপনার ডিভাইসেই প্রায় এক কিলোমিটারে গোল করা হয় "
+            "এবং কখনো সংরক্ষণ করা হয় না।"
+        ),
+    },
+    "map_heading": {"en": "On the map", "bn": "মানচিত্রে"},
+    "map_note": {
+        "en": "Each pin is the area a teacher chose, not an address.",
+        "bn": "প্রতিটি পিন শিক্ষকের বেছে নেওয়া এলাকা, ঠিকানা নয়।",
+    },
     "page_previous": {"en": "Previous page", "bn": "আগের পাতা"},
     "page_next": {"en": "Next page", "bn": "পরের পাতা"},
     "page_of": {"en": "Page {page} of {pages}", "bn": "পাতা {page} / {pages}"},

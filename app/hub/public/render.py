@@ -22,6 +22,7 @@ names agree.
 
 from __future__ import annotations
 
+import datetime as dt
 import functools
 import hashlib
 import json
@@ -37,9 +38,23 @@ from markupsafe import Markup
 from pydantic import BaseModel
 
 from app.hub.public.messages import LOCALES, MESSAGES, Locale, t
-from app.hub.public.queries import CLASS_LEVELS
+from app.hub.public.queries import (
+    CLASS_LEVELS,
+    DISTANCES_KM,
+    FEE_LIMITS,
+    TIMES_OF_DAY,
+    WEEKDAYS,
+)
+from app.hub.public.ratings import month_label
 from app.hub.public.registry import registered_views
-from app.hub.public.settings import site_url, web_app_url
+from app.hub.public.settings import (
+    MAP_TILES_PATH,
+    MAPLIBRE_VERSION,
+    PMTILES_VERSION,
+    map_enabled,
+    site_url,
+    web_app_url,
+)
 from app.hub.public.views import (
     AreaOption,
     CityAreas,
@@ -53,8 +68,15 @@ from app.hub.public.views import (
     HubSitemap,
     PublicSeats,
 )
+from app.money import Money
 
 __all__ = [
+    "MAPLIBRE_SCRIPT",
+    "MAPLIBRE_STYLESHEET",
+    "MAPLIBRE_WORKER",
+    "PMTILES_SCRIPT",
+    "SCRIPT_FILE",
+    "SCRIPT_PATH",
     "STYLESHEET_FILE",
     "STYLESHEET_PATH",
     "not_found_page",
@@ -74,6 +96,24 @@ STYLESHEET_PATH: Final[str] = (
     + hashlib.sha256(STYLESHEET_FILE.read_bytes()).hexdigest()[:12]
     + ".css"
 )
+
+#: The hub's one script [0051]: "Use my location" and the map.
+SCRIPT_FILE: Final[Path] = _HERE / "static" / "hub.js"
+
+#: Its public URL, named by its content as the stylesheet is.
+SCRIPT_PATH: Final[str] = (
+    "/hub-assets/hub."
+    + hashlib.sha256(SCRIPT_FILE.read_bytes()).hexdigest()[:12]
+    + ".js"
+)
+
+#: The map libraries, under versioned names the site build writes from
+#: the web app's npm install (``site/build.mjs``).
+MAPLIBRE_DIR: Final[str] = f"/hub-assets/vendor/maplibre-gl-{MAPLIBRE_VERSION}"
+MAPLIBRE_SCRIPT: Final[str] = f"{MAPLIBRE_DIR}/maplibre-gl.mjs"
+MAPLIBRE_WORKER: Final[str] = f"{MAPLIBRE_DIR}/maplibre-gl-worker.mjs"
+MAPLIBRE_STYLESHEET: Final[str] = f"{MAPLIBRE_DIR}/maplibre-gl.css"
+PMTILES_SCRIPT: Final[str] = f"/hub-assets/vendor/pmtiles-{PMTILES_VERSION}/pmtiles.js"
 
 #: The template each page model renders through. A model that is
 #: registered but not listed here -- a card -- is not a page.
@@ -113,7 +153,14 @@ _ENV: Final[Environment] = Environment(
     lstrip_blocks=True,
     keep_trailing_newline=True,
 )
-_ENV.globals.update(t=t, locales=LOCALES, stylesheet=STYLESHEET_PATH)
+_ENV.globals.update(
+    t=t,
+    locales=LOCALES,
+    stylesheet=STYLESHEET_PATH,
+    hub_script=SCRIPT_PATH,
+    maplibre_stylesheet=MAPLIBRE_STYLESHEET,
+    pmtiles_script=PMTILES_SCRIPT,
+)
 
 
 #: What :func:`_helpers`' ``by_name`` sorts: area choices, or city
@@ -178,10 +225,13 @@ def _require_registered(view: BaseModel) -> None:
         raise TypeError(msg)
 
 
-def _json_ld(data: dict[str, Any]) -> Markup:
-    """Serialise a JSON-LD block so it cannot end its ``<script>``.
+def _json_ld(data: dict[str, Any] | list[Any]) -> Markup:
+    """Serialise a JSON data block so it cannot end its ``<script>``.
 
-    :param data: The structured data
+    For the JSON-LD block and the map's pins, both data blocks a browser
+    never runs.
+
+    :param data: The data
     :return: The JSON text, safe to insert as is
     """
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
@@ -221,8 +271,9 @@ def _search_query(view: HubSearchPage, page_number: int) -> str:
     """Build a search page's query string from what the search applied.
 
     Only the allowlisted keys, in a fixed order, and only those set, so
-    one search has one URL. ``sort`` is written only when it is ``rating``,
-    which a search reports only while reviews are on.
+    one search has one URL. ``day`` is one comma-joined value in week
+    order, as the edge writes it; ``show`` is written only for batches and
+    ``sort`` only when it is not relevance.
 
     :param view: The search page
     :param page_number: The page to link to
@@ -236,12 +287,30 @@ def _search_query(view: HubSearchPage, page_number: int) -> str:
             ("upazila", view.filters.upazila),
             ("subject", view.filters.subject),
             ("level", view.filters.level),
-            ("sort", "rating" if view.sort == "rating" else None),
+            *_batch_filter_pairs(view),
+            ("sort", None if view.sort == "relevance" else view.sort),
             ("page", str(page_number) if page_number > 1 else None),
         )
         if value
     ]
     return "?" + urlencode(pairs) if pairs else ""
+
+
+def _batch_filter_pairs(view: HubSearchPage) -> list[tuple[str, str | None]]:
+    """List the search's later keys [Task 9, 0051], in their fixed order.
+
+    :param view: The search page
+    :return: ``(key, value)``, a value None when that key is unset
+    """
+    filters = view.filters
+    return [
+        ("day", ",".join(filters.days) or None),
+        ("time", filters.time),
+        ("fee", None if filters.fee is None else str(filters.fee)),
+        ("show", "batches" if view.show == "batches" else None),
+        ("near", filters.near),
+        ("km", None if filters.km is None else str(filters.km)),
+    ]
 
 
 def _links(path: str, locale: Locale) -> tuple[str, tuple[tuple[str, str], ...]]:
@@ -565,6 +634,33 @@ def _helpers(locale: Locale) -> dict[str, Any]:
             return "full"
         return "few" if seats.free <= _FEW_SEATS else "open"
 
+    def distance(half_km: int, key: str = "distance_about") -> str:
+        """Say how far a listing is, to the half kilometre [0051].
+
+        :param half_km: The distance in half kilometres, at least 1
+        :param key: ``distance_about`` (from the reader) or
+            ``distance_from_here`` (from the batch a page is about)
+        :return: ``about 1.5 km away``, by integer operations
+        """
+        km = f"{half_km // 2}.5" if half_km % 2 else str(half_km // 2)
+        return t(key, locale, km=km)
+
+    def month_of(month: dt.date) -> str:
+        """Name a month and its year, never a day [0052].
+
+        :param month: Any day of the month
+        :return: ``Nov 2026``, as review months are named
+        """
+        return month_label(month, locale)
+
+    def fee_limit(taka: int) -> str:
+        """Name a fee filter's choice: up to that monthly fee [Task 9].
+
+        :param taka: The limit, in whole taka
+        :return: The label, its amount as the money module formats it
+        """
+        return t("search_fee_upto", locale, amount=Money(str(taka)).format(locale))
+
     def title(batch: HubBatchCard) -> str:
         """Name a batch by its public title, never by ``batch.name``.
 
@@ -588,7 +684,77 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         "seats_line": seats_line,
         "seats_updated": seats_updated,
         "seats_level": seats_level,
+        "distance": distance,
+        "fee_limit": fee_limit,
+        "month_of": month_of,
     }
+
+
+@dataclass(frozen=True, slots=True)
+class _Map:
+    """What the search page's map needs, when it draws one [0051].
+
+    :ivar tiles: The basemap's path on this site
+    :ivar library: The map library, an ES module hub.js imports
+    :ivar worker: The map library's worker, a module worker
+    :ivar pins: The pins as an escaped JSON data block
+    """
+
+    tiles: str
+    library: str
+    worker: str
+    pins: Markup
+
+
+def _map(view: HubSearchPage, locale: Locale) -> _Map | None:
+    """Build the map's pins from this page's results, or say there is none.
+
+    A pin is a listing's grid-cell centre -- never an address -- with its
+    name, link and area, so the map shows nothing the list beside it does
+    not. No pin, or the map switched off, means no map and no map script.
+
+    :param view: The search page
+    :param locale: The page's locale
+    :return: The map, or None
+    """
+    if not map_enabled():
+        return None
+    pins: list[dict[str, str]] = []
+    if view.show == "batches":
+        for result in view.batch_results:
+            owner, batch = result.owner, result.batch
+            if owner.place is None:
+                continue
+            pins.append(
+                {
+                    "lat": owner.place.lat,
+                    "lng": owner.place.lng,
+                    "name": batch.public_title or owner.public_name,
+                    "href": f"/hub/{locale}/t/{owner.slug}/{batch.slug}",
+                    "detail": owner.public_name,
+                }
+            )
+    else:
+        for card in view.results:
+            if card.place is None:
+                continue
+            pins.append(
+                {
+                    "lat": card.place.lat,
+                    "lng": card.place.lng,
+                    "name": card.public_name,
+                    "href": f"/hub/{locale}/t/{card.slug}",
+                    "detail": _area(card, locale) or "",
+                }
+            )
+    if not pins:
+        return None
+    return _Map(
+        tiles=MAP_TILES_PATH,
+        library=MAPLIBRE_SCRIPT,
+        worker=MAPLIBRE_WORKER,
+        pins=_json_ld(pins),
+    )
 
 
 def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
@@ -609,9 +775,15 @@ def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
         | {area.code for city in view.cities for area in (city.city, *city.thanas)},
         "level": set(CLASS_LEVELS),
     }
+    filters = view.filters
     applied = {
         key: value
-        for key, value in view.filters.model_dump().items()
+        for key, value in (
+            ("district", filters.district),
+            ("upazila", filters.upazila),
+            ("subject", filters.subject),
+            ("level", filters.level),
+        )
         if value is not None
     }
     hidden = [
@@ -619,12 +791,24 @@ def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
         for key, value in applied.items()
         if value not in shown.get(key, set())
     ]
-    # Clearing the filters keeps what was typed and how it is sorted.
+    # The visitor's place has no field of its own: it rides along, so a
+    # new search from the form keeps its distances [0051].
+    if filters.near is not None:
+        hidden.append(("near", filters.near))
+    batch_filters = [
+        (key, value)
+        for key, value in _batch_filter_pairs(view)
+        if value and key not in {"near", "show"}
+    ]
+    # Clearing the filters keeps what was typed, how it is sorted, what is
+    # shown and the visitor's place.
     kept = [
         (key, value)
         for key, value in (
             ("q", view.query),
-            ("sort", "rating" if view.sort == "rating" else None),
+            ("show", "batches" if view.show == "batches" else None),
+            ("near", filters.near),
+            ("sort", None if view.sort == "relevance" else view.sort),
         )
         if value
     ]
@@ -634,16 +818,26 @@ def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
     following = view.page + 1 if view.page < view.pages else None
     return {
         "hidden_filters": hidden,
-        "filtered": bool(applied),
+        "filtered": bool(applied or batch_filters),
+        "weekdays": WEEKDAYS,
+        "times_of_day": TIMES_OF_DAY,
+        "fee_limits": FEE_LIMITS,
+        "distances_km": DISTANCES_KM,
         # Nothing searched yet: the page leads with the hero and the
         # browse links, and lists every published owner below them.
         "landing": not applied
+        and not batch_filters
+        and view.filters.near is None
+        and view.show == "teachers"
         and view.query is None
         and view.page == 1
         and view.sort == "relevance",
         "levels": CLASS_LEVELS,
         "browse_levels": _BROWSE_LEVELS,
         "clear_href": clear,
+        "map": _map(view, locale),
+        # "Use my location" and the map need the script; nothing else does.
+        "search_script": True,
         "previous_href": None
         if previous is None
         else base + _search_query(view, previous),

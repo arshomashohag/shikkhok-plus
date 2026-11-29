@@ -2051,7 +2051,7 @@
         "type": "object"
       },
       "BatchListingResponse": {
-        "description": "One of the owner's batches with its listing, if it has one yet.\n\n``status`` is ``draft`` before any listing row exists.\n\n:ivar batch_id: The batch\n:ivar batch_name: Its name in the owner's own records, shown only to the\n    owner; the public page uses ``public_title``\n:ivar subjects: Its subject names\n:ivar status: ``draft``, ``published``, ``hidden`` or ``suspended``\n:ivar slug: The public path segment\n:ivar public_title: The batch's public name\n:ivar description_en: The English description\n:ivar description_bn: The Bangla description\n:ivar syllabus_en: The English syllabus\n:ivar syllabus_bn: The Bangla syllabus\n:ivar class_levels: The class levels taught\n:ivar curriculum: The curriculum\n:ivar subject_tags: Public subject tags\n:ivar mode: How the batch is taught\n:ivar admissions: ``open``, ``waitlist`` or ``closed``\n:ivar show_fee: Whether the fee is public, or None before a listing\n:ivar show_schedule: Whether the timetable is public, or None\n:ivar show_seats: Whether the seat counts are public, or None\n:ivar seat_capacity: How many seats the owner stated, or None\n:ivar seats_free: How many free seats the owner stated, or None\n:ivar seats_updated_at: When the owner last changed either count\n:ivar fee: The batch fee, only while ``show_fee`` is set\n:ivar teacher_names: The teachers the page may name\n:ivar checklist: Each requirement and whether it is met\n:ivar publishable: Whether every requirement is met",
+        "description": "One of the owner's batches with its listing, if it has one yet.\n\n``status`` is ``draft`` before any listing row exists.\n\n:ivar batch_id: The batch\n:ivar batch_name: Its name in the owner's own records, shown only to the\n    owner; the public page uses ``public_title``\n:ivar subjects: Its subject names\n:ivar status: ``draft``, ``published``, ``hidden`` or ``suspended``\n:ivar slug: The public path segment\n:ivar public_title: The batch's public name\n:ivar description_en: The English description\n:ivar description_bn: The Bangla description\n:ivar syllabus_en: The English syllabus\n:ivar syllabus_bn: The Bangla syllabus\n:ivar class_levels: The class levels taught\n:ivar curriculum: The curriculum\n:ivar subject_tags: Public subject tags\n:ivar mode: How the batch is taught\n:ivar admissions: ``open``, ``waitlist`` or ``closed``\n:ivar show_fee: Whether the fee is public, or None before a listing\n:ivar show_schedule: Whether the timetable is public, or None\n:ivar show_seats: Whether the seat counts are public, or None\n:ivar seat_capacity: How many seats the owner stated, or None\n:ivar seats_free: How many free seats the owner stated, or None\n:ivar seats_updated_at: When the owner last changed either count\n:ivar show_topic: Whether the page shows the latest logged topic, or None\n:ivar latest_topic: What the page would show as \"Now covering\", shown\n    to the owner whether or not it is on, or None with nothing logged\n:ivar fee: The batch fee, only while ``show_fee`` is set\n:ivar teacher_names: The teachers the page may name\n:ivar checklist: Each requirement and whether it is met\n:ivar publishable: Whether every requirement is met",
         "properties": {
           "admissions": {
             "anyOf": [
@@ -2162,6 +2162,16 @@
               }
             ]
           },
+          "latest_topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestTopicWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "mode": {
             "anyOf": [
               {
@@ -2260,6 +2270,17 @@
             ],
             "title": "Show Seats"
           },
+          "show_topic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Topic"
+          },
           "slug": {
             "anyOf": [
               {
@@ -2357,7 +2378,7 @@
       },
       "BatchListingUpdateRequest": {
         "additionalProperties": false,
-        "description": "Edit one batch's listing; an omitted field is left alone.\n\nThe first save must carry ``show_fee`` and ``show_schedule``.\n\n:ivar slug: The public path segment, unique per owner\n:ivar public_title: The batch's public name; empty clears it\n:ivar description_en: The English description\n:ivar description_bn: The Bangla description\n:ivar syllabus_en: The English syllabus\n:ivar syllabus_bn: The Bangla syllabus\n:ivar class_levels: The class levels taught\n:ivar curriculum: The curriculum; empty clears it\n:ivar subject_tags: Public subject tags\n:ivar mode: How the batch is taught; empty clears it\n:ivar admissions: ``open``, ``waitlist`` or ``closed``\n:ivar show_fee: Whether the fee is public\n:ivar show_schedule: Whether the weekly timetable is public\n:ivar show_seats: Whether the seat counts are public; needs both counts\n:ivar seat_capacity: How many seats the batch has, as the owner states it\n:ivar seats_free: How many of them are free, as the owner states it",
+        "description": "Edit one batch's listing; an omitted field is left alone.\n\nThe first save must carry ``show_fee`` and ``show_schedule``.\n\n:ivar slug: The public path segment, unique per owner\n:ivar public_title: The batch's public name; empty clears it\n:ivar description_en: The English description\n:ivar description_bn: The Bangla description\n:ivar syllabus_en: The English syllabus\n:ivar syllabus_bn: The Bangla syllabus\n:ivar class_levels: The class levels taught\n:ivar curriculum: The curriculum; empty clears it\n:ivar subject_tags: Public subject tags\n:ivar mode: How the batch is taught; empty clears it\n:ivar admissions: ``open``, ``waitlist`` or ``closed``\n:ivar show_fee: Whether the fee is public\n:ivar show_schedule: Whether the weekly timetable is public\n:ivar show_seats: Whether the seat counts are public; needs both counts\n:ivar seat_capacity: How many seats the batch has, as the owner states it\n:ivar seats_free: How many of them are free, as the owner states it\n:ivar show_topic: Whether the page shows the topic last logged for a\n    held class, and its month [0052]",
         "properties": {
           "admissions": {
             "anyOf": [
@@ -2546,6 +2567,17 @@
               }
             ],
             "title": "Show Seats"
+          },
+          "show_topic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Topic"
           },
           "slug": {
             "anyOf": [
@@ -6647,6 +6679,31 @@
         "title": "LastResultResponse",
         "type": "object"
       },
+      "LatestTopicWire": {
+        "description": "What \"Now covering\" would show for a batch [0052].\n\n:ivar text: The topic last logged for a held class, as the page cuts it\n:ivar month: The first day of the month that class was held in\n:ivar has_phone: The topic holds a phone number, so no page shows it",
+        "properties": {
+          "has_phone": {
+            "title": "Has Phone",
+            "type": "boolean"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "has_phone",
+          "month",
+          "text"
+        ],
+        "title": "LatestTopicWire",
+        "type": "object"
+      },
       "LensEntry": {
         "description": "One lens the account can choose.\n\n:ivar kind: Which lens: teacher, class_teacher, student or guardian\n:ivar count: How much sits behind it",
         "properties": {
@@ -8063,7 +8120,7 @@
         "type": "object"
       },
       "MyInterestWire": {
-        "description": "One of the caller's own interests [0049].\n\nMirrors :class:`~app.hub.enquiries.interest.MyInterest`.\n\n:ivar id: The interest, to take it back\n:ivar owner_public_name: The listing's public name, or None once gone\n:ivar batch_title: The batch's public title, or None once gone\n:ivar status: ``open`` while shared, ``closed`` once the owner saw it\n:ivar shared_on: The day it was shared, in Bangladesh",
+        "description": "One of the caller's own interests [0049].\n\nMirrors :class:`~app.hub.enquiries.interest.MyInterest`.\n\n:ivar id: The interest, to take it back\n:ivar owner_public_name: The listing's public name, or None once gone\n:ivar batch_title: The batch's public title, or None once gone\n:ivar status: ``open`` while shared, ``closed`` once the owner saw it\n:ivar shared_on: The day it was shared, in Bangladesh\n:ivar seat_open_on: The day the owner said a seat is open [0053], or None",
         "properties": {
           "batch_title": {
             "anyOf": [
@@ -8091,6 +8148,18 @@
               }
             ],
             "title": "Owner Public Name"
+          },
+          "seat_open_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seat Open On"
           },
           "shared_on": {
             "format": "date",
@@ -8454,6 +8523,7 @@
               "hub_listing_suspended",
               "hub_review_outcome",
               "hub_reviews_published",
+              "hub_seat_open",
               "marks_available",
               "notice",
               "payment_approved",
@@ -8649,6 +8719,7 @@
               "hub_listing_suspended",
               "hub_review_outcome",
               "hub_reviews_published",
+              "hub_seat_open",
               "marks_available",
               "notice",
               "payment_approved",
@@ -9089,7 +9160,7 @@
         "type": "object"
       },
       "OwnerInterestWire": {
-        "description": "One open interest, as the people who run the listing read it [0049].\n\nMirrors :class:`~app.hub.enquiries.interest.OwnerInterest`. No name:\nonly the number the family chose to share, read from their account now.\n\n:ivar id: The interest, to close it\n:ivar batch_id: The batch, or None once its listing is gone\n:ivar batch_title: Its public title, or None\n:ivar guardian_phone: The family's phone, or None if since removed\n:ivar shared_on: The day it was shared, in Bangladesh",
+        "description": "One open interest, as the people who run the listing read it [0049].\n\nMirrors :class:`~app.hub.enquiries.interest.OwnerInterest`. No name:\nonly the number the family chose to share, read from their account now.\n\n:ivar id: The interest, to close it\n:ivar batch_id: The batch, or None once its listing is gone\n:ivar batch_title: Its public title, or None\n:ivar guardian_phone: The family's phone, or None if since removed\n:ivar shared_on: The day it was shared, in Bangladesh\n:ivar seat_notice_on: The day the owner told the family a seat is open\n    [0053], or None while not yet told",
         "properties": {
           "batch_id": {
             "anyOf": [
@@ -9130,6 +9201,18 @@
             "title": "Id",
             "type": "string"
           },
+          "seat_notice_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seat Notice On"
+          },
           "shared_on": {
             "format": "date",
             "title": "Shared On",
@@ -9147,7 +9230,7 @@
         "type": "object"
       },
       "OwnerListingResponse": {
-        "description": "The owner's listing, with what publishing still needs.\n\n:ivar status: ``draft``, ``published``, ``hidden`` or ``suspended``\n:ivar slug: The public path segment, or None while a draft\n:ivar public_name: The name shown publicly\n:ivar public_name_latin: The owner's Latin spelling of the name\n:ivar headline_en: The English headline\n:ivar headline_bn: The Bangla headline\n:ivar bio_en: The English biography\n:ivar bio_bn: The Bangla biography\n:ivar qualifications: Qualifications\n:ivar teaching_mode: How the owner teaches\n:ivar district_code: The district's BBS code\n:ivar upazila_code: The upazila's BBS code\n:ivar street_address: A centre's street address\n:ivar public_contact_phone: The one number shown publicly\n:ivar consent_version: The consent text the owner last agreed to\n:ivar published_at: When it was last published\n:ivar checklist: Each requirement and whether it is met\n:ivar publishable: Whether every requirement is met\n:ivar runs_classes: Whether the owner earns the Runs classes badge\n:ivar consent_version_current: The consent text version to agree to now\n:ivar is_centre: Whether the owner is a coaching centre, the only kind\n    that may show a street address\n:ivar accepts_enquiries: Whether the owner agreed to receive join\n    requests\n:ivar enquiries_offered: Whether join requests are switched on, so the\n    editor offers the choice; false whatever the owner chose while off",
+        "description": "The owner's listing, with what publishing still needs.\n\n:ivar status: ``draft``, ``published``, ``hidden`` or ``suspended``\n:ivar slug: The public path segment, or None while a draft\n:ivar public_name: The name shown publicly\n:ivar public_name_latin: The owner's Latin spelling of the name\n:ivar headline_en: The English headline\n:ivar headline_bn: The Bangla headline\n:ivar bio_en: The English biography\n:ivar bio_bn: The Bangla biography\n:ivar qualifications: Qualifications\n:ivar teaching_mode: How the owner teaches\n:ivar district_code: The district's BBS code\n:ivar upazila_code: The upazila's BBS code\n:ivar street_address: A centre's street address\n:ivar public_contact_phone: The one number shown publicly\n:ivar consent_version: The consent text the owner last agreed to\n:ivar published_at: When it was last published\n:ivar checklist: Each requirement and whether it is met\n:ivar publishable: Whether every requirement is met\n:ivar runs_classes: Whether the owner earns the Runs classes badge\n:ivar consent_version_current: The consent text version to agree to now\n:ivar is_centre: Whether the owner is a coaching centre, the only kind\n    that may show a street address\n:ivar accepts_enquiries: Whether the owner agreed to receive join\n    requests\n:ivar enquiries_offered: Whether join requests are switched on, so the\n    editor offers the choice; false whatever the owner chose while off\n:ivar place: The centre of the grid cell the owner's place was snapped\n    to [0051], ``latitude,longitude`` to three decimals, or None",
         "properties": {
           "accepts_enquiries": {
             "title": "Accepts Enquiries",
@@ -9237,6 +9320,17 @@
           "is_centre": {
             "title": "Is Centre",
             "type": "boolean"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
           },
           "public_contact_phone": {
             "anyOf": [
@@ -9381,7 +9475,7 @@
       },
       "OwnerListingUpdateRequest": {
         "additionalProperties": false,
-        "description": "Edit the owner's listing; an omitted field is left alone.\n\nAn empty string clears a nullable text field.\n\n:ivar slug: The public path segment\n:ivar public_name: The name shown publicly\n:ivar public_name_latin: The owner's own Latin spelling of the name,\n    so a search typed in English finds a Bangla name\n:ivar headline_en: The English headline\n:ivar headline_bn: The Bangla headline\n:ivar bio_en: The English biography\n:ivar bio_bn: The Bangla biography\n:ivar qualifications: Qualifications\n:ivar teaching_mode: How the owner teaches\n:ivar district_code: The district's BBS code\n:ivar upazila_code: The upazila's BBS code; must lie in the district\n:ivar street_address: A centre's street address\n:ivar public_contact_phone: The one number shown publicly\n:ivar accepts_enquiries: Whether the owner agrees to receive join\n    requests; stored even while join requests are switched off",
+        "description": "Edit the owner's listing; an omitted field is left alone.\n\nAn empty string clears a nullable text field.\n\n:ivar slug: The public path segment\n:ivar public_name: The name shown publicly\n:ivar public_name_latin: The owner's own Latin spelling of the name,\n    so a search typed in English finds a Bangla name\n:ivar headline_en: The English headline\n:ivar headline_bn: The Bangla headline\n:ivar bio_en: The English biography\n:ivar bio_bn: The Bangla biography\n:ivar qualifications: Qualifications\n:ivar teaching_mode: How the owner teaches\n:ivar district_code: The district's BBS code\n:ivar upazila_code: The upazila's BBS code; must lie in the district\n:ivar street_address: A centre's street address\n:ivar public_contact_phone: The one number shown publicly\n:ivar accepts_enquiries: Whether the owner agrees to receive join\n    requests; stored even while join requests are switched off\n:ivar place: Where the owner teaches, ``latitude,longitude`` in decimal\n    degrees; the server keeps only the grid cell around it [0051], and\n    an empty string removes it",
         "properties": {
           "accepts_enquiries": {
             "anyOf": [
@@ -9453,6 +9547,18 @@
               }
             ],
             "title": "Headline En"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
           },
           "public_contact_phone": {
             "anyOf": [
@@ -15244,7 +15350,7 @@
     },
     "/hub/{locale}": {
       "get": {
-        "description": "Serve the landing page, or a page of search results.\n\n:param locale: ``en`` or ``bn``\n:param request: The incoming request, whose seven keys are read\n:param allowed: Whether this read was within the ceiling\n:return: The page, the 404 page, or the 429 page",
+        "description": "Serve the landing page, or a page of search results.\n\n:param locale: ``en`` or ``bn``\n:param request: The incoming request, whose thirteen keys are read\n:param allowed: Whether this read was within the ceiling\n:return: The page, the 404 page, or the 429 page",
         "operationId": "hub_search_hub__locale__get",
         "parameters": [
           {
@@ -15307,6 +15413,54 @@
           {
             "in": "query",
             "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "time",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fee",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "near",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "km",
             "required": false,
             "schema": {
               "type": "string"
@@ -26227,6 +26381,103 @@
           }
         },
         "summary": "Close Owner Interest",
+        "tags": [
+          "hub"
+        ]
+      }
+    },
+    "/v1/hub/interests/{interest_id}/seat-open": {
+      "post": {
+        "description": "Tell an interested family a seat is open, once [0053].\n\nThe family receives a fixed notice naming the batch; the request has\nno body, so nothing the owner writes can reach them.\n\n:param interest_id: The interest\n:param lens: The owner's lens\n:param session: The request-scoped session\n:return: An empty 204",
+        "operationId": "tell_interest_seat_open_v1_hub_interests__interest_id__seat_open_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "interest_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Interest Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or an expired one."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "NO_TEACHER_LENS: the caller runs no workspace, or not the one named."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "HUB_ENQUIRIES_OFF: join requests are switched off. ENQUIRY_NOT_FOUND: no open interest of this owner's by that id; another owner's, or one already closed, answers the same."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "HUB_SEAT_NOTICE_SENT: this family has already been told."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request could not be parsed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure; not retryable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A transient failure; retryable"
+          }
+        },
+        "summary": "Tell Interest Seat Open",
         "tags": [
           "hub"
         ]

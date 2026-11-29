@@ -616,6 +616,59 @@ back on before then. Cached pages keep showing the link for up to ten minutes; a
 request sent from one is refused. Switch off without waiting for
 anything whenever a safety reason calls for it.
 
+## Switching the map on
+
+The hub search page's map [0051] is **off** until someone turns it on, in
+every environment. It needs one file first: the basemap, a Protomaps
+extract of Bangladesh in the site bucket at `hub-map/bangladesh.pmtiles`,
+which the page reads by range requests from the site's own origin, so no
+map provider is contacted. The switch is one SSM parameter per
+environment, a plain `String` holding exactly `on` or `off`:
+
+| Environment | Parameter |
+|---|---|
+| staging | `/shikkhokplus/shikkhokplus-staging/hub-map` |
+| production | `/shikkhokplus/shikkhokplus-production/hub-map` |
+
+Its name is `/shikkhokplus/${var.name_prefix}/hub-map`
+(`modules/app/deployment_state.tf`), the path the release reads
+(`ses_param hub-map` in `deploy.yml`); `tests/gates/test_hub_map_switch_infra.py`
+keeps the table equal to it. Terraform creates it `off` and ignores its
+value afterwards.
+
+**The deploy role must be able to read it.** If a release stops at
+"Cannot read the hub map switch", re-apply `bootstrap/` once from a
+laptop: [0051] added `hub-map` to the parameters the deploy role may read
+(`bootstrap/deploy_role.tf`). The release stops before changing anything.
+
+1. **Build and upload the basemap**, staging first:
+
+   ```bash
+   scripts/build_hub_map.sh staging
+   ```
+
+   It extracts Bangladesh at zoom 0 to 15 with the `pmtiles` CLI and
+   uploads it (roughly 150 to 300 MB). The site deploy never prunes
+   `hub-map/`, so it survives every release. Storage is a few cents a
+   month; each map view reads a few hundred KB to a few MB of tiles, so
+   watch the site distribution's transfer against the USD 50 ceiling once
+   it is on.
+2. **Write `on`** to the environment's parameter:
+
+   ```bash
+   aws ssm put-parameter --overwrite --name /shikkhokplus/shikkhokplus-staging/hub-map --type String --value on
+   ```
+
+3. **Dispatch a deploy** of the same environment. The release validates
+   the value and writes `SHIKKHOKPLUS_HUB_MAP` into the runtime env.
+4. **Check on staging** that a search with at least one listing that has
+   a place shows the map with its pin, and that the browser's network
+   panel shows requests to the site's own host only. Then repeat steps 1
+   to 3 for production.
+
+To turn it off, write `off` and deploy; the page then loads no map
+library at all.
+
 ## Reading the outputs
 
 The apply job writes `api_url`, `app_static_ip` and

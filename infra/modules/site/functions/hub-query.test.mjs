@@ -177,3 +177,50 @@ describe('hub-query: percent-encoded input', () => {
     assert.equal(r.querystring.q.value, enc(bangla));
   });
 });
+
+// The batch filters [Task 9] and the visitor's place [0051].
+describe('hub-query: day, time, fee, show, near, km', () => {
+  it('passes the six keys, lowercased', () => {
+    const r = handler(
+      event('/hub/en', {
+        day: one('SAT'),
+        time: one('Evening'),
+        fee: one('1500'),
+        show: one('Batches'),
+        near: one('23.75,90.37'),
+        km: one('3'),
+      }),
+    );
+    assert.equal(r.uri, '/hub/en');
+    assert.equal(r.querystring.day.value, 'sat');
+    assert.equal(r.querystring.time.value, 'evening');
+    assert.equal(r.querystring.fee.value, '1500');
+    assert.equal(r.querystring.show.value, 'batches');
+    assert.equal(r.querystring.near.value, encodeURIComponent('23.75,90.37'));
+    assert.equal(r.querystring.km.value, '3');
+  });
+
+  it('joins every day value, once each, in week order', () => {
+    const r = handler(event('/hub/en', { day: many('sun', 'mon,sat', 'MON', 'noday') }));
+    assert.equal(r.querystring.day.value, encodeURIComponent('mon,sat,sun'));
+    assert.equal(r.querystring.day.multiValue, undefined);
+  });
+
+  it('drops a day key that names no weekday', () => {
+    const r = handler(event('/hub/en', { day: one('someday') }));
+    assert.equal(r.querystring.day, undefined);
+  });
+
+  it('rounds near to two decimals, so no finer place is forwarded', () => {
+    const r = handler(event('/hub/en', { near: one('23.746123,90.373911') }));
+    assert.equal(r.querystring.near.value, encodeURIComponent('23.75,90.37'));
+  });
+
+  it('drops a near outside Bangladesh or not two numbers', () => {
+    for (const value of ['51.50,-0.12', 'here', '23.7', '23.7,90.3,1']) {
+      const r = handler(event('/hub/en', { near: one(value) }));
+      assert.equal(r.uri, '/hub/en', value);
+      assert.equal(r.querystring.near, undefined, value);
+    }
+  });
+});

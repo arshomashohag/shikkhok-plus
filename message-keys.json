@@ -158,6 +158,8 @@
     "hub.review.window_closed",
     "hub.slug_invalid",
     "hub.slug_taken",
+    "hub.seat_notice.sent",
+    "hub.place_invalid",
     "hub.text_contains_contact",
     "hub.write_ceiling",
     "inbox.not_available",

@@ -60,9 +60,10 @@ INTEREST_SHARE: Final = "/v1/hub/owners/{owner_slug}/batches/{batch_id}/interest
 MY_INTERESTS: Final = "/v1/me/hub/interests"
 INTEREST_WITHDRAW: Final = "/v1/me/hub/interests/{interest_id}"
 
-#: The owner's two interest routes.
+#: The owner's three interest routes, the one-tap "seat open" [0053] last.
 OWNER_INTERESTS: Final = "/v1/hub/interests"
 OWNER_INTEREST_CLOSE: Final = "/v1/hub/interests/{interest_id}/close"
+OWNER_SEAT_OPEN: Final = "/v1/hub/interests/{interest_id}/seat-open"
 
 #: The routes the switch gates (global constraints, the off table).
 GATED: Final = frozenset(
@@ -76,6 +77,7 @@ GATED: Final = frozenset(
         ("POST", INTEREST_SHARE),
         ("GET", OWNER_INTERESTS),
         ("POST", OWNER_INTEREST_CLOSE),
+        ("POST", OWNER_SEAT_OPEN),
     }
 )
 
@@ -103,7 +105,7 @@ EXEMPT: Final = frozenset(
     }
 )
 
-#: The owner's five, each resolving the owner's teacher lens.
+#: The owner's six, each resolving the owner's teacher lens.
 TEACHER: Final = frozenset(
     {
         ("GET", OWNER_LIST),
@@ -111,6 +113,7 @@ TEACHER: Final = frozenset(
         ("POST", OWNER_CLOSE),
         ("GET", OWNER_INTERESTS),
         ("POST", OWNER_INTEREST_CLOSE),
+        ("POST", OWNER_SEAT_OPEN),
     }
 )
 
@@ -130,6 +133,7 @@ DOCUMENTED: Final[dict[tuple[str, str], frozenset[str]]] = {
     ("DELETE", INTEREST_WITHDRAW): frozenset({"401"}),
     ("GET", OWNER_INTERESTS): frozenset({"401", "403", "404"}),
     ("POST", OWNER_INTEREST_CLOSE): frozenset({"401", "403", "404"}),
+    ("POST", OWNER_SEAT_OPEN): frozenset({"401", "403", "404", "409"}),
 }
 
 #: The codes each documented status must name in its description.
@@ -150,6 +154,11 @@ NAMED_CODES: Final[dict[tuple[str, str], dict[str, tuple[str, ...]]]] = {
         "403": ("NO_TEACHER_LENS",),
         "404": ("HUB_ENQUIRIES_OFF", "ENQUIRY_NOT_FOUND"),
         "409": ("ENQUIRY_ALREADY_CLOSED",),
+    },
+    ("POST", OWNER_SEAT_OPEN): {
+        "403": ("NO_TEACHER_LENS",),
+        "404": ("HUB_ENQUIRIES_OFF", "ENQUIRY_NOT_FOUND"),
+        "409": ("HUB_SEAT_NOTICE_SENT",),
     },
 }
 
@@ -200,9 +209,9 @@ def _calls(dependant: Dependant) -> list[object]:
     return found
 
 
-def test_the_thirteen_routes_are_the_gated_nine_and_the_ungated_four() -> None:
+def test_the_fourteen_routes_are_the_gated_ten_and_the_ungated_four() -> None:
     """The walked set, the gated set and the ungated set agree."""
-    assert len(GATED) == 9
+    assert len(GATED) == 10
     assert len(UNGATED) == 4
     assert GATED | UNGATED == ENQUIRY_ROUTES
     assert not GATED & UNGATED

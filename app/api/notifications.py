@@ -36,6 +36,7 @@ from app.notifications.inbox import (
     HUB_LISTING_SUSPENDED,
     HUB_REVIEW_OUTCOME,
     HUB_REVIEWS_PUBLISHED,
+    HUB_SEAT_OPEN,
     LEGACY_KINDS,
     MARKS_AVAILABLE,
     NOTICE,
@@ -83,6 +84,7 @@ Kind = Literal[
     "hub_enquiry_received",
     "hub_enquiry_answered",
     "hub_interest_received",
+    "hub_seat_open",
 ]
 
 #: The kinds the contract publishes, each to itself.
@@ -106,6 +108,7 @@ _PUBLISHED: dict[str, Kind] = {
     HUB_ENQUIRY_RECEIVED: "hub_enquiry_received",
     HUB_ENQUIRY_ANSWERED: "hub_enquiry_answered",
     HUB_INTEREST_RECEIVED: "hub_interest_received",
+    HUB_SEAT_OPEN: "hub_seat_open",
 }
 
 #: ``?kind=`` as the read and mark-all routes declare it.

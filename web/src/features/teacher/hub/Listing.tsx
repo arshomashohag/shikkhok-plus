@@ -295,6 +295,89 @@ function Field({
 }
 
 /**
+ * Where the owner teaches [0051], for the distance and the map on the
+ * public hub. Typed or pasted as `latitude, longitude`, or read once from
+ * this device when the owner asks; the server keeps only the ~500 m square
+ * around it, and the field then shows that square's centre. Optional, and
+ * clearing it removes the place.
+ */
+function PlaceField({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string
+  disabled: boolean
+  onChange: (v: string) => void
+}) {
+  const { t } = useT()
+  const [locating, setLocating] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined
+
+  function locate() {
+    if (!geo) return
+    setLocating(true)
+    setFailed(false)
+    geo.getCurrentPosition(
+      (position) => {
+        setLocating(false)
+        // Six decimals at most; the server snaps it to its grid cell anyway.
+        onChange(`${position.coords.latitude.toFixed(6)},${position.coords.longitude.toFixed(6)}`)
+      },
+      () => {
+        setLocating(false)
+        setFailed(true)
+      },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
+    )
+  }
+
+  return (
+    <div className="field">
+      <label htmlFor="hub-place">{t('web_hub_field_place')}</label>
+      <input
+        id="hub-place"
+        value={value}
+        maxLength={40}
+        inputMode="decimal"
+        placeholder="23.746, 90.374"
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <span className="help">{t('web_hub_place_help')}</span>
+      <div className="button-row">
+        {geo ? (
+          <button
+            type="button"
+            className="btn btn-text btn-small"
+            disabled={disabled || locating}
+            onClick={locate}
+          >
+            {t('web_hub_place_locate')}
+          </button>
+        ) : null}
+        {value ? (
+          <button
+            type="button"
+            className="btn btn-text btn-small"
+            disabled={disabled}
+            onClick={() => onChange('')}
+          >
+            {t('web_hub_place_clear')}
+          </button>
+        ) : null}
+      </div>
+      {failed ? (
+        <span className="field-error" role="alert">
+          {t('web_hub_place_locate_failed')}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+/**
  * Whether the owner receives join requests, saved the moment it changes;
  * drawn only while the server offers it. A failure leaves the switch at
  * what the server holds and offers Retry.
@@ -609,6 +692,11 @@ function Editor({ listing, onChanged }: { listing: ListingModel; onChanged: () =
             disabled={suspended}
             help={t('web_hub_phone_help')}
             onChange={(v) => set({ phone: v })}
+          />
+          <PlaceField
+            value={draft.place}
+            disabled={suspended}
+            onChange={(v) => set({ place: v })}
           />
         </fieldset>
 

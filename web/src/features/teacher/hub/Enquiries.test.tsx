@@ -491,6 +491,29 @@ describe('Interested families [0049]', () => {
     await waitFor(() => expect(within(list).queryByRole('link', { name: /1712/ })).toBeNull())
   })
 
+  it('tells a family a seat is open once, with nothing typed [0053]', async () => {
+    let open = [interest()]
+    serve((method, url) => {
+      if (method === 'GET' && url.endsWith(INBOX)) return json(200, [])
+      if (method === 'GET' && url.endsWith(INTERESTS)) return json(200, open)
+      if (method === 'POST' && url.endsWith(`${INTERESTS}/${E1}/seat-open`)) {
+        open = [interest({ seat_notice_on: '2026-11-29' })]
+        return new Response(null, { status: 204 })
+      }
+      return undefined
+    })
+    renderScreen(<OwnerInterests />)
+
+    const list = await screen.findByRole('list', { name: en('web_hub_interest_owner_title') })
+    await userEvent.click(within(list).getByRole('button', { name: en('web_hub_seat_open') }))
+    await waitFor(() => expect(calls('POST', `${INTERESTS}/${E1}/seat-open`)).toHaveLength(1))
+    expect(calls('POST', `${INTERESTS}/${E1}/seat-open`)[0]!.body).toBeUndefined()
+    expect(await within(list).findByText(/29 Nov/)).toBeInTheDocument()
+    // Once told, the button is gone: a family is told once per interest.
+    expect(within(list).queryByRole('button', { name: en('web_hub_seat_open') })).toBeNull()
+    expect(within(list).getByRole('button', { name: en('web_hub_interest_done') })).toBeEnabled()
+  })
+
   it('says so when no family has shared their interest', async () => {
     serve((method, url) =>
       method === 'GET' && (url.endsWith(INBOX) || url.endsWith(INTERESTS))

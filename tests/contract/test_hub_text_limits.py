@@ -35,6 +35,10 @@ EXEMPT: Final[dict[tuple[str, str], str]] = {
         "typed with spaces, dashes or a +880 prefix and stored canonical, "
         "which is never longer than the 20-character column"
     ),
+    ("OwnerListingUpdateRequest", "place"): (
+        "typed as latitude,longitude text and stored as two grid-cell "
+        "integers [0051], so there is no text column to match"
+    ),
 }
 
 
@@ -108,9 +112,11 @@ def test_request_text_bounds_equal_the_column_bounds() -> None:
             bound = _string_bound(request, name)
             if bound is None:
                 continue
-            assert name in table.__table__.c, f"{request.__name__}.{name}"
+            # An exempt field may have no text column at all (the place is
+            # stored as two integers), so it is skipped before the lookup.
             if (request.__name__, name) in EXEMPT:
                 continue
+            assert name in table.__table__.c, f"{request.__name__}.{name}"
             compared.append(name)
             assert bound == _column_bound(table, name), (
                 f"{request.__name__}.{name} allows {bound} characters but "

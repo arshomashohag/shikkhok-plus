@@ -10,6 +10,9 @@
 {% if area(card) %}
 <p class="line">{{ icon("pin", 16) }}<span>{{ area(card) }}</span></p>
 {% endif %}
+{% if card.distance_half_km %}
+<p class="line distance">{{ icon("pin", 16) }}<span>{{ distance(card.distance_half_km) }}</span></p>
+{% endif %}
 {% with rating = card.rating %}{% include "_rating.html" %}{% endwith %}
 <p class="card-foot"><span>{{ m("see_batches") }}</span>{{ icon("next", 18) }}</p>
 </div>

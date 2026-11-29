@@ -30,6 +30,8 @@ const checklist = (done: boolean) =>
     done: key === 'contact_or_none' ? true : done,
   }))
 
+const en = (key: string, ...args: (string | number)[]) => translate('en', key, ...args)
+
 const listing = (over: Record<string, unknown> = {}) => ({
   status: 'draft',
   slug: 'sumi-apa',
@@ -124,6 +126,26 @@ describe('HubListing', () => {
     expect(screen.getByLabelText('Web address')).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull()
+  })
+
+  it('saves a typed place, and shows back only the cell the server kept [0051]', async () => {
+    const bodies: unknown[] = []
+    serve(listing(), (_url, init) => {
+      if (init.method !== 'PUT') return undefined
+      bodies.push(JSON.parse(init.body as string))
+      return json(200, listing({ place: '23.745,90.375' }))
+    })
+    renderScreen(<HubListing />)
+    const place = await screen.findByLabelText(en('web_hub_field_place'))
+    expect(screen.getByText(en('web_hub_place_help'))).toBeInTheDocument()
+    await userEvent.type(place, '23.746123, 90.374911')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(bodies).toEqual([{ place: '23.746123, 90.374911' }]))
+    await waitFor(() =>
+      expect(screen.getByLabelText(en('web_hub_field_place'))).toHaveValue('23.745,90.375'),
+    )
+    await userEvent.click(screen.getByRole('button', { name: en('web_hub_place_clear') }))
+    expect(screen.getByLabelText(en('web_hub_field_place'))).toHaveValue('')
   })
 
   it('a failed save shows retry and keeps the form', async () => {
@@ -366,6 +388,39 @@ describe('BatchListings', () => {
     renderScreen(<BatchListings />)
     expect(await screen.findByText('4 of 18 seats free')).toBeInTheDocument()
     expect(screen.getByText('Seats not shown publicly')).toBeInTheDocument()
+  })
+
+  it('the editor shows what "Now covering" would publish, or why it will not [0052]', async () => {
+    fetchMock.mockResolvedValue(
+      json(200, [
+        batch({
+          batch_id: 'b1',
+          latest_topic: { text: 'Motion in a plane', month: '2026-11-01', has_phone: false },
+        }),
+      ]),
+    )
+    renderScreen(<BatchListings />)
+    await userEvent.click(await screen.findByRole('button', { name: en('web_hub_batch_edit') }))
+    expect(
+      screen.getByText(en('web_hub_batch_topic_would_show', 'Motion in a plane')),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: en('web_hub_batch_show_topic') })).not.toBeChecked()
+  })
+
+  it('says a topic holding a phone number will not be shown', async () => {
+    fetchMock.mockResolvedValue(
+      json(200, [
+        batch({
+          batch_id: 'b1',
+          show_topic: true,
+          latest_topic: { text: 'Call 01711000111', month: '2026-11-01', has_phone: true },
+        }),
+      ]),
+    )
+    renderScreen(<BatchListings />)
+    await userEvent.click(await screen.findByRole('button', { name: en('web_hub_batch_edit') }))
+    expect(screen.getByText(en('web_hub_batch_topic_has_phone'))).toBeInTheDocument()
+    expect(screen.queryByText(/01711000111/)).toBeNull()
   })
 
   it('wraps a long Bangla batch name instead of truncating it', async () => {

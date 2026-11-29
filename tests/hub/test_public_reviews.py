@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.api.html import HUB_PAGE_CSP
 from app.contract.privacy import REVIEW_FORBIDDEN_FIELDS
-from app.hub.public import queries
+from app.hub.public import queries, render
 from app.hub.public.messages import MESSAGES, Locale, t
 from app.hub.public.ratings import month_label, tenths_label
 from app.hub.public.registry import registered_views
@@ -38,9 +38,10 @@ from tests.conftest import bearer
 SITE: Final[str] = "https://site.example.test"
 WEB_APP: Final[str] = "https://app.example.test"
 
-#: The page CSP, verbatim from the plan's global constraints.
+#: The page CSP, verbatim from ``app.api.html.HUB_PAGE_CSP`` [0051].
 PAGE_CSP: Final[str] = (
-    "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; "
+    "default-src 'none'; style-src 'self'; img-src 'self' data:; "
+    "font-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; "
     "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 )
 
@@ -761,7 +762,9 @@ def test_page_csp_unchanged_and_no_inline_style(
                 assert "style" not in attrs, (path, name)
                 assert not [a for a in attrs if a.startswith("on")], (path, name)
                 if name == "script":
-                    assert attrs == {"type": "application/ld+json"}, path
+                    # The JSON-LD block, or the search page's own hub.js [0051].
+                    own = {"src": render.SCRIPT_PATH, "defer": None}
+                    assert attrs in ({"type": "application/ld+json"}, own), path
         batch_page = client.get(f"/hub/{locale}/t/styled/{BATCH}").text
         assert "<meter" in batch_page
 

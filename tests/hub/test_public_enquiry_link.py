@@ -35,9 +35,10 @@ WEB_APP: Final[str] = "https://app.example.test"
 #: The form's path on the web app; no page may name it while the switch is off.
 FORM: Final[str] = "/ui/hub-enquiry"
 
-#: The page CSP, verbatim from the plan's global constraints.
+#: The page CSP, verbatim from ``app.api.html.HUB_PAGE_CSP`` [0051].
 PAGE_CSP: Final[str] = (
-    "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; "
+    "default-src 'none'; style-src 'self'; img-src 'self' data:; "
+    "font-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; "
     "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 )
 

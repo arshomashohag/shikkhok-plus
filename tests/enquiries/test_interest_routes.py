@@ -39,8 +39,22 @@ TARGET_FIELDS: Final = {
     "has_phone",
     "already_shared",
 }
-MY_FIELDS: Final = {"id", "owner_public_name", "batch_title", "status", "shared_on"}
-OWNER_FIELDS: Final = {"id", "batch_id", "batch_title", "guardian_phone", "shared_on"}
+MY_FIELDS: Final = {
+    "id",
+    "owner_public_name",
+    "batch_title",
+    "status",
+    "shared_on",
+    "seat_open_on",
+}
+OWNER_FIELDS: Final = {
+    "id",
+    "batch_id",
+    "batch_title",
+    "guardian_phone",
+    "shared_on",
+    "seat_notice_on",
+}
 
 
 @pytest.mark.usefixtures("enquiries_on")

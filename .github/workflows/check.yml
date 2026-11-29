@@ -517,9 +517,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # The public site (site/). Its own job for the same reason as the
-    # others: a copy change never waits on a Kotlin or backend build. No
-    # npm cache and no audit step -- it has no dependencies to fetch or
-    # audit.
+    # others: a copy change never waits on a Kotlin or backend build. The
+    # site has no dependencies of its own; the hub's map libraries [0051]
+    # are the web app's, installed from its lockfile and audited by the web
+    # job, so this job installs them and audits nothing.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -528,6 +529,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install the hub map libraries
+        working-directory: web
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: make site
         run: make site

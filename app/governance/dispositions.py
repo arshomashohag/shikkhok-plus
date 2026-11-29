@@ -712,7 +712,9 @@ DISPOSITIONS: Final[dict[str, TableGovernance]] = {
         retention=RetentionClass.LIFE_OF_ACCOUNT,
         basis=(
             "What a solo teacher chose to publish about themselves on the "
-            "public hub. It goes when that teacher deletes their account. A "
+            "public hub, including, if they gave one, where they teach as a "
+            "square of about 500 metres and never the exact spot. It goes "
+            "when that teacher deletes their account. A "
             "coaching centre's listing belongs to the centre, so it stays "
             "when a manager's account is deleted."
         ),
@@ -734,7 +736,8 @@ DISPOSITIONS: Final[dict[str, TableGovernance]] = {
         retention=RetentionClass.LIFE_OF_ACCOUNT,
         basis=(
             "What a solo teacher chose to publish about one of their "
-            "classes on the public hub. It goes with the teacher's account, "
+            "classes on the public hub, including whether its page shows the "
+            "topic last taught. It goes with the teacher's account, "
             "while the class itself stays as its students' history. A "
             "coaching centre's class listings belong to the centre, so "
             "they stay when a manager's account is deleted."

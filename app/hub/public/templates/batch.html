@@ -21,6 +21,15 @@
 </section>
 <div class="wrap detail">
 <div class="detail-main">
+{% if view.now_covering %}
+{#- What the batch is studying now, only where its owner shows it [0052]:
+    the topic last logged for a held class, and its month. -#}
+<section class="box now-covering">
+<h2>{{ m("now_covering_heading") }}</h2>
+<p class="prose">{{ view.now_covering.text }}</p>
+<p class="side-note">{{ m("now_covering_note", month=month_of(view.now_covering.month)) }}</p>
+</section>
+{% endif %}
 <section class="box">
 <h2>{{ m("where_heading") }}</h2>
 <dl class="rows">
@@ -83,6 +92,18 @@
 <p><a class="more" href="/hub/{{ locale }}/t/{{ owner.slug }}">{{ m("owner_page_link", name=owner.public_name) }}{{ icon("next", 18) }}</a></p>
 </section>
 {% include "_reviews.html" %}
+{% if view.nearby %}
+{#- Other owners' batches in one of this batch's subjects, near this
+    batch's owner [Task 10]; each distance is from this owner. -#}
+<section class="box nearby">
+<h2>{{ m("nearby_heading") }}</h2>
+<ul class="cards cards-list">
+{% for result in view.nearby %}
+{% with distance_key = "distance_from_here" %}{% include "_batch_result.html" %}{% endwith %}
+{% endfor %}
+</ul>
+</section>
+{% endif %}
 </div>
 <aside class="side">
 {% if batch.fee_display %}

@@ -1132,6 +1132,16 @@ jobs:
             echo "from a laptop. Nothing has been recorded or rolled."
             exit 1
           fi
+          # **The hub map switch** [0051], on the same terms. On only once
+          # the basemap is in the site bucket (scripts/build_hub_map.sh).
+          HUB_MAP=$(ses_param hub-map) || true
+          if ! [[ "$HUB_MAP" =~ ^(on|off)$ ]]; then
+            echo "::error::Cannot read the hub map switch from SSM as hub-map: on or off (got '${HUB_MAP}')."
+            echo "Either the infrastructure job has not applied infra/modules/app,"
+            echo "or the deploy role predates it: re-apply infra/bootstrap once,"
+            echo "from a laptop. Nothing has been recorded or rolled."
+            exit 1
+          fi
           echo "media_origin=https://${MEDIA_DOMAIN}" >> "$GITHUB_OUTPUT"
           if ! [[ "$DAILY_EMAIL" =~ ^[0-9]+$ ]]; then
             echo "::error::Variable SHIKKHOKPLUS_GLOBAL_DAILY_EMAIL must be a whole number."
@@ -1215,6 +1225,8 @@ jobs:
             echo "SHIKKHOKPLUS_HUB_REVIEWS=${HUB_REVIEWS}"
             # The join-requests switch, validated above.
             echo "SHIKKHOKPLUS_HUB_ENQUIRIES=${HUB_ENQUIRIES}"
+            # The map switch, validated above.
+            echo "SHIKKHOKPLUS_HUB_MAP=${HUB_MAP}"
           } > runtime.env
 
           aws ssm put-parameter \
@@ -1608,10 +1620,21 @@ jobs:
           persist-credentials: false
           ref: ${{ needs.plan.outputs.sha }}
 
-      # No npm cache: the site has no dependencies and no lockfile.
+      # The site has no dependencies of its own. The hub's map libraries
+      # [0051] come from the web app's lockfile, installed below, so the
+      # cache is keyed on that lockfile.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # The build copies the map libraries from web/node_modules, at the
+      # versions web/package.json pins (site/build.mjs refuses any other).
+      # From the lockfile, with no install scripts.
+      - name: Install the hub map libraries
+        working-directory: web
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
@@ -1688,7 +1711,8 @@ jobs:
 
           unknown=$(find . -type f ! -name '*.css' ! -name '*.svg' ! -name '*.png' \
             ! -name '*.webp' ! -name '*.ttf' ! -name '*.html' ! -name '*.xml' \
-            ! -name '*.txt' ! -name '*.ico')
+            ! -name '*.txt' ! -name '*.ico' ! -path './hub-assets/*.js' \
+            ! -path './hub-assets/*.mjs')
           if [ -n "$unknown" ]; then
             echo "::error::No Content-Type for: $unknown (add it to this step and to site/build.mjs)"
             exit 1
@@ -1703,8 +1727,13 @@ jobs:
           put assets assets/ "*.png"  "image/png"               "$immutable"
           put assets assets/ "*.webp" "image/webp"              "$immutable"
           put assets assets/ "*.ttf"  "font/ttf"                "$immutable"
-          # The public hub pages' stylesheet, named by content like assets/.
+          # The public hub pages' stylesheet and script, named by content
+          # like assets/, and the map libraries under their pinned versions
+          # [0051]. A module script is refused by the browser unless it is
+          # served as JavaScript, so .mjs is typed explicitly.
           put hub-assets hub-assets/ "*.css" "text/css; charset=utf-8" "$immutable"
+          put hub-assets hub-assets/ "*.js"  "text/javascript; charset=utf-8" "$immutable"
+          put hub-assets hub-assets/ "*.mjs" "text/javascript; charset=utf-8" "$immutable"
 
           put . "" "*.ico"       "image/x-icon"                      "$page"
           put . "" "*.txt"       "text/plain; charset=utf-8"         "$page"
@@ -1734,7 +1763,12 @@ jobs:
       # possibly at a different ref, and whose pages the edge caches for up
       # to ten minutes. Pruning it would leave those pages unstyled. The files
       # are a few KB, immutable and named by content, so keeping every old
-      # one costs nothing (tests/gates/test_deploy_workflow.py).
+      # one costs nothing (tests/gates/test_deploy_workflow.py). The map
+      # libraries under hub-assets/vendor/ are kept for the same reason.
+      #
+      # **Nor is hub-map/** [0051]: the basemap is uploaded by
+      # scripts/build_hub_map.sh, not by this build, so it is never in
+      # site/dist, and a prune would delete it on every release.
       - name: Prune old files
         env:
           BUCKET: ${{ steps.target.outputs.bucket }}
@@ -1745,6 +1779,7 @@ jobs:
             | tr '\t' '\n' | while read -r key; do
                 if [ -z "$key" ] || [ "$key" = "None" ]; then continue; fi
                 if [[ "$key" == hub-assets/* ]]; then continue; fi
+                if [[ "$key" == hub-map/* ]]; then continue; fi
                 if [ ! -f "$key" ]; then
                   echo "removing $key"
                   aws s3 rm "s3://$BUCKET/$key" --only-show-errors

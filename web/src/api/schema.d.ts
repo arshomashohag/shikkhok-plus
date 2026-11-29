@@ -160,7 +160,7 @@ export interface paths {
      * @description Serve the landing page, or a page of search results.
      *
      *     :param locale: ``en`` or ``bn``
-     *     :param request: The incoming request, whose seven keys are read
+     *     :param request: The incoming request, whose thirteen keys are read
      *     :param allowed: Whether this read was within the ceiling
      *     :return: The page, the 404 page, or the 429 page
      */
@@ -3287,6 +3287,34 @@ export interface paths {
      *     :return: An empty 204
      */
     post: operations['close_owner_interest_v1_hub_interests__interest_id__close_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/hub/interests/{interest_id}/seat-open': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Tell Interest Seat Open
+     * @description Tell an interested family a seat is open, once [0053].
+     *
+     *     The family receives a fixed notice naming the batch; the request has
+     *     no body, so nothing the owner writes can reach them.
+     *
+     *     :param interest_id: The interest
+     *     :param lens: The owner's lens
+     *     :param session: The request-scoped session
+     *     :return: An empty 204
+     */
+    post: operations['tell_interest_seat_open_v1_hub_interests__interest_id__seat_open_post']
     delete?: never
     options?: never
     head?: never
@@ -7150,6 +7178,9 @@ export interface components {
      *     :ivar seat_capacity: How many seats the owner stated, or None
      *     :ivar seats_free: How many free seats the owner stated, or None
      *     :ivar seats_updated_at: When the owner last changed either count
+     *     :ivar show_topic: Whether the page shows the latest logged topic, or None
+     *     :ivar latest_topic: What the page would show as "Now covering", shown
+     *         to the owner whether or not it is on, or None with nothing logged
      *     :ivar fee: The batch fee, only while ``show_fee`` is set
      *     :ivar teacher_names: The teachers the page may name
      *     :ivar checklist: Each requirement and whether it is met
@@ -7196,6 +7227,7 @@ export interface components {
       /** Description En */
       description_en: string | null
       fee: components['schemas']['Money'] | null
+      latest_topic?: components['schemas']['LatestTopicWire'] | null
       /** Mode */
       mode: ('home_visit' | 'in_person' | 'online') | null
       /** Public Title */
@@ -7214,6 +7246,8 @@ export interface components {
       show_schedule: boolean | null
       /** Show Seats */
       show_seats: boolean | null
+      /** Show Topic */
+      show_topic?: boolean | null
       /** Slug */
       slug: string | null
       /**
@@ -7254,6 +7288,8 @@ export interface components {
      *     :ivar show_seats: Whether the seat counts are public; needs both counts
      *     :ivar seat_capacity: How many seats the batch has, as the owner states it
      *     :ivar seats_free: How many of them are free, as the owner states it
+     *     :ivar show_topic: Whether the page shows the topic last logged for a
+     *         held class, and its month [0052]
      */
     BatchListingUpdateRequest: {
       /** Admissions */
@@ -7304,6 +7340,8 @@ export interface components {
       show_schedule?: boolean | null
       /** Show Seats */
       show_seats?: boolean | null
+      /** Show Topic */
+      show_topic?: boolean | null
       /** Slug */
       slug?: string | null
       /** Subject Tags */
@@ -9682,6 +9720,25 @@ export interface components {
       total_marks: number
     }
     /**
+     * LatestTopicWire
+     * @description What "Now covering" would show for a batch [0052].
+     *
+     *     :ivar text: The topic last logged for a held class, as the page cuts it
+     *     :ivar month: The first day of the month that class was held in
+     *     :ivar has_phone: The topic holds a phone number, so no page shows it
+     */
+    LatestTopicWire: {
+      /** Has Phone */
+      has_phone: boolean
+      /**
+       * Month
+       * Format: date
+       */
+      month: string
+      /** Text */
+      text: string
+    }
+    /**
      * LensEntry
      * @description One lens the account can choose.
      *
@@ -10501,6 +10558,7 @@ export interface components {
      *     :ivar batch_title: The batch's public title, or None once gone
      *     :ivar status: ``open`` while shared, ``closed`` once the owner saw it
      *     :ivar shared_on: The day it was shared, in Bangladesh
+     *     :ivar seat_open_on: The day the owner said a seat is open [0053], or None
      */
     MyInterestWire: {
       /** Batch Title */
@@ -10512,6 +10570,8 @@ export interface components {
       id: string
       /** Owner Public Name */
       owner_public_name: string | null
+      /** Seat Open On */
+      seat_open_on?: string | null
       /**
        * Shared On
        * Format: date
@@ -10685,6 +10745,7 @@ export interface components {
         | 'hub_listing_suspended'
         | 'hub_review_outcome'
         | 'hub_reviews_published'
+        | 'hub_seat_open'
         | 'marks_available'
         | 'notice'
         | 'payment_approved'
@@ -10775,6 +10836,7 @@ export interface components {
         | 'hub_listing_suspended'
         | 'hub_review_outcome'
         | 'hub_reviews_published'
+        | 'hub_seat_open'
         | 'marks_available'
         | 'notice'
         | 'payment_approved'
@@ -11004,6 +11066,8 @@ export interface components {
      *     :ivar batch_title: Its public title, or None
      *     :ivar guardian_phone: The family's phone, or None if since removed
      *     :ivar shared_on: The day it was shared, in Bangladesh
+     *     :ivar seat_notice_on: The day the owner told the family a seat is open
+     *         [0053], or None while not yet told
      */
     OwnerInterestWire: {
       /** Batch Id */
@@ -11017,6 +11081,8 @@ export interface components {
        * Format: uuid
        */
       id: string
+      /** Seat Notice On */
+      seat_notice_on?: string | null
       /**
        * Shared On
        * Format: date
@@ -11053,6 +11119,8 @@ export interface components {
      *         requests
      *     :ivar enquiries_offered: Whether join requests are switched on, so the
      *         editor offers the choice; false whatever the owner chose while off
+     *     :ivar place: The centre of the grid cell the owner's place was snapped
+     *         to [0051], ``latitude,longitude`` to three decimals, or None
      */
     OwnerListingResponse: {
       /** Accepts Enquiries */
@@ -11077,6 +11145,8 @@ export interface components {
       headline_en: string | null
       /** Is Centre */
       is_centre: boolean
+      /** Place */
+      place?: string | null
       /** Public Contact Phone */
       public_contact_phone: string | null
       /** Public Name */
@@ -11127,6 +11197,9 @@ export interface components {
      *     :ivar public_contact_phone: The one number shown publicly
      *     :ivar accepts_enquiries: Whether the owner agrees to receive join
      *         requests; stored even while join requests are switched off
+     *     :ivar place: Where the owner teaches, ``latitude,longitude`` in decimal
+     *         degrees; the server keeps only the grid cell around it [0051], and
+     *         an empty string removes it
      */
     OwnerListingUpdateRequest: {
       /** Accepts Enquiries */
@@ -11141,6 +11214,8 @@ export interface components {
       headline_bn?: string | null
       /** Headline En */
       headline_en?: string | null
+      /** Place */
+      place?: string | null
       /** Public Contact Phone */
       public_contact_phone?: string | null
       /** Public Name */
@@ -14156,6 +14231,12 @@ export interface operations {
         level?: string
         page?: string
         sort?: string
+        day?: string
+        time?: string
+        fee?: string
+        show?: string
+        near?: string
+        km?: string
       }
       header?: never
       path: {
@@ -22680,6 +22761,89 @@ export interface operations {
       }
       /** @description HUB_ENQUIRIES_OFF: join requests are switched off. ENQUIRY_NOT_FOUND: no open interest of this owner's by that id; another owner's, or one already closed, answers the same. */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description The request could not be parsed */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description An unexpected failure; not retryable */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description A transient failure; retryable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+    }
+  }
+  tell_interest_seat_open_v1_hub_interests__interest_id__seat_open_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        interest_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description No credential, or an expired one. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description NO_TEACHER_LENS: the caller runs no workspace, or not the one named. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description HUB_ENQUIRIES_OFF: join requests are switched off. ENQUIRY_NOT_FOUND: no open interest of this owner's by that id; another owner's, or one already closed, answers the same. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description HUB_SEAT_NOTICE_SENT: this family has already been told. */
+      409: {
         headers: {
           [name: string]: unknown
         }

@@ -252,6 +252,7 @@ class MyInterestWire(BaseModel):
     :ivar batch_title: The batch's public title, or None once gone
     :ivar status: ``open`` while shared, ``closed`` once the owner saw it
     :ivar shared_on: The day it was shared, in Bangladesh
+    :ivar seat_open_on: The day the owner said a seat is open [0053], or None
     """
 
     id: uuid.UUID
@@ -259,6 +260,7 @@ class MyInterestWire(BaseModel):
     batch_title: str | None
     status: EnquiryStatus
     shared_on: dt.date
+    seat_open_on: dt.date | None = None
 
 
 class OwnerInterestWire(BaseModel):
@@ -272,6 +274,8 @@ class OwnerInterestWire(BaseModel):
     :ivar batch_title: Its public title, or None
     :ivar guardian_phone: The family's phone, or None if since removed
     :ivar shared_on: The day it was shared, in Bangladesh
+    :ivar seat_notice_on: The day the owner told the family a seat is open
+        [0053], or None while not yet told
     """
 
     id: uuid.UUID
@@ -279,3 +283,4 @@ class OwnerInterestWire(BaseModel):
     batch_title: str | None
     guardian_phone: str | None
     shared_on: dt.date
+    seat_notice_on: dt.date | None = None

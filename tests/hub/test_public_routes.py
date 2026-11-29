@@ -45,9 +45,10 @@ SEARCH_CACHE: Final[str] = "public, max-age=60, s-maxage=300"
 SITEMAP_CACHE: Final[str] = "public, s-maxage=3600"
 NOT_FOUND_CACHE: Final[str] = "public, s-maxage=60"
 
-#: The page CSP, verbatim from the plan's global constraints.
+#: The page CSP, verbatim from ``app.api.html.HUB_PAGE_CSP`` [0051].
 PAGE_CSP: Final[str] = (
-    "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; "
+    "default-src 'none'; style-src 'self'; img-src 'self' data:; "
+    "font-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; "
     "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 )
 
@@ -399,7 +400,12 @@ def test_cache_control_headers_exact(
 def test_csp_exact_and_no_script_or_inline_style(
     api_client: TestClient, owner_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every page carries the page CSP and nothing a browser would run."""
+    """Every page carries the page CSP, and runs only the hub's own script.
+
+    The search page loads ``hub.js`` from this origin [0051]; no other page
+    loads any script, and no page carries an inline one. With the map off
+    (the default) no map library is loaded either.
+    """
     client = _client(api_client, monkeypatch)
     account, _, _ = _published_tutor(owner_session)
     preview = client.get(
@@ -422,7 +428,10 @@ def test_csp_exact_and_no_script_or_inline_style(
         assert page.find("style") == []
         for tag, attrs in page.tags:
             if tag == "script":
-                assert attrs == {"type": "application/ld+json"}
+                own = {"src": render.SCRIPT_PATH, "defer": None}
+                assert attrs in ({"type": "application/ld+json"}, own), attrs
+                if attrs == own:
+                    assert response.url.path in ("/hub/en", "/hub/bn"), response.url
             assert "style" not in attrs, tag
             assert not [name for name in attrs if name.startswith("on")], tag
         stylesheets = page.find("link", rel="stylesheet")
@@ -527,7 +536,9 @@ def test_no_aggregate_rating_markup(
             named = data["name"] if kind != "Course" else data["provider"]["name"]
             assert named == TUTOR_NAME
             assert "aggregateRating" not in json.dumps(data)
-    assert _parse(client.get("/hub/en").text).scripts == []
+    # The search page carries no data block; its one script is hub.js,
+    # which has a src and no text [0051].
+    assert [text for text in _parse(client.get("/hub/en").text).scripts if text] == []
 
 
 def test_preview_shows_draft_with_banner_and_no_store(

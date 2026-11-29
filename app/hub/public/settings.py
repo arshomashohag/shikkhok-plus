@@ -8,10 +8,15 @@ from typing import Final
 __all__ = [
     "DEFAULT_ORIGIN",
     "HUB_ENQUIRIES_ENV",
+    "HUB_MAP_ENV",
     "HUB_REVIEWS_ENV",
+    "MAPLIBRE_VERSION",
+    "MAP_TILES_PATH",
+    "PMTILES_VERSION",
     "SITE_URL_ENV",
     "WEB_APP_URL_ENV",
     "enquiries_enabled",
+    "map_enabled",
     "reviews_enabled",
     "site_url",
     "web_app_url",
@@ -80,3 +85,25 @@ def enquiries_enabled() -> bool:
     :return: True when join requests are on
     """
     return os.environ.get(HUB_ENQUIRIES_ENV) == "on"
+
+
+#: The search page's map [0051]: on only when exactly ``on``, because it
+#: needs the basemap file uploaded first (``scripts/build_hub_map.sh``).
+HUB_MAP_ENV: Final[str] = "SHIKKHOKPLUS_HUB_MAP"
+
+#: The basemap, on this site's own origin, read by range requests.
+MAP_TILES_PATH: Final[str] = "/hub-map/bangladesh.pmtiles"
+
+#: The map libraries' versions: the site build copies these from the web
+#: app's own npm install, and ``tests/gates/test_hub_map_assets.py`` holds
+#: them to ``web/package.json``.
+MAPLIBRE_VERSION: Final[str] = "6.18.0"
+PMTILES_VERSION: Final[str] = "4.5.0"
+
+
+def map_enabled() -> bool:
+    """Say whether the search page draws its map.
+
+    :return: True when the switch is exactly ``on``
+    """
+    return os.environ.get(HUB_MAP_ENV) == "on"

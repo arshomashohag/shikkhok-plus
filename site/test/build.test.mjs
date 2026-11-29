@@ -16,7 +16,10 @@ import {
   CONTACT_EMAIL,
   HASH_LENGTH,
   HUB_CSS,
+  HUB_JS,
+  HUB_VENDOR,
   PLAY_URL,
+  WEB,
   build,
   resolveConfig,
 } from '../build.mjs'
@@ -187,7 +190,13 @@ describe('links and assets', () => {
       const name = rel(f)
       if (name.startsWith('assets/')) continue
       if (name.startsWith('hub-assets/')) {
-        assert.match(name, /^hub-assets\/hub\.[0-9a-f]{12}\.css$/, `${name} is unexpected`)
+        // The hub's stylesheet and script by content hash, and the map
+        // libraries under their pinned versions [0051].
+        assert.match(
+          name,
+          /^hub-assets\/(hub\.[0-9a-f]{12}\.(css|js)|vendor\/(maplibre-gl|pmtiles)-[0-9]+\.[0-9]+\.[0-9]+\/[a-z-]+\.(mjs|js|css|txt))$/i,
+          `${name} is unexpected`,
+        )
         continue
       }
       assert.match(name, /(\.html|^robots\.txt|^sitemap\.xml|^favicon\.ico|^OFL\.txt)$/, `${name} is unexpected`)
@@ -205,8 +214,10 @@ describe('links and assets', () => {
   })
 
   it('stays small', () => {
+    // The site's own pages and assets. hub-assets/ holds the hub's map
+    // libraries, which load only on a hub search page that draws a map.
     let total = 0
-    for (const f of files) {
+    for (const f of files.filter((f) => !rel(f).startsWith('hub-assets/vendor/'))) {
       const size = statSync(f).size
       total += size
       if (/\.(webp|png)$/.test(f)) assert.ok(size < 150_000, `${rel(f)} is ${size} bytes`)
@@ -225,7 +236,7 @@ describe('the public hub stylesheet', () => {
 
   it('is copied under the name the API links, byte for byte', () => {
     assert.equal(result.hubStylesheet, expected)
-    const shipped = files.filter((f) => rel(f).startsWith('hub-assets/')).map(rel)
+    const shipped = files.filter((f) => /^hub-assets\/hub\.[0-9a-f]+\.css$/.test(rel(f))).map(rel)
     assert.deepEqual(shipped, [expected.slice(1)])
     assert.ok(readFileSync(join(out, ...expected.slice(1).split('/'))).equals(source))
   })
@@ -367,5 +378,34 @@ describe('configuration', () => {
     assert.throws(() => resolveConfig({ SITE_URL: 'https://x.test/site' }), /origin/)
     assert.throws(() => resolveConfig({ WEB_APP_URL: 'ftp://x.test/' }), /http/)
     assert.throws(() => resolveConfig({ API_URL: 'not a url' }), /not a URL/)
+  })
+})
+
+describe('the public hub script and map libraries [0051]', () => {
+  // The API links /hub-assets/hub.<12 hex>.js (render.SCRIPT_PATH) and the
+  // map libraries under hub-assets/vendor/<name>-<version>/, the versions
+  // web/package.json pins (render.MAPLIBRE_DIR, render.PMTILES_SCRIPT).
+  const source = readFileSync(HUB_JS)
+  const expected = `/hub-assets/hub.${createHash('sha256').update(source).digest('hex').slice(0, 12)}.js`
+  const web = JSON.parse(readFileSync(join(WEB, 'package.json'), 'utf8'))
+
+  it('copies hub.js under the name the API links, byte for byte', () => {
+    assert.equal(result.hubScript, expected)
+    assert.ok(readFileSync(join(out, ...expected.slice(1).split('/'))).equals(source))
+    const api = readFileSync(join(HUB_JS, '..', '..', 'render.py'), 'utf8')
+    assert.ok(api.includes('_HERE / "static" / "hub.js"'), 'render.py reads a different file')
+  })
+
+  it('copies each map library from the web install at its pinned version', () => {
+    for (const [name, wanted] of Object.entries(HUB_VENDOR)) {
+      const version = web.dependencies[name]
+      assert.match(version, /^[0-9]+\.[0-9]+\.[0-9]+$/, `${name} is not pinned exactly`)
+      for (const file of wanted) {
+        const shipped = `hub-assets/vendor/${name}-${version}/${file.split('/').pop()}`
+        assert.ok(result.hubVendor.includes(shipped), `${shipped} is missing`)
+        const original = readFileSync(join(WEB, 'node_modules', name, ...file.split('/')))
+        assert.ok(readFileSync(join(out, ...shipped.split('/'))).equals(original), shipped)
+      }
+    }
   })
 })

@@ -1,6 +1,12 @@
-{#- A page of owners, then the pager. The landing page lays the cards out
+{#- A page of owners or of batches [Task 9], then the pager. The landing page lays the cards out
     as a grid, a results page as a list; the markup is the same. -#}
-{% if view.results %}
+{% if view.show == "batches" and view.batch_results %}
+<ul class="cards cards-list">
+{% for result in view.batch_results %}
+{% include "_batch_result.html" %}
+{% endfor %}
+</ul>
+{% elif view.show == "teachers" and view.results %}
 <ul class="cards {{ 'cards-grid' if landing else 'cards-list' }}">
 {% for card in view.results %}
 {% include "_owner_card.html" %}

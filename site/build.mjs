@@ -54,6 +54,36 @@ export function hubStylesheetPath(content) {
   return `/hub-assets/hub.${hash}.css`
 }
 
+// The public hub's one script [0051], named the same way: render.SCRIPT_PATH.
+export const HUB_JS = join(HERE, '..', 'app', 'hub', 'public', 'static', 'hub.js')
+
+/** The URL path the API links the hub script at, from its content. */
+export function hubScriptPath(content) {
+  const hash = createHash('sha256').update(content).digest('hex').slice(0, HUB_HASH_LENGTH)
+  return `/hub-assets/hub.${hash}.js`
+}
+
+// The search page's map libraries [0051]. They are the web app's own npm
+// dependencies -- pinned exactly in web/package.json, installed from its
+// lockfile, and audited with it -- so nothing here fetches anything: the
+// build copies the files the web install already holds, under a versioned
+// directory the API names (render.MAPLIBRE_DIR and PMTILES_SCRIPT).
+export const WEB = join(HERE, '..', 'web')
+export const HUB_VENDOR = {
+  'maplibre-gl': ['dist/maplibre-gl.mjs', 'dist/maplibre-gl-worker.mjs', 'dist/maplibre-gl.css', 'LICENSE.txt'],
+  pmtiles: ['dist/pmtiles.js'],
+}
+
+/** The exact version web/package.json pins a dependency at. */
+export async function webPinned(name) {
+  const manifest = JSON.parse(await readFile(join(WEB, 'package.json'), 'utf8'))
+  const version = manifest.dependencies?.[name]
+  if (!version || !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(version)) {
+    throw new Error(`web/package.json must pin ${name} to an exact version (got ${version})`)
+  }
+  return version
+}
+
 // Every extension the build may emit under assets/. The deploy workflow
 // sets each one's Content-Type explicitly and refuses a file it has no
 // type for, so adding one here means adding it there too.
@@ -285,6 +315,32 @@ export async function build({ outDir = DIST, env = process.env } = {}) {
   await mkdir(join(outDir, 'hub-assets'), { recursive: true })
   await writeFile(join(outDir, ...hubStylesheet.slice(1).split('/')), hubCss)
 
+  // 3b. The hub's script, and the map libraries from the web install.
+  const hubJs = await readFile(HUB_JS)
+  const hubScript = hubScriptPath(hubJs)
+  await writeFile(join(outDir, ...hubScript.slice(1).split('/')), hubJs)
+  const hubVendor = []
+  for (const [name, files] of Object.entries(HUB_VENDOR)) {
+    const version = await webPinned(name)
+    const installed = join(WEB, 'node_modules', name)
+    let manifest
+    try {
+      manifest = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'))
+    } catch {
+      throw new Error(`${name} is not installed in web/: run \`npm ci\` there before building the site`)
+    }
+    if (manifest.version !== version) {
+      throw new Error(`web/node_modules/${name} is ${manifest.version}, not the pinned ${version}: run \`npm ci\` in web/`)
+    }
+    const dir = join(outDir, 'hub-assets', 'vendor', `${name}-${version}`)
+    await mkdir(dir, { recursive: true })
+    for (const file of files) {
+      const target = join(dir, file.split('/').pop())
+      await copyFile(join(installed, ...file.split('/')), target)
+      hubVendor.push(relative(outDir, target).split(sep).join('/'))
+    }
+  }
+
   // 4. Unhashed files at fixed URLs (favicon.ico, the font licence).
   for (const file of await walk(join(SRC, 'static'))) {
     const rel = relative(join(SRC, 'static'), file)
@@ -325,6 +381,8 @@ export async function build({ outDir = DIST, env = process.env } = {}) {
     config,
     assets: assetMap,
     hubStylesheet,
+    hubScript,
+    hubVendor,
     pages: pages.map(({ rel, path, lang, standalone }) => ({ rel, path, lang, standalone })),
   }
 }

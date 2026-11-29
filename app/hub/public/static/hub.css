@@ -742,6 +742,134 @@ button:focus-visible {
   font-size: 0.9375rem;
 }
 
+/* The day chips [Task 9]: checkboxes drawn as pills, still checkboxes. */
+.search-panel fieldset.days {
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin: 0;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.search-panel fieldset.days legend {
+  width: 100%;
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.search-panel .day {
+  display: inline-flex;
+  font-weight: 600;
+}
+
+.search-panel .day input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+}
+
+.search-panel .day span {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid var(--outline-variant);
+  border-radius: 18px;
+  justify-content: center;
+}
+
+.search-panel .day input:checked + span {
+  background: var(--primary-container);
+  border-color: var(--primary);
+  color: var(--on-primary-container);
+}
+
+.search-panel .day input:focus-visible + span {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* "Use my location" [0051]: hidden until hub.js finds a location. */
+.locate-row {
+  margin-top: 10px;
+}
+
+.locate-row[hidden],
+.locate[hidden],
+.locate-error[hidden] {
+  display: none;
+}
+
+.locate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--primary);
+  border: 1.5px solid var(--primary);
+  font-weight: 700;
+}
+
+.locate-note,
+.locate-error {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+}
+
+.locate-error {
+  color: var(--error, #b3261e);
+}
+
+/* The map [0051]. Its colours are read by hub.js from these tokens. */
+.map-box {
+  margin: 0 0 16px;
+  --map-land: #f1efe9;
+  --map-park: #dcead6;
+  --map-water: #c4dbef;
+  --map-road: #ffffff;
+  --map-building: #e4e0d8;
+}
+
+.map-heading {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.map {
+  height: 320px;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--ring);
+}
+
+.map-note {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+}
+
+.map-popup a {
+  font-weight: 700;
+}
+
+.map-popup p {
+  margin: 4px 0 0;
+}
+
+.distance {
+  color: var(--primary);
+  font-weight: 600;
+}
+
 .search-panel button {
   width: 100%;
   min-height: 48px;

@@ -54,7 +54,12 @@ from app.hub.enquiries import target
 from app.hub.enquiries.sending import _hold
 from app.hub.listings.shared import managing_accounts
 from app.local_time import bangladesh_today
-from app.notifications.inbox import HUB_INTEREST_RECEIVED, deliver, mark_read_for_source
+from app.notifications.inbox import (
+    HUB_INTEREST_RECEIVED,
+    HUB_SEAT_OPEN,
+    deliver,
+    mark_read_for_source,
+)
 
 __all__ = [
     "MINE_LIMIT",
@@ -68,6 +73,7 @@ __all__ = [
     "list_for",
     "mine",
     "share",
+    "tell_seat_open",
 ]
 
 #: Every interest a family can hold: the daily allowance for every day of
@@ -125,7 +131,8 @@ _OPEN: Final = sa.text(
 #: A family's interests as they see them.
 _MINE_SELECT: Final = """
     SELECT e.id, ol.public_name AS owner_public_name,
-           bl.public_title AS batch_title, e.status, e.created_at
+           bl.public_title AS batch_title, e.status, e.created_at,
+           e.seat_notice_at
     FROM listing_enquiry e
     LEFT JOIN owner_listing ol ON ol.owner_id = e.owner_id
     LEFT JOIN batch_listing bl ON bl.batch_id = e.batch_id
@@ -146,7 +153,7 @@ _ONE_MINE: Final = sa.text(_MINE_SELECT + " AND e.id = :interest_id")
 _OWNER: Final = sa.text(
     """
     SELECT e.id, e.batch_id, bl.public_title AS batch_title,
-           a.phone AS guardian_phone, e.created_at
+           a.phone AS guardian_phone, e.created_at, e.seat_notice_at
     FROM listing_enquiry e
     JOIN account a ON a.id = e.enquirer_account_id
     LEFT JOIN batch_listing bl ON bl.batch_id = e.batch_id
@@ -164,6 +171,25 @@ _LOCK: Final = sa.text(
       AND kind = 'interest' AND status = 'open'
     FOR UPDATE
     """
+)
+
+#: The owner's open interest to tell of a seat, locked, with whom to tell
+#: and what the batch is called [0053].
+_LOCK_NOTICE: Final = sa.text(
+    """
+    SELECT e.id, e.enquirer_account_id, e.seat_notice_at,
+           bl.public_title AS batch_title
+    FROM listing_enquiry e
+    LEFT JOIN batch_listing bl ON bl.batch_id = e.batch_id
+    WHERE e.id = :interest_id AND e.owner_id = :owner_id
+      AND e.kind = 'interest' AND e.status = 'open'
+    FOR UPDATE OF e
+    """
+)
+
+#: Record that the family was told.
+_NOTICE: Final = sa.text(
+    "UPDATE listing_enquiry SET seat_notice_at = :now WHERE id = :interest_id"
 )
 
 #: Close the locked interest: the owner has seen it.
@@ -206,6 +232,7 @@ class MyInterest:
     :ivar batch_title: The batch's public title, or None once gone
     :ivar status: ``open`` while shared, ``closed`` once the owner saw it
     :ivar shared_on: The day it was shared, in Bangladesh
+    :ivar seat_open_on: The day the owner said a seat is open [0053], or None
     """
 
     id: uuid.UUID
@@ -213,6 +240,7 @@ class MyInterest:
     batch_title: str | None
     status: InterestStatus
     shared_on: dt.date
+    seat_open_on: dt.date | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,6 +257,8 @@ class OwnerInterest:
         now, or None if they have since removed it; the name the join
         request's contact predicate uses
     :ivar shared_on: The day it was shared, in Bangladesh
+    :ivar seat_notice_on: The day the owner told the family a seat is open
+        [0053], or None while not yet told
     """
 
     id: uuid.UUID
@@ -236,6 +266,7 @@ class OwnerInterest:
     batch_title: str | None
     guardian_phone: str | None
     shared_on: dt.date
+    seat_notice_on: dt.date | None = None
 
 
 def _my_interest(row: Row[tuple[object, ...]]) -> MyInterest:
@@ -250,6 +281,9 @@ def _my_interest(row: Row[tuple[object, ...]]) -> MyInterest:
         batch_title=cast("str | None", row.batch_title),
         status=cast("InterestStatus", row.status),
         shared_on=bangladesh_today(cast("dt.datetime", row.created_at)),
+        seat_open_on=None
+        if row.seat_notice_at is None
+        else bangladesh_today(cast("dt.datetime", row.seat_notice_at)),
     )
 
 
@@ -402,6 +436,9 @@ def list_for(session: Session, lens: TeacherLens) -> list[OwnerInterest]:
             batch_title=row.batch_title,
             guardian_phone=row.guardian_phone,
             shared_on=bangladesh_today(row.created_at),
+            seat_notice_on=None
+            if row.seat_notice_at is None
+            else bangladesh_today(row.seat_notice_at),
         )
         for row in rows
     ]
@@ -442,6 +479,51 @@ def close(
         session.execute(_CLOSE, {"interest_id": interest_id, "now": now})
         mark_read_for_source(
             session, kind=HUB_INTEREST_RECEIVED, source_id=interest_id, now=now
+        )
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+
+def tell_seat_open(
+    session: Session, lens: TeacherLens, interest_id: uuid.UUID, now: dt.datetime
+) -> None:
+    """Tell an interested family that a seat is open, once [0053].
+
+    The family receives a fixed inbox notice naming the batch, and nothing
+    the owner writes: there is no field for it. The interest stays open,
+    so the owner can still call, and is closed as before when dealt with.
+
+    :param session: The session to write through
+    :param lens: The teacher lens naming the owner
+    :param interest_id: The interest
+    :param now: The moment of telling
+    :return: None
+    :raises AuthorizationError: ``ENQUIRY_NOT_FOUND`` (404) for a missing,
+        closed or another owner's interest
+    :raises ConflictError: ``HUB_SEAT_NOTICE_SENT`` (409) when this family
+        has already been told
+    """
+    try:
+        locked = session.execute(
+            _LOCK_NOTICE, {"owner_id": lens.owner_id, "interest_id": interest_id}
+        ).first()
+        if locked is None:
+            raise _not_found()
+        if locked.seat_notice_at is not None:
+            raise ConflictError(
+                code="HUB_SEAT_NOTICE_SENT", message_key="hub.seat_notice.sent"
+            )
+        session.execute(_NOTICE, {"interest_id": interest_id, "now": now})
+        deliver(
+            session,
+            account_ids=[locked.enquirer_account_id],
+            kind=HUB_SEAT_OPEN,
+            batch_name=locked.batch_title or "",
+            now=now,
+            source_id=interest_id,
+            preview=None,
         )
         session.commit()
     except Exception:
