@@ -257,7 +257,8 @@ resource "aws_cloudfront_distribution" "api" {
   # **/ui and /ui/* go to the bucket; everything else stays the API.**
   # Listed before the default, and CloudFront takes the first match, so
   # no API route can be shadowed unless it starts with /ui -- and none
-  # does (openapi.json's paths are /v1, /health and /account-deletion).
+  # does (openapi.json's paths are /v1, /health, /account-deletion and
+  # /report).
   #
   # Two behaviours because "/ui/*" does not match "/ui": the bare path
   # is redirected to /ui/ by the function, and must reach it to be.

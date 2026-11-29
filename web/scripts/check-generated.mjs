@@ -30,15 +30,19 @@ for (const [name, value] of Object.entries(generate())) {
 }
 
 // 2. The API types, regenerated into memory and compared after formatting.
+//    The types outgrew execFileSync's 1 MiB default output buffer, which
+//    fails with ENOBUFS rather than reporting a difference; 32 MiB is
+//    ample headroom.
+const MAX_BUFFER = 32 * 1024 * 1024
 const fresh = execFileSync(
   'npx',
   ['--no-install', 'openapi-typescript', join(repo, 'openapi.json')],
-  { cwd: web, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+  { cwd: web, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: MAX_BUFFER },
 )
 const formatted = execFileSync(
   'npx',
   ['--no-install', 'prettier', '--stdin-filepath', 'src/api/schema.d.ts'],
-  { cwd: web, input: fresh, encoding: 'utf8' },
+  { cwd: web, input: fresh, encoding: 'utf8', maxBuffer: MAX_BUFFER },
 )
 if (readFileSync(join(web, 'src', 'api', 'schema.d.ts'), 'utf8') !== formatted) {
   problems.push('src/api/schema.d.ts does not match ../openapi.json: run npm run gen:api')

@@ -57,7 +57,7 @@ const DEV_API_TARGET = process.env.SHIKKHOKPLUS_API ?? 'http://127.0.0.1:8000'
  * Paths the backend owns. The service worker must never answer these
  * with the cached `index.html`, and the dev server forwards them.
  */
-const BACKEND_PATHS = ['/v1', '/health', '/account-deletion', '/staging']
+const BACKEND_PATHS = ['/v1', '/health', '/account-deletion', '/report', '/staging']
 
 /**
  * The hub photo bucket's regional S3 endpoint, exactly: a bare https origin

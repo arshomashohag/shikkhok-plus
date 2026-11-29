@@ -79,6 +79,7 @@ describe('ui-host-root (on the default, API, behaviour)', () => {
     ['/v1/me', 'api.shikkhokplus.example.com'],
     ['/health', ui],
     ['/account-deletion', ui],
+    ['/report', ui],
   ])('leaves %s on %s exactly as it was', (uri, host) => {
     const event = req(uri, host)
     expect(handler(event)).toBe(event.request)

@@ -226,6 +226,44 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/report': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Guest Report Form
+     * @description Serve the report form a public hub page links to.
+     *
+     *     Reads nothing: the target is checked for its shape only, so the form
+     *     says nothing about whether it exists. A link naming no reportable kind
+     *     gets the page saying so, with no form.
+     *
+     *     :param kind: ``owner_listing``, ``batch_listing``, ``review`` or ``reply``
+     *     :param target: The target's public id
+     *     :param lang: ``en`` or ``bn``
+     *     :return: The form
+     */
+    get: operations['guest_report_form_report_get']
+    put?: never
+    /**
+     * Guest Report Submit
+     * @description File the form's report and say thank you, or say what to fix.
+     *
+     *     :param form: The form's fields, or None when the body is not this form
+     *     :param request: The incoming request
+     *     :param session: The request-scoped session
+     *     :return: The thank-you page, or the form with a notice
+     */
+    post: operations['guest_report_submit_report_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/accounts': {
     parameters: {
       query?: never
@@ -3238,6 +3276,36 @@ export interface paths {
      *     :return: An empty 204
      */
     post: operations['answer_feedback_v1_hub_feedback_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/hub/guest-reports': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * File Guest Report
+     * @description Report a public hub page, batch, review or reply, with no account.
+     *
+     *     It joins the administrator's queue, marked as a guest's. It takes
+     *     nothing down, whatever the reason; ``child_safety`` reports are queued
+     *     first. An identical report already waiting answers 202 too, and stores
+     *     nothing. A contact, if given, is never shown to anyone.
+     *
+     *     :param body: The target, the reason, optional details and contact
+     *     :param request: The incoming request
+     *     :param session: The request-scoped session
+     *     :return: An empty 202
+     */
+    post: operations['file_guest_report_v1_hub_guest_reports_post']
     delete?: never
     options?: never
     head?: never
@@ -6285,12 +6353,18 @@ export interface components {
      *     :ivar author_ref: For a review or reply, the review author's opaque
      *         reference; for a reply, the author of the review it answers
      *     :ivar author_role: That author's role
+     *     :ivar reporter_kind: For a report row, ``account`` or ``guest`` [0055];
+     *         None for any other row. A guest's report has no ``reporter_ref``
+     *     :ivar contact_given: For a guest's report, whether they left a way to be
+     *         reached; None for any other row. The contact itself never appears
      */
     AdminHubQueueItem: {
       /** Author Ref */
       author_ref: string | null
       /** Author Role */
       author_role: string | null
+      /** Contact Given */
+      contact_given?: boolean | null
       /** Fields */
       fields: components['schemas']['AdminHubField'][]
       /**
@@ -6306,6 +6380,8 @@ export interface components {
       reason: string | null
       /** Report Id */
       report_id: string | null
+      /** Reporter Kind */
+      reporter_kind?: ('account' | 'guest') | null
       /** Reporter Ref */
       reporter_ref: string | null
       /**
@@ -6322,7 +6398,7 @@ export interface components {
     }
     /**
      * AdminHubQueueResponse
-     * @description The moderation queue, oldest first.
+     * @description The moderation queue, oldest first; open reports child safety first.
      *
      *     :ivar kind: Which queue this is
      *     :ivar items: Its rows
@@ -6479,7 +6555,8 @@ export interface components {
        * Reason Code
        * @enum {string}
        */
-      reason_code: 'abusive' | 'child_safety' | 'fake' | 'misleading' | 'other' | 'personal_info'
+      reason_code:
+        'abusive' | 'child_safety' | 'fake' | 'misleading' | 'other' | 'personal_info' | 'spam'
       /** Suspended */
       suspended: boolean
     }
@@ -9501,6 +9578,52 @@ export interface components {
       day: 60 | 90
     }
     /**
+     * HubGuestReportRequest
+     * @description A report on a public hub page from someone with no account [0055].
+     *
+     *     The target is named by the id its public page already carries: an owner
+     *     page's owner id, a batch page's batch id, a review's id for a review or
+     *     for its reply. A photo is reported from an account. An unknown,
+     *     unpublished or unreportable target answers ``REPORT_TARGET_NOT_FOUND``
+     *     (404), the same for all; an identical report already waiting answers
+     *     202 as a new one does.
+     *
+     *     :ivar target_kind: ``owner_listing``, ``batch_listing``, ``review`` or
+     *         ``reply``
+     *     :ivar target_id: The target's public id
+     *     :ivar reason: ``child_safety``, ``wrong_information``, ``offensive``,
+     *         ``spam`` or ``other``
+     *     :ivar details: Optional details, at most 500 characters; folded to
+     *         single spaces, and refused with ``HUB_TEXT_CONTAINS_CONTACT`` if
+     *         they carry a phone number
+     *     :ivar contact_phone: A Bangladeshi mobile number to be reached on, or
+     *         None; never shown to an administrator
+     *     :ivar contact_email: Or an email address; at most one of the two
+     */
+    HubGuestReportRequest: {
+      /** Contact Email */
+      contact_email?: string | null
+      /** Contact Phone */
+      contact_phone?: string | null
+      /** Details */
+      details?: string | null
+      /**
+       * Reason
+       * @enum {string}
+       */
+      reason: 'child_safety' | 'offensive' | 'other' | 'spam' | 'wrong_information'
+      /**
+       * Target Id
+       * Format: uuid
+       */
+      target_id: string
+      /**
+       * Target Kind
+       * @enum {string}
+       */
+      target_kind: 'batch_listing' | 'owner_listing' | 'reply' | 'review'
+    }
+    /**
      * HubReportRequest
      * @description A reader's report about one hub target.
      *
@@ -9518,7 +9641,8 @@ export interface components {
        * Reason
        * @enum {string}
        */
-      reason: 'abusive' | 'child_safety' | 'fake' | 'misleading' | 'other' | 'personal_info'
+      reason:
+        'abusive' | 'child_safety' | 'fake' | 'misleading' | 'other' | 'personal_info' | 'spam'
       /**
        * Target Id
        * Format: uuid
@@ -11193,7 +11317,10 @@ export interface components {
      *     :ivar teaching_mode: How the owner teaches
      *     :ivar district_code: The district's BBS code
      *     :ivar upazila_code: The upazila's BBS code; must lie in the district
-     *     :ivar street_address: A centre's street address
+     *     :ivar street_address: A coaching centre's street address, shown on its
+     *         public owner and batch pages; folded to one line, and an empty or
+     *         blank value removes it. A solo tutor's is refused with
+     *         ``HUB_ADDRESS_CENTRE_ONLY``
      *     :ivar public_contact_phone: The one number shown publicly
      *     :ivar accepts_enquiries: Whether the owner agrees to receive join
      *         requests; stored even while join requests are switched off
@@ -14414,6 +14541,167 @@ export interface operations {
         }
       }
       /** @description Too many reads from this network this minute */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description An unexpected failure; not retryable */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description A transient failure; retryable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+    }
+  }
+  guest_report_form_report_get: {
+    parameters: {
+      query?: {
+        kind?: string | null
+        id?: string | null
+        lang?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The form, or the thank-you page */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The form again, saying what to fix */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description Not sent from this form's own page */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The form, saying the target cannot be reported */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The request could not be parsed */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description The form, saying the network has sent enough for now */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description An unexpected failure; not retryable */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description A transient failure; retryable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+    }
+  }
+  guest_report_submit_report_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The form, or the thank-you page */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The form again, saying what to fix */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description Not sent from this form's own page */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The form, saying the target cannot be reported */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The form, saying the network has sent enough for now */
       429: {
         headers: {
           [name: string]: unknown
@@ -22624,6 +22912,82 @@ export interface operations {
         }
       }
       /** @description Valid request; current state forbids it. Refetch and decide. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description The request could not be parsed */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description An unexpected failure; not retryable */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description A transient failure; retryable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+    }
+  }
+  file_guest_report_v1_hub_guest_reports_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['HubGuestReportRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description The details carry a phone number, or the contact is not a phone number or an email address. Fix and resubmit. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description Not reportable: the same answer for every such target. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description This network has sent this hour's reports. Try later. */
       409: {
         headers: {
           [name: string]: unknown
