@@ -113,13 +113,18 @@ describe('Students on a wide window', () => {
 })
 
 describe('Batches on a wide window', () => {
-  it('puts New batch in the header and adds the empty tile, with no floating button', async () => {
+  it('is a table, with New batch in the header and no floating button', async () => {
     wideWindow(true)
     api({ '/v1/batches': [batch('b1', 'Physics A')] })
     renderScreen(<Batches />)
-    expect(await screen.findByText('Physics A')).toBeInTheDocument()
-    expect(screen.getByText('3 of 4 joined')).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: /New batch/ })).toHaveLength(2)
+    const table = await screen.findByRole('table')
+    expect(within(table).getByRole('link', { name: 'Physics A' })).toHaveAttribute(
+      'href',
+      '/batches/b1',
+    )
+    expect(within(table).getByText('3 of 4 joined')).toBeInTheDocument()
+    expect(within(table).getByRole('columnheader', { name: 'Owed' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /New batch/ })).toHaveLength(1)
     expect(document.querySelector('.fab')).toBeNull()
   })
 })

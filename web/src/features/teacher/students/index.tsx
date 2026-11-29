@@ -12,6 +12,12 @@ export const NoticesTab = lazyComponent<BatchTabProps, typeof import('./NoticesT
   'NoticesTab',
 )
 
+/** The batch's Fees tab: this month's figures, each seat, and the extra fees. */
+export const FeesTab = lazyComponent<BatchTabProps, typeof import('./FeesTab')>(
+  () => import('./FeesTab'),
+  'FeesTab',
+)
+
 export const studentsRoutes: TeacherRoute[] = [
   {
     path: '/batches/:batchId/students/new',

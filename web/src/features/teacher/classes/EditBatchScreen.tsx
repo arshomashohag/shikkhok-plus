@@ -1,23 +1,34 @@
 /**
- * Edit batch: name, subjects, monthly fee and due day — the fields
- * Android's EditBatchScreen offers (the schedule has its own screen).
- * Only fields that changed are sent. Whether a subject can be removed is
- * the server's call: one with classes or exams recorded against it is
- * refused with its own message.
+ * Edit batch: subjects, name, monthly fee and due day — the fields
+ * Android's EditBatchScreen offers — with the class days and times one tap
+ * away on the schedule. Only fields that changed are sent. Whether a
+ * subject can be removed is the server's call: one with classes or exams
+ * recorded against it is refused with its own message.
  *
  * Below the form, **Share marksheet with the batch** [BR5.4]: its own
- * write, sent the moment it is flipped, not part of Save changes.
+ * write, sent the moment it is flipped, not part of Save changes, and
+ * headed so.
+ *
+ * **Ending a batch** is `active: false`, asked about first with what it
+ * does: no new fee months and no new classes, while what is already owed
+ * stays on record. An ended batch can be reopened from here.
  */
 import { useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { listBatches, type Schemas } from '../../../api/endpoints'
 import { ApiError } from '../../../api/errors'
-import { Money, toLatinDigits } from '../../../core/money'
+import { Money } from '../../../core/money'
 import { useResource } from '../../../core/useResource'
 import { useT } from '../../../i18n/i18n'
-import { ErrorCard, Loading, TopBar } from '../../../ui/components'
+import { ConfirmSheet, ErrorCard, Loading, Section, Snackbar, TopBar } from '../../../ui/components'
+import { ChevronIcon } from '../../../ui/icons'
+import { useScheduleLine } from '../Batches'
+import { mapBatch } from '../mappers'
 import { paths } from '../paths'
 import { setMarksheetVisibility, updateBatch } from './api'
+import { DueDaySelect, FeeInput, SubjectChips, withPending } from './BatchFields'
+import { flashState } from './flash'
+import { useLeaveGuard } from './leaveGuard'
 
 type Batch = Schemas['BatchResponse']
 
@@ -65,15 +76,17 @@ export function changes(
 export function EditBatchScreen() {
   const { batchId = '' } = useParams()
   const { t } = useT()
+  const [snack, setSnack] = useState<string | null>(null)
   const { resource, reload } = useResource(
     (signal) => listBatches(signal).then((all) => all.find((b) => b.id === batchId) ?? null),
     [batchId],
   )
   const back = paths.batch(batchId)
+  const subtitle = resource.state === 'loaded' && resource.data ? resource.data.name : undefined
 
   return (
     <>
-      <TopBar title={t('batch_edit_title')} back={back} />
+      <TopBar title={t('batch_edit_title')} subtitle={subtitle} back={back} />
       {resource.state === 'loading' ? <Loading rows={3} /> : null}
       {resource.state === 'failed' ? (
         <ErrorCard title={t('batch_edit_title')} error={resource.error} onRetry={reload} />
@@ -84,47 +97,91 @@ export function EditBatchScreen() {
       {resource.state === 'loaded' && resource.data ? (
         <>
           <EditForm batch={resource.data} fresh={resource.error === null} />
-          <MarksheetToggle batch={resource.data} fresh={resource.error === null} />
+          <Section title={t('web_batch_saves_at_once')}>
+            <MarksheetToggle batch={resource.data} fresh={resource.error === null} />
+          </Section>
+          <EndBatch
+            batch={resource.data}
+            fresh={resource.error === null}
+            onReopened={() => {
+              setSnack(t('web_batch_reopened'))
+              reload()
+            }}
+          />
         </>
       ) : null}
+      {snack ? <Snackbar text={snack} onDismiss={() => setSnack(null)} /> : null}
     </>
   )
+}
+
+interface Errors {
+  name?: string
+  subjects?: string
+  fee?: string
 }
 
 function EditForm({ batch, fresh }: { batch: Batch; fresh: boolean }) {
   const { t, message } = useT()
   const navigate = useNavigate()
-  const [values, setValues] = useState<Values>(() => valuesOf(batch))
-  const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({})
+  const scheduleLine = useScheduleLine()
+  const start = valuesOf(batch)
+  const [name, setName] = useState(start.name)
+  const [subjects, setSubjects] = useState<string[]>(() => [...(batch.subjects as string[])])
+  const [pending, setPending] = useState('')
+  const [fee, setFee] = useState(start.fee)
+  const [dueDay, setDueDay] = useState(start.dueDay)
+  const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const set = (k: keyof Values) => (e: { target: { value: string } }) =>
-    setValues((v) => ({ ...v, [k]: e.target.value }))
+  const back = paths.batch(batch.id)
+  const dirty =
+    name !== start.name ||
+    subjects.join('\u0000') !== (batch.subjects as string[]).join('\u0000') ||
+    pending.trim() !== '' ||
+    fee !== start.fee ||
+    dueDay !== start.dueDay
+  const guard = useLeaveGuard(dirty, { back })
+  const schedule = scheduleLine(mapBatch(batch))
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    const next: Partial<Record<keyof Values, string>> = {}
-    const name = values.name.trim()
-    const subjects = splitSubjects(values.subjects)
-    if (!name) next.name = t('address_required')
-    if (subjects.length === 0) next.subjects = t('batch_create_subject_required')
-    const fee = values.fee.trim() ? Money.fromTyped(values.fee) : null
-    if (values.fee.trim() && !fee) next.fee = t('fee_invalid')
-    const day = values.dueDay.trim() ? Number.parseInt(toLatinDigits(values.dueDay), 10) : null
-    if (values.dueDay.trim() && (day === null || Number.isNaN(day) || day < 1 || day > 31))
-      next.dueDay = t('due_day_invalid')
+    const next: Errors = {}
+    const trimmed = name.trim()
+    const list = withPending(subjects, pending)
+    if (!trimmed) next.name = t('web_batch_name_required')
+    if (list.length === 0) next.subjects = t('batch_create_subject_required')
+    const money = fee.trim() ? Money.fromTyped(fee) : null
+    if (fee.trim() && !money) next.fee = t('fee_invalid')
     setErrors(next)
     if (Object.keys(next).length) return
-    const body = changes(batch, { name, subjects, fee, dueDay: day })
+    setSubjects(list)
+    setPending('')
+    const body = changes(batch, {
+      name: trimmed,
+      subjects: list,
+      fee: money,
+      dueDay: dueDay ? Number(dueDay) : null,
+    })
     if (!body) {
-      navigate(paths.batch(batch.id))
+      guard.release()
+      navigate(back, { replace: true })
       return
     }
     setBusy(true)
     setFormError(null)
     try {
       await updateBatch(batch.id, body)
-      navigate(paths.batch(batch.id))
+      guard.release()
+      navigate(back, {
+        replace: true,
+        state: flashState({
+          text:
+            body.default_fee !== undefined
+              ? t('web_batch_saved_fee')
+              : t('web_classes_batch_saved'),
+        }),
+      })
     } catch (err) {
       setFormError(
         err instanceof ApiError ? message(err.messageKey, err.details) : t('error_unexpected'),
@@ -133,35 +190,54 @@ function EditForm({ batch, fresh }: { batch: Batch; fresh: boolean }) {
     }
   }
 
-  const field = (
-    k: keyof Values,
-    label: string,
-    props: { inputMode?: 'decimal' | 'numeric' } = {},
-  ) => (
-    <div className="field">
-      <label htmlFor={`eb-${k}`}>{label}</label>
-      <input
-        id={`eb-${k}`}
-        value={values[k]}
-        onChange={set(k)}
-        aria-invalid={errors[k] ? true : undefined}
-        aria-describedby={errors[k] ? `eb-${k}-error` : undefined}
-        {...props}
-      />
-      {errors[k] ? (
-        <span id={`eb-${k}-error`} className="field-error">
-          {errors[k]}
-        </span>
-      ) : null}
-    </div>
-  )
-
   return (
     <form className="card" onSubmit={onSubmit} noValidate>
-      {field('name', t('batch_create_name'))}
-      {field('subjects', t('batch_create_subjects'))}
-      {field('fee', t('batch_create_fee'), { inputMode: 'decimal' })}
-      {field('dueDay', t('batch_create_due_day'), { inputMode: 'numeric' })}
+      <SubjectChips
+        id="eb-subjects"
+        subjects={subjects}
+        pending={pending}
+        onSubjects={setSubjects}
+        onPending={setPending}
+        error={errors.subjects}
+      />
+      <div className="field">
+        <label htmlFor="eb-name">{t('batch_create_name')}</label>
+        <input
+          id="eb-name"
+          value={name}
+          maxLength={120}
+          onChange={(e) => setName(e.target.value)}
+          aria-invalid={errors.name ? true : undefined}
+          aria-describedby={errors.name ? 'eb-name-error' : undefined}
+        />
+        {errors.name ? (
+          <span id="eb-name-error" className="field-error">
+            {errors.name}
+          </span>
+        ) : null}
+      </div>
+      <div className="field">
+        <span className="field-label" id="eb-schedule-label">
+          {t('web_batch_days_times')}
+        </span>
+        <Link
+          className="link-row"
+          to={paths.batchSchedule(batch.id)}
+          aria-describedby="eb-schedule-label"
+        >
+          <span className="grow">{schedule ?? t('schedule_none')}</span>
+          <ChevronIcon />
+        </Link>
+      </div>
+      <FeeInput
+        id="eb-fee"
+        label={t('batch_create_fee')}
+        value={fee}
+        onChange={setFee}
+        help={t('web_batch_fee_forward')}
+        error={errors.fee}
+      />
+      <DueDaySelect id="eb-due" value={dueDay} onChange={setDueDay} />
       {formError ? (
         <div className="banner error" role="alert" style={{ marginTop: 16 }}>
           {formError}
@@ -174,7 +250,88 @@ function EditForm({ batch, fresh }: { batch: Batch; fresh: boolean }) {
           </button>
         </div>
       ) : null}
+      {guard.prompt}
     </form>
+  )
+}
+
+/** End this batch, or reopen one that was ended. Both ask the server; neither guesses. */
+function EndBatch({
+  batch,
+  fresh,
+  onReopened,
+}: {
+  batch: Batch
+  fresh: boolean
+  onReopened: () => void
+}) {
+  const { t, message } = useT()
+  const navigate = useNavigate()
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function write(active: boolean) {
+    setBusy(true)
+    setError(null)
+    try {
+      await updateBatch(batch.id, { active })
+      setAsking(false)
+      if (active) onReopened()
+      else
+        navigate(paths.batches(), {
+          replace: true,
+          state: flashState({ text: t('web_batch_ended_done', batch.name) }),
+        })
+    } catch (err) {
+      setAsking(false)
+      setError(
+        err instanceof ApiError ? message(err.messageKey, err.details) : t('error_unexpected'),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!fresh) return null
+  return (
+    <Section title={batch.active ? t('web_batch_end_heading') : t('web_batch_reopen_heading')}>
+      <div className="card">
+        <p className="meta" style={{ marginTop: 0 }}>
+          {batch.active ? t('web_batch_end_summary') : t('web_batch_reopen_summary')}
+        </p>
+        {error ? (
+          <div className="banner error" role="alert" style={{ marginBottom: 12 }}>
+            {error}
+          </div>
+        ) : null}
+        {batch.active ? (
+          <button type="button" className="btn btn-danger" onClick={() => setAsking(true)}>
+            {t('web_batch_end_open')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-outline"
+            disabled={busy}
+            onClick={() => void write(true)}
+          >
+            {t('web_batch_reopen')}
+          </button>
+        )}
+      </div>
+      {asking ? (
+        <ConfirmSheet
+          title={t('web_batch_end_title', batch.name)}
+          body={t('web_batch_end_body')}
+          confirmLabel={t('web_batch_end_confirm')}
+          cancelLabel={t('web_batch_end_keep')}
+          busy={busy}
+          onConfirm={() => void write(false)}
+          onCancel={() => setAsking(false)}
+        />
+      ) : null}
+    </Section>
   )
 }
 
@@ -227,7 +384,7 @@ function MarksheetToggle({ batch, fresh }: { batch: Batch; fresh: boolean }) {
   }
 
   return (
-    <section className="card" style={{ marginTop: 16 }}>
+    <section className="card">
       <label className="choice" htmlFor="eb-marksheet">
         <input
           id="eb-marksheet"

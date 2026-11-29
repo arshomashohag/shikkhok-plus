@@ -19,6 +19,7 @@ import { BackIcon, ChevronIcon, PlusIcon } from '../../../ui/icons'
 import type { BatchTabProps } from '../area'
 import { paths } from '../paths'
 import { createSession, readCalendar } from './api'
+import { classLinkState } from './link'
 import {
   compareMonths,
   isoDay,
@@ -107,11 +108,19 @@ export function ClassesTab({ batchId, batch }: BatchTabProps) {
           }}
         />
         {model.days.size === 0 ? (
-          <p className="meta" style={{ marginTop: 12 }}>
-            {t('web_classes_month_empty')}
-          </p>
+          <div className="card meta" style={{ marginTop: 12 }}>
+            <p style={{ marginTop: 0 }}>{t('web_classes_month_empty')}</p>
+            <button
+              type="button"
+              className="btn btn-tonal btn-small"
+              onClick={() => setAdding(true)}
+            >
+              <PlusIcon size={18} />
+              {t('batch_add_class')}
+            </button>
+          </div>
         ) : selected ? (
-          <section className="section" aria-live="polite">
+          <section className="section">
             <div className="section-head">
               <h2>{formatLongDay(selected, lang)}</h2>
             </div>
@@ -160,7 +169,11 @@ function ClassRow({ batchId, item }: { batchId: string; item: ClassItem }) {
   const line = item.topic?.trim() || item.subjectName || null
   return (
     <li>
-      <Link className="row" to={paths.session(batchId, item.sessionId)}>
+      <Link
+        className="row"
+        to={paths.session(batchId, item.sessionId)}
+        state={classLinkState(undefined, item.date)}
+      >
         <div style={{ width: 80, flexShrink: 0 }}>
           <div className="amount">{formatClock(item.startTime, lang)}</div>
           {item.endTime ? <div className="meta">{formatClock(item.endTime, lang)}</div> : null}
@@ -218,29 +231,29 @@ function MonthCalendar({
           <ChevronIcon />
         </button>
       </div>
-      <div className="calendar-grid" role="grid" aria-label={monthTitle(model, lang)}>
-        <div role="row" className="calendar-row">
+      <div className="calendar-grid" role="group" aria-label={monthTitle(model, lang)}>
+        <div className="calendar-row" aria-hidden="true">
           {WEEKDAYS.map((d) => (
-            <span key={d} role="columnheader" className="calendar-weekday">
+            <span key={d} className="calendar-weekday">
               {t(`calendar_weekday_${d}`)}
             </span>
           ))}
         </div>
         {monthGrid(model).map((week, w) => (
-          <div role="row" className="calendar-row" key={w}>
+          <div className="calendar-row" key={w}>
             {week.map((n, i) => {
-              if (n === null) return <span key={i} role="gridcell" className="calendar-blank" />
+              if (n === null) return <span key={i} className="calendar-blank" />
               const date = isoDay(model, n)
               const day = model.days.get(date)
               if (!day) {
                 return (
-                  <span key={i} role="gridcell" className="calendar-day calendar-quiet">
+                  <span key={i} className="calendar-day calendar-quiet">
                     {n}
                   </span>
                 )
               }
               return (
-                <span key={i} role="gridcell">
+                <span key={i}>
                   <button
                     type="button"
                     className={`calendar-day calendar-${day.state}`}
