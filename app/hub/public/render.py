@@ -45,8 +45,14 @@ from app.hub.public.queries import (
     WEEKDAYS,
 )
 from app.hub.public.registry import registered_views
-from app.hub.public.settings import site_url, web_app_url
-from app.money import Money
+from app.hub.public.settings import (
+    MAP_TILES_PATH,
+    MAPLIBRE_VERSION,
+    PMTILES_VERSION,
+    map_enabled,
+    site_url,
+    web_app_url,
+)
 from app.hub.public.views import (
     AreaOption,
     CityAreas,
@@ -60,8 +66,15 @@ from app.hub.public.views import (
     HubSitemap,
     PublicSeats,
 )
+from app.money import Money
 
 __all__ = [
+    "MAPLIBRE_SCRIPT",
+    "MAPLIBRE_STYLESHEET",
+    "MAPLIBRE_WORKER",
+    "PMTILES_SCRIPT",
+    "SCRIPT_FILE",
+    "SCRIPT_PATH",
     "STYLESHEET_FILE",
     "STYLESHEET_PATH",
     "not_found_page",
@@ -81,6 +94,24 @@ STYLESHEET_PATH: Final[str] = (
     + hashlib.sha256(STYLESHEET_FILE.read_bytes()).hexdigest()[:12]
     + ".css"
 )
+
+#: The hub's one script [0051]: "Use my location" and the map.
+SCRIPT_FILE: Final[Path] = _HERE / "static" / "hub.js"
+
+#: Its public URL, named by its content as the stylesheet is.
+SCRIPT_PATH: Final[str] = (
+    "/hub-assets/hub."
+    + hashlib.sha256(SCRIPT_FILE.read_bytes()).hexdigest()[:12]
+    + ".js"
+)
+
+#: The map libraries, under versioned names the site build writes from
+#: the web app's npm install (``site/build.mjs``).
+MAPLIBRE_DIR: Final[str] = f"/hub-assets/vendor/maplibre-gl-{MAPLIBRE_VERSION}"
+MAPLIBRE_SCRIPT: Final[str] = f"{MAPLIBRE_DIR}/maplibre-gl.mjs"
+MAPLIBRE_WORKER: Final[str] = f"{MAPLIBRE_DIR}/maplibre-gl-worker.mjs"
+MAPLIBRE_STYLESHEET: Final[str] = f"{MAPLIBRE_DIR}/maplibre-gl.css"
+PMTILES_SCRIPT: Final[str] = f"/hub-assets/vendor/pmtiles-{PMTILES_VERSION}/pmtiles.js"
 
 #: The template each page model renders through. A model that is
 #: registered but not listed here -- a card -- is not a page.
@@ -120,7 +151,14 @@ _ENV: Final[Environment] = Environment(
     lstrip_blocks=True,
     keep_trailing_newline=True,
 )
-_ENV.globals.update(t=t, locales=LOCALES, stylesheet=STYLESHEET_PATH)
+_ENV.globals.update(
+    t=t,
+    locales=LOCALES,
+    stylesheet=STYLESHEET_PATH,
+    hub_script=SCRIPT_PATH,
+    maplibre_stylesheet=MAPLIBRE_STYLESHEET,
+    pmtiles_script=PMTILES_SCRIPT,
+)
 
 
 #: What :func:`_helpers`' ``by_name`` sorts: area choices, or city
@@ -185,10 +223,13 @@ def _require_registered(view: BaseModel) -> None:
         raise TypeError(msg)
 
 
-def _json_ld(data: dict[str, Any]) -> Markup:
-    """Serialise a JSON-LD block so it cannot end its ``<script>``.
+def _json_ld(data: dict[str, Any] | list[Any]) -> Markup:
+    """Serialise a JSON data block so it cannot end its ``<script>``.
 
-    :param data: The structured data
+    For the JSON-LD block and the map's pins, both data blocks a browser
+    never runs.
+
+    :param data: The data
     :return: The JSON text, safe to insert as is
     """
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
@@ -591,14 +632,16 @@ def _helpers(locale: Locale) -> dict[str, Any]:
             return "full"
         return "few" if seats.free <= _FEW_SEATS else "open"
 
-    def distance(half_km: int) -> str:
+    def distance(half_km: int, key: str = "distance_about") -> str:
         """Say how far a listing is, to the half kilometre [0051].
 
         :param half_km: The distance in half kilometres, at least 1
-        :return: ``about 1.5 km``, by integer operations
+        :param key: ``distance_about`` (from the reader) or
+            ``distance_from_here`` (from the batch a page is about)
+        :return: ``about 1.5 km away``, by integer operations
         """
         km = f"{half_km // 2}.5" if half_km % 2 else str(half_km // 2)
-        return t("distance_about", locale, km=km)
+        return t(key, locale, km=km)
 
     def fee_limit(taka: int) -> str:
         """Name a fee filter's choice: up to that monthly fee [Task 9].
@@ -634,6 +677,73 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         "distance": distance,
         "fee_limit": fee_limit,
     }
+
+
+@dataclass(frozen=True, slots=True)
+class _Map:
+    """What the search page's map needs, when it draws one [0051].
+
+    :ivar tiles: The basemap's path on this site
+    :ivar library: The map library, an ES module hub.js imports
+    :ivar worker: The map library's worker, a module worker
+    :ivar pins: The pins as an escaped JSON data block
+    """
+
+    tiles: str
+    library: str
+    worker: str
+    pins: Markup
+
+
+def _map(view: HubSearchPage, locale: Locale) -> _Map | None:
+    """Build the map's pins from this page's results, or say there is none.
+
+    A pin is a listing's grid-cell centre -- never an address -- with its
+    name, link and area, so the map shows nothing the list beside it does
+    not. No pin, or the map switched off, means no map and no map script.
+
+    :param view: The search page
+    :param locale: The page's locale
+    :return: The map, or None
+    """
+    if not map_enabled():
+        return None
+    pins: list[dict[str, str]] = []
+    if view.show == "batches":
+        for result in view.batch_results:
+            owner, batch = result.owner, result.batch
+            if owner.place is None:
+                continue
+            pins.append(
+                {
+                    "lat": owner.place.lat,
+                    "lng": owner.place.lng,
+                    "name": batch.public_title or owner.public_name,
+                    "href": f"/hub/{locale}/t/{owner.slug}/{batch.slug}",
+                    "detail": owner.public_name,
+                }
+            )
+    else:
+        for card in view.results:
+            if card.place is None:
+                continue
+            pins.append(
+                {
+                    "lat": card.place.lat,
+                    "lng": card.place.lng,
+                    "name": card.public_name,
+                    "href": f"/hub/{locale}/t/{card.slug}",
+                    "detail": _area(card, locale) or "",
+                }
+            )
+    if not pins:
+        return None
+    return _Map(
+        tiles=MAP_TILES_PATH,
+        library=MAPLIBRE_SCRIPT,
+        worker=MAPLIBRE_WORKER,
+        pins=_json_ld(pins),
+    )
 
 
 def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
@@ -714,6 +824,9 @@ def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
         "levels": CLASS_LEVELS,
         "browse_levels": _BROWSE_LEVELS,
         "clear_href": clear,
+        "map": _map(view, locale),
+        # "Use my location" and the map need the script; nothing else does.
+        "search_script": True,
         "previous_href": None
         if previous is None
         else base + _search_query(view, previous),

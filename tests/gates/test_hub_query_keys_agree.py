@@ -79,11 +79,25 @@ def test_edge_and_origin_query_keys_agree() -> None:
 
 
 def test_edge_lowercases_only_allowed_keys() -> None:
-    """Every key the edge lowercases is one it allows, ``sort`` among them."""
+    """Every key the edge lowercases is one it allows, ``sort`` among them.
+
+    The six filter keys of [Task 9] and [0051] are lowercased too; ``q`` is
+    not, and nor are the area codes, which are uppercase.
+    """
     lowered = _edge_lowercased()
 
     assert set(lowered) <= set(_edge_keys())
-    assert lowered == ["subject", "level", "sort"]
+    assert lowered == [
+        "subject",
+        "level",
+        "sort",
+        "day",
+        "time",
+        "fee",
+        "show",
+        "near",
+        "km",
+    ]
 
 
 def test_the_reader_fires_on_a_drifted_list() -> None:

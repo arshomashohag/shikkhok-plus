@@ -13,6 +13,16 @@
 <link rel="alternate" hreflang="{{ hreflang }}" href="{{ href }}">
 {% endfor %}
 <link rel="stylesheet" href="{{ stylesheet }}">
+{#- The search page's script [0051], and the map's libraries only when it
+    draws a map. Same origin, deferred, in order; no page needs them. -#}
+{% set page_map = map | default(none) %}
+{% if page_map %}
+<link rel="stylesheet" href="{{ maplibre_stylesheet }}">
+<script src="{{ pmtiles_script }}" defer></script>
+{% endif %}
+{% if search_script | default(false) %}
+<script src="{{ hub_script }}" defer></script>
+{% endif %}
 {% if meta.json_ld is not none %}
 <script type="application/ld+json">{{ meta.json_ld }}</script>
 {% endif %}

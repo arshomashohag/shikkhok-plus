@@ -795,6 +795,76 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+/* "Use my location" [0051]: hidden until hub.js finds a location. */
+.locate-row {
+  margin-top: 10px;
+}
+
+.locate-row[hidden],
+.locate[hidden],
+.locate-error[hidden] {
+  display: none;
+}
+
+.locate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--primary);
+  border: 1.5px solid var(--primary);
+  font-weight: 700;
+}
+
+.locate-note,
+.locate-error {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+}
+
+.locate-error {
+  color: var(--error, #b3261e);
+}
+
+/* The map [0051]. Its colours are read by hub.js from these tokens. */
+.map-box {
+  margin: 0 0 16px;
+  --map-land: #f1efe9;
+  --map-park: #dcead6;
+  --map-water: #c4dbef;
+  --map-road: #ffffff;
+  --map-building: #e4e0d8;
+}
+
+.map-heading {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.map {
+  height: 320px;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--ring);
+}
+
+.map-note {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+}
+
+.map-popup a {
+  font-weight: 700;
+}
+
+.map-popup p {
+  margin: 4px 0 0;
+}
+
 .distance {
   color: var(--primary);
   font-weight: 600;

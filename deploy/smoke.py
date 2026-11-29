@@ -132,7 +132,8 @@ def fetch_health(base_url: str) -> dict[str, object]:
 #: imports nothing from ``app/`` (it runs on a bare runner), so the copy is
 #: held to ``app.api.html.HUB_PAGE_CSP`` by tests/gates/test_deploy_workflow.py.
 HUB_PAGE_CSP = (
-    "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; "
+    "default-src 'none'; style-src 'self'; img-src 'self' data:; "
+    "font-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; "
     "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 )
 

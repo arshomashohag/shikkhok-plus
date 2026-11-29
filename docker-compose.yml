@@ -93,6 +93,8 @@ services:
       SHIKKHOKPLUS_HUB_REVIEWS: ${SHIKKHOKPLUS_HUB_REVIEWS:-off}
       # Hub join requests are off unless this is exactly "on".
       SHIKKHOKPLUS_HUB_ENQUIRIES: ${SHIKKHOKPLUS_HUB_ENQUIRIES:-off}
+      # The hub search map is off unless this is exactly "on" [0051].
+      SHIKKHOKPLUS_HUB_MAP: ${SHIKKHOKPLUS_HUB_MAP:-off}
     ports:
       - "${API_PORT:-8000}:8000"
     restart: unless-stopped

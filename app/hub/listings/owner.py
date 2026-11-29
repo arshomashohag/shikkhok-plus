@@ -23,6 +23,7 @@ from app.hub.listings.badge import runs_classes
 from app.hub.listings.checklist import owner_checklist
 from app.hub.listings.consent import HUB_CONSENT_VERSION
 from app.hub.listings.evict import evict_owner
+from app.hub.listings.place import snap
 from app.hub.listings.shared import (
     SLUG,
     flush_slug_unique,
@@ -86,6 +87,9 @@ class OwnerListingUpdate:
     :ivar public_contact_phone: The one public phone number
     :ivar accepts_enquiries: Whether the owner agrees to receive join
         requests; stored whatever the switch says
+    :ivar place: Where the owner teaches, ``latitude,longitude``, snapped
+        to its grid cell before it is stored [0051]; an empty string
+        removes it
     """
 
     slug: str | None = None
@@ -102,6 +106,7 @@ class OwnerListingUpdate:
     street_address: str | None = None
     public_contact_phone: str | None = None
     accepts_enquiries: bool | None = None
+    place: str | None = None
 
 
 def _load(session: Session, lens: TeacherLens) -> OwnerListing:
@@ -303,6 +308,10 @@ def update(
         )
     if changes.accepts_enquiries is not None:
         listing.accepts_enquiries = changes.accepts_enquiries
+    if changes.place is not None:
+        # Snapped here, so the point given is never stored anywhere [0051].
+        cell = snap(changes.place) if changes.place.strip() else (None, None)
+        listing.place_lat_cell, listing.place_lng_cell = cell
     listing.updated_at = dt.datetime.now(tz=dt.UTC)
     if listing.status != "draft":
         _require_complete(listing)

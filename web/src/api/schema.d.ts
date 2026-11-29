@@ -160,7 +160,7 @@ export interface paths {
      * @description Serve the landing page, or a page of search results.
      *
      *     :param locale: ``en`` or ``bn``
-     *     :param request: The incoming request, whose seven keys are read
+     *     :param request: The incoming request, whose thirteen keys are read
      *     :param allowed: Whether this read was within the ceiling
      *     :return: The page, the 404 page, or the 429 page
      */
@@ -11053,6 +11053,8 @@ export interface components {
      *         requests
      *     :ivar enquiries_offered: Whether join requests are switched on, so the
      *         editor offers the choice; false whatever the owner chose while off
+     *     :ivar place: The centre of the grid cell the owner's place was snapped
+     *         to [0051], ``latitude,longitude`` to three decimals, or None
      */
     OwnerListingResponse: {
       /** Accepts Enquiries */
@@ -11077,6 +11079,8 @@ export interface components {
       headline_en: string | null
       /** Is Centre */
       is_centre: boolean
+      /** Place */
+      place?: string | null
       /** Public Contact Phone */
       public_contact_phone: string | null
       /** Public Name */
@@ -11127,6 +11131,9 @@ export interface components {
      *     :ivar public_contact_phone: The one number shown publicly
      *     :ivar accepts_enquiries: Whether the owner agrees to receive join
      *         requests; stored even while join requests are switched off
+     *     :ivar place: Where the owner teaches, ``latitude,longitude`` in decimal
+     *         degrees; the server keeps only the grid cell around it [0051], and
+     *         an empty string removes it
      */
     OwnerListingUpdateRequest: {
       /** Accepts Enquiries */
@@ -11141,6 +11148,8 @@ export interface components {
       headline_bn?: string | null
       /** Headline En */
       headline_en?: string | null
+      /** Place */
+      place?: string | null
       /** Public Contact Phone */
       public_contact_phone?: string | null
       /** Public Name */
@@ -14156,6 +14165,12 @@ export interface operations {
         level?: string
         page?: string
         sort?: string
+        day?: string
+        time?: string
+        fee?: string
+        show?: string
+        near?: string
+        km?: string
       }
       header?: never
       path: {

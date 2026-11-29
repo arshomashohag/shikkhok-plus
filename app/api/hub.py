@@ -48,6 +48,7 @@ from app.hub.listings.member_consent import (
 )
 from app.hub.listings.names import teacher_names
 from app.hub.listings.owner import OwnerListingUpdate
+from app.hub.listings.place import cell_text
 from app.hub.listings.preview import owner_page as preview_owner_page
 from app.hub.media.storage import MediaStore
 from app.hub.public import render
@@ -159,6 +160,9 @@ def _owner_response(
             "is_centre": _is_centre(session, lens),
             "accepts_enquiries": listing.accepts_enquiries,
             "enquiries_offered": enquiries_enabled(),
+            "place": None
+            if listing.place_lat_cell is None or listing.place_lng_cell is None
+            else cell_text(listing.place_lat_cell, listing.place_lng_cell),
         }
     )
 

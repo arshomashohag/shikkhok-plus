@@ -112,6 +112,8 @@ export interface Draft {
   upazilaCode: string
   streetAddress: string
   phone: string
+  /** Where the owner teaches, `lat,lng`; the server keeps only its grid cell [0051]. */
+  place: string
 }
 
 export function draftOf(l: Listing): Draft {
@@ -129,6 +131,7 @@ export function draftOf(l: Listing): Draft {
     upazilaCode: l.upazila_code ?? '',
     streetAddress: l.street_address ?? '',
     phone: l.public_contact_phone ?? '',
+    place: l.place ?? '',
   }
 }
 
@@ -165,6 +168,7 @@ export function updateBody(draft: Draft, l: Listing): Schemas['OwnerListingUpdat
   }
   if (draft.streetAddress !== was.streetAddress) body.street_address = draft.streetAddress
   if (draft.phone.trim() !== was.phone) body.public_contact_phone = draft.phone.trim()
+  if (draft.place.trim() !== was.place) body.place = draft.place.trim()
   return Object.keys(body).length > 0 ? body : null
 }
 

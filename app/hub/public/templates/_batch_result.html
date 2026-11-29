@@ -15,7 +15,7 @@
 <p class="line">{{ icon("pin", 16) }}<span>{{ area(owner) }}</span></p>
 {% endif %}
 {% if owner.distance_half_km %}
-<p class="line distance">{{ icon("pin", 16) }}<span>{{ distance(owner.distance_half_km) }}</span></p>
+<p class="line distance">{{ icon("pin", 16) }}<span>{{ distance(owner.distance_half_km, distance_key | default("distance_about")) }}</span></p>
 {% endif %}
 {% with rating = batch.rating %}{% include "_rating.html" %}{% endwith %}
 {% include "_batch.html" %}

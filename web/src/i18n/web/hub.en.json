@@ -196,5 +196,10 @@
   "web_hub_views_explain": "How many times your public pages were opened. This counts visits, not people, and nothing about who opened a page is kept.",
   "web_hub_views_owner_page": "Your page",
   "web_hub_views_counts": "{1} this week · {2} in 30 days",
-  "web_hub_views_batch_gone": "A class no longer listed"
+  "web_hub_views_batch_gone": "A class no longer listed",
+  "web_hub_field_place": "Where you teach (optional)",
+  "web_hub_place_help": "Shows families how far away you are, and puts you on the map. We keep only a square of about 500 metres around this point, never the exact spot, and families see only the distance and your area.",
+  "web_hub_place_locate": "Use this device's location",
+  "web_hub_place_clear": "Remove place",
+  "web_hub_place_locate_failed": "Could not read this device's location. Type or paste it instead."
 }

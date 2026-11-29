@@ -94,6 +94,22 @@ class RatingSummary(BaseModel):
     distribution: list[int] | None = None
 
 
+class PublicPlace(BaseModel):
+    """Where an owner teaches, as the hub publishes it: a grid cell's centre.
+
+    Never the point the owner gave, which is not stored [0051]: the centre
+    of a cell about 550 by 500 metres, to three decimals.
+
+    :ivar lat: Latitude, e.g. ``23.750``
+    :ivar lng: Longitude, e.g. ``90.375``
+    """
+
+    model_config = _FROZEN
+
+    lat: str
+    lng: str
+
+
 @register_view
 class HubOwnerCard(BaseModel):
     """One published owner as a search result or a page header.
@@ -109,6 +125,8 @@ class HubOwnerCard(BaseModel):
     :ivar distance_half_km: How far the owner's place is from the
         visitor's, in half kilometres, at least 1 [0051]; None unless the
         visitor gave a place and the owner has one
+    :ivar place: The owner's grid-cell centre, for a map pin [0051]; None
+        when the owner gave no place
     """
 
     model_config = _FROZEN
@@ -121,6 +139,7 @@ class HubOwnerCard(BaseModel):
     runs_classes: bool
     rating: RatingSummary | None = None
     distance_half_km: int | None = None
+    place: PublicPlace | None = None
 
 
 class PublicSlot(BaseModel):
@@ -306,6 +325,20 @@ class HubOwnerPage(BaseModel):
 
 
 @register_view
+class HubBatchResult(BaseModel):
+    """One published batch as a search result, with its owner [Task 9].
+
+    :ivar owner: The batch's owner
+    :ivar batch: The batch
+    """
+
+    model_config = _FROZEN
+
+    owner: HubOwnerCard
+    batch: HubBatchCard
+
+
+@register_view
 class HubBatchPage(BaseModel):
     """A batch's public page, in one locale.
 
@@ -327,6 +360,10 @@ class HubBatchPage(BaseModel):
         [0049]: join requests are switched on and the owner accepts them,
         whatever the batch's admissions, since a full batch is when a
         family's interest matters most
+    :ivar nearby: Up to three other owners' batches teaching one of this
+        batch's subjects, nearest first by the owners' places, else in the
+        same area, then the same district [Task 10]; each owner card's
+        distance is from this batch's owner, not from the reader
     """
 
     model_config = _FROZEN
@@ -339,6 +376,7 @@ class HubBatchPage(BaseModel):
     enquiry_open: bool
     reviews: list[HubReview] = []
     interest_open: bool = False
+    nearby: list[HubBatchResult] = []
 
 
 class AreaOption(BaseModel):
@@ -402,20 +440,6 @@ class HubSearchFilters(BaseModel):
     fee: int | None = None
     near: str | None = None
     km: int | None = None
-
-
-@register_view
-class HubBatchResult(BaseModel):
-    """One published batch as a search result, with its owner [Task 9].
-
-    :ivar owner: The batch's owner
-    :ivar batch: The batch
-    """
-
-    model_config = _FROZEN
-
-    owner: HubOwnerCard
-    batch: HubBatchCard
 
 
 @register_view

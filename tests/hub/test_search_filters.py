@@ -21,6 +21,7 @@ What is asserted:
 
 from __future__ import annotations
 
+import json
 import uuid
 from typing import Any
 
@@ -29,7 +30,8 @@ import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.hub.public import queries
+from app.hub.public import queries, render
+from app.hub.public.settings import HUB_MAP_ENV
 from app.hub.public.views import HubSearchPage
 from tests.hub.test_public_queries import (
     _batch_listing,
@@ -295,3 +297,76 @@ def test_the_page_renders_batches_and_keeps_its_filters(
     (canonical,) = page.find("link", rel="canonical")
     assert "day=mon%2Csat" in str(canonical["href"])
     assert "show=batches" in str(canonical["href"])
+
+
+def test_the_map_draws_only_when_on_and_a_result_has_a_place(
+    api_client: TestClient,
+    owner_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    three_tutors: dict[str, tuple[uuid.UUID, uuid.UUID]],
+) -> None:
+    """Off by default; on, it pins grid-cell centres and loads its libraries."""
+    client = _client(api_client, monkeypatch)
+    _place(owner_session, three_tutors["evening"][0], DHANMONDI)
+    path = "/hub/en?time=evening"
+
+    off = _parse(client.get(path).text)
+    assert off.find("div", id="hub-map") == []
+    assert off.find("script", src=render.PMTILES_SCRIPT) == []
+
+    monkeypatch.setenv(HUB_MAP_ENV, "on")
+    body = client.get(path).text
+    page = _parse(body)
+    (container,) = page.find("div", id="hub-map")
+    assert container["data-tiles"] == "/hub-map/bangladesh.pmtiles"
+    assert container["data-library"] == render.MAPLIBRE_SCRIPT
+    assert container["data-worker"] == render.MAPLIBRE_WORKER
+    assert page.find("script", src=render.PMTILES_SCRIPT)
+    assert page.find("link", rel="stylesheet", href=render.MAPLIBRE_STYLESHEET)
+    (pins,) = [text for text in page.scripts if text]
+    assert json.loads(pins) == [
+        {
+            "lat": "23.750",
+            "lng": "90.375",
+            "name": "Name of evening",
+            "href": "/hub/en/t/evening",
+            "detail": "Dhaka",
+        }
+    ]
+
+    # No result with a place: no map, and no map library.
+    nothing = _parse(client.get("/hub/en?time=morning").text)
+    assert nothing.find("div", id="hub-map") == []
+    assert nothing.find("script", src=render.PMTILES_SCRIPT) == []
+
+
+def test_a_batch_page_offers_other_batches_nearby(
+    api_client: TestClient,
+    owner_session: Session,
+    restricted_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    three_tutors: dict[str, tuple[uuid.UUID, uuid.UUID]],
+) -> None:
+    """Same subject, other owners, nearest first; distance from this batch."""
+    client = _client(api_client, monkeypatch)
+    _place(owner_session, three_tutors["evening"][0], DHANMONDI)
+    _place(owner_session, three_tutors["morning"][0], MIRPUR)
+
+    page = queries.batch_page(restricted_session, "en", "evening", "class-9-maths")
+    restricted_session.rollback()
+    assert page is not None
+    found = [(r.owner.slug, r.batch.slug) for r in page.nearby]
+    # Morning's two batches are within 10 km; hidden has no place but
+    # shares the district.
+    assert found[:2] in (
+        [("morning", "class-9-maths"), ("morning", "afternoon")],
+        [("morning", "afternoon"), ("morning", "class-9-maths")],
+    )
+    assert ("evening", "class-9-maths") not in found
+    assert len(found) == 3 and found[2][0] == "hidden"
+
+    body = client.get("/hub/en/t/evening/class-9-maths").text
+    assert "Other batches nearby" in body
+    # 0.06 degrees north and 0.015 west of this owner's cell: about 7 km.
+    assert "about 7 km from this batch" in body
+    assert "/hub/en/t/morning/afternoon" in body

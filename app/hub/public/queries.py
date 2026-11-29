@@ -68,6 +68,7 @@ from app.hub.public.views import (
     HubSearchFilters,
     HubSearchPage,
     HubSitemap,
+    PublicPlace,
     PublicSeats,
     PublicSlot,
     RatingSummary,
@@ -148,12 +149,15 @@ _OWNER_SELECT: Final[str] = (
     "SELECT o.owner_id, o.slug, o.public_name, o.kind::text AS kind, "
     "o.runs_classes, o.headline_en, o.headline_bn, o.bio_en, o.bio_bn, "
     "o.qualifications, CAST(o.teaching_mode AS text[]) AS teaching_mode, "
-    "o.street_address, o.public_contact_phone, "
+    "o.street_address, o.public_contact_phone, o.district_code, o.upazila_code, "
     "d.name_en AS district_en, d.name_bn AS district_bn, "
-    "u.name_en AS area_en, u.name_bn AS area_bn "
+    "u.name_en AS area_en, u.name_bn AS area_bn, "
+    "to_char(pl.lat, 'FM90.000') AS place_lat, "
+    "to_char(pl.lng, 'FM990.000') AS place_lng "
     "FROM hub_public_owner o "
     "LEFT JOIN hub_public_area d ON d.code = o.district_code "
-    "LEFT JOIN hub_public_area u ON u.code = o.upazila_code"
+    "LEFT JOIN hub_public_area u ON u.code = o.upazila_code "
+    "LEFT JOIN hub_public_owner_place pl ON pl.owner_id = o.owner_id"
 )
 
 #: The batch card's columns. The fee is read as text so it reaches
@@ -364,7 +368,9 @@ _SEARCH: Final[str] = "".join(
 SELECT counted.total, page.owner_id, page.slug, page.public_name, page.kind,
        page.runs_classes, page.distance_half_km,
        d.name_en AS district_en, d.name_bn AS district_bn,
-       u.name_en AS area_en, u.name_bn AS area_bn
+       u.name_en AS area_en, u.name_bn AS area_bn,
+       to_char(pl.lat, 'FM90.000') AS place_lat,
+       to_char(pl.lng, 'FM990.000') AS place_lng
 FROM counted
 LEFT JOIN LATERAL (
     SELECT ranked.*, row_number() OVER (ORDER BY /*order*/) AS position
@@ -374,6 +380,7 @@ LEFT JOIN LATERAL (
 ) AS page ON true
 LEFT JOIN hub_public_area d ON d.code = page.district_code
 LEFT JOIN hub_public_area u ON u.code = page.upazila_code
+LEFT JOIN hub_public_owner_place pl ON pl.owner_id = page.owner_id
 ORDER BY page.position
 """,
     )
@@ -519,6 +526,9 @@ def _owner_card(
         runs_classes=row.runs_classes,
         rating=rating,
         distance_half_km=distance_half_km,
+        place=None
+        if row.place_lat is None
+        else PublicPlace(lat=row.place_lat, lng=row.place_lng),
     )
 
 
@@ -967,6 +977,75 @@ def _batch_results(
     return results
 
 
+#: How many other batches a batch page offers as nearby.
+NEARBY_LIMIT: Final[int] = 3
+
+#: The farthest a nearby batch may be when both owners have a place, in
+#: half kilometres: 10 km.
+_NEARBY_HALF_KM: Final[int] = 20
+
+#: Other owners' batches teaching one of ``:subjects`` [Task 10], with each
+#: one's distance from ``:owner``'s place in half kilometres. Within
+#: :data:`_NEARBY_HALF_KM` when both have a place; otherwise in the same
+#: district. Nearest first, then the same finer area, then by id.
+_NEARBY: Final[str] = """
+WITH me AS (
+    SELECT p.lat, p.lng FROM hub_public_owner_place p WHERE p.owner_slug = :owner
+), candidates AS (
+    SELECT b.batch_id, b.owner_slug, o.upazila_code, o.district_code,
+           (SELECT greatest(1, round(4 * 6371 * asin(sqrt(
+                power(sin(radians(p.lat - me.lat) / 2), 2)
+                + cos(radians(me.lat)) * cos(radians(p.lat))
+                  * power(sin(radians(p.lng - me.lng) / 2), 2)
+            ))))::int
+            FROM me, hub_public_owner_place p
+            WHERE p.owner_id = o.owner_id) AS distance_half_km
+    FROM hub_public_batch b
+    JOIN hub_public_owner o ON o.slug = b.owner_slug
+    WHERE b.owner_slug <> :owner
+      AND EXISTS (
+          SELECT 1 FROM unnest(b.subject_tags) AS tag
+          WHERE lower(tag) = ANY(CAST(:subjects AS text[]))
+      )
+)
+SELECT batch_id, owner_slug, distance_half_km
+FROM candidates
+WHERE distance_half_km <= :max_half_km
+   OR (distance_half_km IS NULL AND district_code = CAST(:district AS text))
+ORDER BY distance_half_km ASC NULLS LAST,
+         (upazila_code IS NOT DISTINCT FROM CAST(:upazila AS text)) DESC,
+         batch_id
+LIMIT :limit
+"""
+
+
+def _nearby(
+    session: Session, owner_row: Any, subjects: Sequence[str], locale: Locale
+) -> list[HubBatchResult]:
+    """Read up to :data:`NEARBY_LIMIT` other owners' batches near this owner.
+
+    :param session: A session already reading as the hub reader
+    :param owner_row: This batch's owner, from :data:`_OWNER_SELECT`
+    :param subjects: This batch's subject tags
+    :param locale: The page's locale
+    :return: The nearby batches, nearest first; empty without a subject
+    """
+    if not subjects:
+        return []
+    rows = session.execute(
+        sa.text(_NEARBY),
+        {
+            "owner": owner_row.slug,
+            "subjects": [tag.lower() for tag in subjects],
+            "district": owner_row.district_code,
+            "upazila": owner_row.upazila_code,
+            "max_half_km": _NEARBY_HALF_KM,
+            "limit": NEARBY_LIMIT,
+        },
+    ).all()
+    return _batch_results(session, rows, [row.batch_id for row in rows], locale)
+
+
 def _owner_row(session: Session, owner_slug: str) -> Any:
     """Read one published owner by slug.
 
@@ -1073,6 +1152,7 @@ def batch_page(
         enquiry_open=batch.admissions != "closed" and enquirable,
         reviews=batch_reviews(session, batch.batch_id, locale),
         interest_open=enquirable,
+        nearby=_nearby(session, row, list(batch.subject_tags), locale),
     )
 
 

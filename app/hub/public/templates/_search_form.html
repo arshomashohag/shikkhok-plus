@@ -121,4 +121,10 @@
 <input type="hidden" name="{{ name }}" value="{{ value }}">
 {% endfor %}
 <button type="submit">{{ icon("search", 20) }}<span>{{ m("search_button") }}</span></button>
+{#- Shown by hub.js only where the browser offers a location [0051]. -#}
+<div class="locate-row" data-hub-locate-row hidden>
+<button type="button" class="locate" data-hub-locate hidden>{{ icon("pin", 18) }}<span>{{ m("locate_me") }}</span></button>
+<p class="muted locate-note">{{ m("locate_note") }}</p>
+<p class="locate-error" data-hub-locate-error hidden role="alert">{{ m("locate_failed") }}</p>
+</div>
 </form>

@@ -935,6 +935,7 @@
   "hub_photos_help": "Every photo is checked before it appears on your public page. Do not show students or any other child. JPEG, PNG or WebP, up to 8 MB.",
   "hub_photos_load_failed": "Your photos could not be loaded.",
   "hub_photos_title": "Photos",
+  "hub_place_invalid": "That place is not one we can read. Give it as latitude, longitude inside Bangladesh, for example 23.746, 90.374.",
   "hub_preview_as_public": "Preview as public",
   "hub_preview_saved_only": "The preview shows what you have saved. Save to see your changes in it.",
   "hub_public_name_latin_help": "How your name is spelled in English letters, so people searching in English find you.",

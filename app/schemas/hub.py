@@ -104,6 +104,9 @@ class OwnerListingUpdateRequest(BaseModel):
     :ivar public_contact_phone: The one number shown publicly
     :ivar accepts_enquiries: Whether the owner agrees to receive join
         requests; stored even while join requests are switched off
+    :ivar place: Where the owner teaches, ``latitude,longitude`` in decimal
+        degrees; the server keeps only the grid cell around it [0051], and
+        an empty string removes it
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -122,6 +125,7 @@ class OwnerListingUpdateRequest(BaseModel):
     street_address: str | None = Field(default=None, max_length=200)
     public_contact_phone: str | None = Field(default=None, max_length=40)
     accepts_enquiries: bool | None = None
+    place: str | None = Field(default=None, max_length=40)
 
 
 class OwnerListingResponse(BaseModel):
@@ -153,6 +157,8 @@ class OwnerListingResponse(BaseModel):
         requests
     :ivar enquiries_offered: Whether join requests are switched on, so the
         editor offers the choice; false whatever the owner chose while off
+    :ivar place: The centre of the grid cell the owner's place was snapped
+        to [0051], ``latitude,longitude`` to three decimals, or None
     """
 
     status: ListingStatus
@@ -178,6 +184,7 @@ class OwnerListingResponse(BaseModel):
     is_centre: bool
     accepts_enquiries: bool
     enquiries_offered: bool
+    place: str | None = None
 
 
 class PublishRequest(BaseModel):

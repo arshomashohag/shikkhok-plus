@@ -157,6 +157,7 @@
   "hub.media.unreadable": "hub_media_unreadable",
   "hub.media.upload_failed": "hub_photo_upload_failed",
   "hub.owner_not_published": "hub_owner_not_published",
+  "hub.place_invalid": "hub_place_invalid",
   "hub.report_already_decided": "hub_report_already_decided",
   "hub.report_already_filed": "hub_report_already_filed",
   "hub.report_ceiling": "hub_report_ceiling",

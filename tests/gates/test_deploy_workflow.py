@@ -629,6 +629,10 @@ def test_the_site_prune_keeps_every_hub_stylesheet(tmp_path: pathlib.Path) -> No
             "assets/site.old.css",
             "hub-assets/hub.000000000001.css",
             "hub-assets/hub.000000000002.css",
+            # The map libraries and the basemap [0051]: the basemap is
+            # uploaded by scripts/build_hub_map.sh, never by this build.
+            "hub-assets/vendor/maplibre-gl-6.17.0/maplibre-gl.mjs",
+            "hub-map/bangladesh.pmtiles",
         ],
     )
     removed = [call for call in calls if call.startswith("s3 rm ")]
@@ -639,7 +643,10 @@ def test_the_site_prune_keeps_every_hub_stylesheet(tmp_path: pathlib.Path) -> No
 def test_the_site_upload_ships_the_hub_stylesheet_immutable(
     tmp_path: pathlib.Path,
 ) -> None:
-    """hub-assets/ is uploaded as CSS, cached for a year and immutable.
+    """hub-assets/ is uploaded typed, cached for a year and immutable.
+
+    The stylesheet as CSS, and the script and the map libraries' modules
+    as JavaScript [0051]: a module served under any other type is refused.
 
     :param tmp_path: A scratch directory
     :return: None
@@ -654,9 +661,14 @@ def test_the_site_upload_ships_the_hub_stylesheet_immutable(
 
     assert hub == [
         "s3 cp hub-assets s3://site-bucket/hub-assets/ --recursive "
-        "--only-show-errors --exclude * --include *.css "
-        "--content-type text/css; charset=utf-8 "
+        f"--only-show-errors --exclude * --include *.{extension} "
+        f"--content-type {content_type} "
         "--cache-control public, max-age=31536000, immutable"
+        for extension, content_type in (
+            ("css", "text/css; charset=utf-8"),
+            ("js", "text/javascript; charset=utf-8"),
+            ("mjs", "text/javascript; charset=utf-8"),
+        )
     ]
 
 
@@ -1396,6 +1408,7 @@ _RECORD_PARAMS = {
     ),
     "hub-reviews": "off",
     "hub-enquiries": "off",
+    "hub-map": "off",
 }
 
 
@@ -1766,6 +1779,27 @@ def test_deploy_writes_the_enquiries_switch_independently_of_reviews(
     assert finished.returncode == 0, finished.stdout + finished.stderr
     assert runtime["SHIKKHOKPLUS_HUB_REVIEWS"] == "on"
     assert runtime["SHIKKHOKPLUS_HUB_ENQUIRIES"] == "off"
+
+
+@pytest.mark.parametrize("value", ["on", "off"])
+def test_deploy_writes_the_map_switch(tmp_path: pathlib.Path, value: str) -> None:
+    finished, _, runtime = _run_record_step(tmp_path, **{"hub-map": value})
+
+    assert finished.returncode == 0, finished.stdout + finished.stderr
+    assert runtime["SHIKKHOKPLUS_HUB_MAP"] == value
+
+
+@pytest.mark.parametrize("value", ["ON", "true", "", None])
+def test_deploy_refuses_an_invalid_map_switch_and_writes_nothing(
+    tmp_path: pathlib.Path, value: str | None
+) -> None:
+    finished, log, runtime = _run_record_step(tmp_path, **{"hub-map": value})
+
+    assert finished.returncode != 0
+    assert "Cannot read the hub map switch" in finished.stdout
+    assert "Nothing has been recorded or rolled" in finished.stdout
+    assert runtime == {}
+    assert not any("put-parameter" in line for line in log)
 
 
 @pytest.mark.parametrize("value", ["ON", "true", "1", "", "yes", "on off", None])

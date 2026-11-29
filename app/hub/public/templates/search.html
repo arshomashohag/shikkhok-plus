@@ -67,6 +67,17 @@
 <h1>{{ m("search_title") }}</h1>
 <p class="muted">{{ m("search_results", total=view.total) }}</p>
 </div>
+{% if map %}
+{#- The map [0051]: pins at the grid-cell centres the results already
+    carry, on a basemap served from this site. hub.js draws it; without
+    the script the list below says everything the map does. -#}
+<section class="map-box" aria-labelledby="map-heading">
+<h2 id="map-heading" class="map-heading">{{ m("map_heading") }}</h2>
+<div id="hub-map" class="map" data-tiles="{{ map.tiles }}" data-library="{{ map.library }}" data-worker="{{ map.worker }}"></div>
+<p class="muted map-note">{{ m("map_note") }}</p>
+<script type="application/json" id="hub-map-pins">{{ map.pins }}</script>
+</section>
+{% endif %}
 {% include "_results.html" %}
 </section>
 </div>
