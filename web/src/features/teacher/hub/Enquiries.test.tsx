@@ -292,6 +292,11 @@ describe('One request', () => {
     })
     renderDetail()
     await userEvent.click(await screen.findByRole('button', { name: 'Ask them to call' }))
+    // Nothing reaches the family until the owner confirms what it will read.
+    expect(calls('POST', `${INBOX}/${E1}/close`)).toHaveLength(0)
+    const dialog = screen.getByRole('dialog', { name: 'Ask the family to call you?' })
+    expect(dialog).toHaveTextContent(en('hub_enquiry_outcome_call_us'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ask them to call' }))
     expect(await screen.findByText(en('hub_enquiry_answered_call_us'))).toBeInTheDocument()
     expect(calls('POST', `${INBOX}/${E1}/close`).map((c) => c.body)).toEqual([
       { outcome: 'call_us' },
@@ -308,6 +313,9 @@ describe('One request', () => {
     })
     renderDetail()
     await userEvent.click(await screen.findByRole('button', { name: 'Not now' }))
+    const dialog = screen.getByRole('dialog', { name: 'Answer “Not now”?' })
+    expect(dialog).toHaveTextContent(en('hub_enquiry_outcome_not_now'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send Not now' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(en('hub_enquiry_already_closed'))
     expect(within(alert).queryByRole('button')).toBeNull()
@@ -486,6 +494,11 @@ describe('Interested families [0049]', () => {
 
     const [first] = within(list).getAllByRole('button', { name: en('web_hub_interest_done') })
     await userEvent.click(first!)
+    expect(calls('POST', `${INTERESTS}/${E1}/close`)).toHaveLength(0)
+    const dialog = screen.getByRole('dialog', { name: en('web_hub_interest_done_title') })
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: en('web_hub_interest_done_confirm') }),
+    )
     await waitFor(() => expect(calls('POST', `${INTERESTS}/${E1}/close`)).toHaveLength(1))
     expect(calls('POST', `${INTERESTS}/${E1}/close`)[0]!.body).toBeUndefined()
     await waitFor(() => expect(within(list).queryByRole('link', { name: /1712/ })).toBeNull())
@@ -506,6 +519,12 @@ describe('Interested families [0049]', () => {
 
     const list = await screen.findByRole('list', { name: en('web_hub_interest_owner_title') })
     await userEvent.click(within(list).getByRole('button', { name: en('web_hub_seat_open') }))
+    const dialog = screen.getByRole('dialog', { name: en('web_hub_seat_open_title') })
+    // The confirmation quotes the fixed notice the family will read.
+    expect(dialog).toHaveTextContent(en('web_hub_seat_open_inbox_body'))
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: en('web_hub_seat_open_confirm') }),
+    )
     await waitFor(() => expect(calls('POST', `${INTERESTS}/${E1}/seat-open`)).toHaveLength(1))
     expect(calls('POST', `${INTERESTS}/${E1}/seat-open`)[0]!.body).toBeUndefined()
     expect(await within(list).findByText(/29 Nov/)).toBeInTheDocument()

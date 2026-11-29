@@ -83,6 +83,7 @@ function Content({ data }: { data: Schemas['OwnerReviewsResponse'] }) {
   const titles = new Map(data.batches.map((b) => [b.batch_id, b.batch_title ?? '']))
   return (
     <>
+      <p className="banner">{t('web_hub_reviews_intro')}</p>
       <ul className="card flush list" aria-label={t('hub_reviews_title')}>
         {data.batches.map((b) => (
           <BatchRating key={b.batch_id} rating={b} />

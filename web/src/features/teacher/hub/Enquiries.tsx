@@ -37,8 +37,10 @@ import {
 } from '../../../ui/components'
 import { ChevronIcon } from '../../../ui/icons'
 import { paths } from '../paths'
+import { ConfirmStep } from '../centre/centreUi'
 import {
   ACTIONS,
+  GUARDIAN_OUTCOME_KEY,
   OWNER_OUTCOME_KEY,
   closeEnquiry,
   closeInterest,
@@ -81,9 +83,17 @@ function StatusChip({ enquiry }: { enquiry: OwnerEnquiry }) {
   ) : null
 }
 
+type InboxFilter = 'all' | 'open' | Outcome
+const INBOX_FILTERS: readonly InboxFilter[] = ['all', 'open', 'call_us', 'added', 'not_now']
+
+/** Whether a request falls under a filter, by the status and outcome the server sent. */
+const inFilter = (e: OwnerEnquiry, f: InboxFilter) =>
+  f === 'all' ? true : f === 'open' ? e.status === 'open' : e.status === 'closed' && e.outcome === f
+
 export function OwnerEnquiries() {
   const { t, lang } = useT()
   const { resource, reload } = useResource((signal) => listOwnerEnquiries(signal), [])
+  const [filter, setFilter] = useState<InboxFilter>('all')
 
   let body: React.ReactNode
   if (resource.state === 'loading') body = <Loading rows={3} />
@@ -95,33 +105,57 @@ export function OwnerEnquiries() {
         {resource.error ? (
           <StaleBanner error={resource.error} loadedAt={resource.loadedAt} />
         ) : null}
+        <div className="chips" role="group" aria-label={t('web_hub_inbox_filter')}>
+          {INBOX_FILTERS.map((f) => {
+            const n = resource.data.filter((e) => inFilter(e, f)).length
+            if (f !== 'all' && n === 0) return null
+            return (
+              <button
+                key={f}
+                type="button"
+                className="chip chip-filter"
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+              >
+                {t(`web_hub_inbox_filter_${f}`, n)}
+              </button>
+            )
+          })}
+        </div>
         <ul className="card flush list" aria-label={t('hub_enquiry_inbox_title')}>
-          {resource.data.map((e) => (
-            <li key={e.id}>
-              <Link className="row" to={paths.hubEnquiry(e.id)}>
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="title" style={{ overflowWrap: 'anywhere' }}>
-                    {e.student_name}
+          {resource.data
+            .filter((e) => inFilter(e, filter))
+            .map((e) => (
+              <li key={e.id}>
+                <Link className="row" to={paths.hubEnquiry(e.id)}>
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <div className="title" style={{ overflowWrap: 'anywhere' }}>
+                      {e.student_name}
+                    </div>
+                    <div className="meta" style={{ overflowWrap: 'anywhere' }}>
+                      {t(levelKey(e.class_level))} · {e.batch_title ?? t('hub_enquiry_any_class')} ·{' '}
+                      {formatDateTime(e.received_at, lang, true)}
+                    </div>
                   </div>
-                  <div className="meta" style={{ overflowWrap: 'anywhere' }}>
-                    {t(levelKey(e.class_level))} · {e.batch_title ?? t('hub_enquiry_any_class')} ·{' '}
-                    {formatDateTime(e.received_at, lang, true)}
+                  <div className="end">
+                    <StatusChip enquiry={e} />
                   </div>
-                </div>
-                <div className="end">
-                  <StatusChip enquiry={e} />
-                </div>
-                <ChevronIcon />
-              </Link>
-            </li>
-          ))}
+                  <ChevronIcon />
+                </Link>
+              </li>
+            ))}
         </ul>
+        <p className="meta">{t('web_hub_inbox_typed_note')}</p>
       </>
     )
 
   return (
     <>
-      <TopBar title={t('hub_enquiry_inbox_title')} back={paths.hub()} />
+      <TopBar
+        title={t('hub_enquiry_inbox_title')}
+        subtitle={t('web_hub_inbox_sub')}
+        back={paths.hub()}
+      />
       {body}
       <OwnerInterests />
     </>
@@ -135,6 +169,7 @@ export function OwnerInterests() {
   const [busy, setBusy] = useState<string | null>(null)
   const [failure, setFailure] = useState<{ id: string; text: string } | null>(null)
   const [snack, setSnack] = useState<string | null>(null)
+  const [asking, setAsking] = useState<{ id: string; kind: 'done' | 'seat' } | null>(null)
 
   async function done(id: string) {
     setBusy(id)
@@ -146,6 +181,7 @@ export function OwnerInterests() {
     } catch (e) {
       setFailure({ id, text: `${t('web_hub_interest_failed')} ${failureText(e, t, message)}` })
     } finally {
+      setAsking(null)
       setBusy(null)
     }
   }
@@ -160,6 +196,7 @@ export function OwnerInterests() {
     } catch (e) {
       setFailure({ id, text: `${t('web_hub_interest_failed')} ${failureText(e, t, message)}` })
     } finally {
+      setAsking(null)
       setBusy(null)
     }
   }
@@ -207,7 +244,7 @@ export function OwnerInterests() {
                       type="button"
                       className="btn btn-primary btn-small"
                       disabled={busy !== null}
-                      onClick={() => void seatOpen(i.id)}
+                      onClick={() => setAsking({ id: i.id, kind: 'seat' })}
                     >
                       {t('web_hub_seat_open')}
                     </button>
@@ -216,7 +253,7 @@ export function OwnerInterests() {
                     type="button"
                     className="btn btn-outline btn-small"
                     disabled={busy !== null}
-                    onClick={() => void done(i.id)}
+                    onClick={() => setAsking({ id: i.id, kind: 'done' })}
                   >
                     {t('web_hub_interest_done')}
                   </button>
@@ -227,6 +264,31 @@ export function OwnerInterests() {
           ))}
         </ul>
       )}
+      {asking?.kind === 'done' ? (
+        <ConfirmStep
+          title={t('web_hub_interest_done_title')}
+          confirmLabel={t('web_hub_interest_done_confirm')}
+          tone="danger"
+          busy={busy !== null}
+          onConfirm={() => void done(asking.id)}
+          onCancel={() => setAsking(null)}
+        >
+          <p className="meta">{t('web_hub_interest_done_body')}</p>
+        </ConfirmStep>
+      ) : null}
+      {asking?.kind === 'seat' ? (
+        <ConfirmStep
+          title={t('web_hub_seat_open_title')}
+          confirmLabel={t('web_hub_seat_open_confirm')}
+          busy={busy !== null}
+          onConfirm={() => void seatOpen(asking.id)}
+          onCancel={() => setAsking(null)}
+        >
+          <p className="meta">{t('web_hub_seat_open_body')}</p>
+          <blockquote className="hub-quote">{t('web_hub_seat_open_inbox_body')}</blockquote>
+          <p className="meta">{t('web_hub_seat_open_once')}</p>
+        </ConfirmStep>
+      ) : null}
       {snack ? <Snackbar text={snack} onDismiss={() => setSnack(null)} /> : null}
     </section>
   )
@@ -270,12 +332,14 @@ function Detail({ initial }: { initial: OwnerEnquiry }) {
   const [failure, setFailure] = useState<{ text: string; retry: Outcome | null } | null>(null)
   const [snack, setSnack] = useState<string | null>(null)
 
+  const [asking, setAsking] = useState<Outcome | null>(null)
+
   async function answer(outcome: Outcome) {
     setBusy(true)
     setFailure(null)
     try {
       setEnquiry(await closeEnquiry(enquiry.id, outcome))
-      setSnack(t('hub_enquiry_closed_snack'))
+      setSnack(t('web_hub_enquiry_answered_snack', t(GUARDIAN_OUTCOME_KEY[outcome])))
     } catch (e) {
       const retryable = !(e instanceof ApiError) || e.offline || e.retryable
       setFailure({
@@ -283,6 +347,7 @@ function Detail({ initial }: { initial: OwnerEnquiry }) {
         retry: retryable ? outcome : null,
       })
     } finally {
+      setAsking(null)
       setBusy(false)
     }
   }
@@ -290,7 +355,8 @@ function Detail({ initial }: { initial: OwnerEnquiry }) {
   function act(outcome: Outcome) {
     // Adding is the add-student form's to finish: it saves, then answers.
     if (outcome === 'added') navigate(paths.studentNew(enquiry.batch_id ?? undefined, enquiry.id))
-    else void answer(outcome)
+    // Every other answer reaches the family: it asks first, quoting what they will see.
+    else setAsking(outcome)
   }
 
   const offered = ACTIONS.filter((a) => enquiry.outcomes_allowed.includes(a.outcome))
@@ -333,19 +399,52 @@ function Detail({ initial }: { initial: OwnerEnquiry }) {
       ) : null}
 
       {offered.length > 0 ? (
-        <div className="button-row" style={{ marginTop: 16 }}>
-          {offered.map((a) => (
-            <button
-              key={a.outcome}
-              type="button"
-              className={a.outcome === 'added' ? 'btn btn-primary' : 'btn btn-outline'}
-              disabled={busy}
-              onClick={() => act(a.outcome)}
-            >
-              {t(a.key)}
-            </button>
-          ))}
-        </div>
+        <section className="section" aria-labelledby="hub-answer">
+          <div className="section-head">
+            <h2 id="hub-answer">{t('web_hub_enquiry_answer_title')}</h2>
+          </div>
+          <p className="meta">{t('web_hub_enquiry_answer_help')}</p>
+          <ul className="hub-answers">
+            {offered.map((a) => (
+              <li key={a.outcome}>
+                <button
+                  type="button"
+                  className={a.outcome === 'added' ? 'btn btn-primary' : 'btn btn-outline'}
+                  disabled={busy}
+                  aria-describedby={`hub-answer-${a.outcome}`}
+                  onClick={() => act(a.outcome)}
+                >
+                  {t(a.key)}
+                </button>
+                <span id={`hub-answer-${a.outcome}`} className="help">
+                  {a.outcome === 'added'
+                    ? t('web_hub_enquiry_add_help')
+                    : t('web_hub_enquiry_they_see', t(GUARDIAN_OUTCOME_KEY[a.outcome]))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {asking ? (
+        <ConfirmStep
+          title={t(
+            asking === 'not_now'
+              ? 'web_hub_enquiry_confirm_not_now_title'
+              : 'web_hub_enquiry_confirm_call_title',
+          )}
+          confirmLabel={t(
+            asking === 'not_now' ? 'web_hub_enquiry_send_not_now' : 'hub_enquiry_action_call_us',
+          )}
+          tone={asking === 'not_now' ? 'danger' : 'primary'}
+          busy={busy}
+          onConfirm={() => void answer(asking)}
+          onCancel={() => setAsking(null)}
+        >
+          <p className="meta">{t('web_hub_enquiry_family_sees', enquiry.student_name)}</p>
+          <blockquote className="hub-quote">{t(GUARDIAN_OUTCOME_KEY[asking])}</blockquote>
+          <p className="meta">{t('web_hub_enquiry_closes')}</p>
+        </ConfirmStep>
       ) : null}
       {snack ? <Snackbar text={snack} onDismiss={() => setSnack(null)} /> : null}
     </>

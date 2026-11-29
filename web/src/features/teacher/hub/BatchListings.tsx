@@ -38,6 +38,7 @@ import {
 } from './hub.mappers'
 import { Checklist, failureText, FailureBanner, StatusChip } from './hubUi'
 import { Photos } from './Photos'
+import { ConfirmStep } from '../centre/centreUi'
 
 function BatchEditor({
   batch,
@@ -55,6 +56,7 @@ function BatchEditor({
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [retry, setRetry] = useState<(() => Promise<void>) | null>(null)
+  const [askingOff, setAskingOff] = useState(false)
   const suspended = saved.status === 'suspended'
   const set = (patch: Partial<BatchDraft>) => {
     setDirty(true)
@@ -321,7 +323,7 @@ function BatchEditor({
                 type="button"
                 className="btn btn-outline"
                 disabled={busy || dirty}
-                onClick={() => void unpublish()}
+                onClick={() => setAskingOff(true)}
               >
                 {t('web_hub_unpublish')}
               </button>
@@ -338,6 +340,22 @@ function BatchEditor({
           </>
         )}
       </div>
+      {askingOff ? (
+        <ConfirmStep
+          title={t('web_hub_batch_off_title', saved.public_title || saved.batch_name)}
+          confirmLabel={t('web_hub_batch_off_confirm')}
+          cancelLabel={t('web_hub_keep_public')}
+          tone="danger"
+          busy={busy}
+          onConfirm={() => {
+            setAskingOff(false)
+            void unpublish()
+          }}
+          onCancel={() => setAskingOff(false)}
+        >
+          <p className="meta">{t('web_hub_batch_off_body')}</p>
+        </ConfirmStep>
+      ) : null}
     </Sheet>
   )
 }

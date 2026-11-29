@@ -90,3 +90,41 @@ export function updateBody(input: StaffInput): Schemas['StaffUpdateRequest'] | n
 export function accessKey(row: Schemas['StaffResponse']): string {
   return `staff_access_${row.access}`
 }
+
+export type StaffField = 'name' | 'phone' | 'rate' | 'postcode'
+
+/**
+ * The format problems in a form, each as the string key shown under its
+ * field: a name, a well-formed phone when one is typed (and always for a
+ * new teacher), a rate for a paid basis, a four-digit postcode. Whether
+ * the terms are allowed is the server's to say.
+ */
+export function staffErrors(
+  input: StaffInput,
+  editing: boolean,
+): Partial<Record<StaffField, string>> {
+  const errors: Partial<Record<StaffField, string>> = {}
+  if (!input.name.trim()) errors.name = 'centre_name_required'
+  const typedPhone = input.phone.trim()
+  if (!editing && (typedPhone || input.kind === 'teacher') && !normalisePhone(typedPhone))
+    errors.phone = 'web_staff_phone_invalid'
+  if (input.basis !== 'none') {
+    const rate = Money.fromTyped(input.rate)
+    if (!rate || rate.isZero()) errors.rate = 'staff_pay_rate_required'
+  }
+  const postcode = toLatinDigits(input.postcode.trim())
+  if (postcode && !/^[0-9]{4}$/.test(postcode)) errors.postcode = 'web_staff_postcode_invalid'
+  return errors
+}
+
+/** Whether any of the optional contact and address fields holds something. */
+export function hasContactDetails(input: StaffInput): boolean {
+  return [input.email, input.house, input.road, input.city, input.postcode].some(
+    (v) => v.trim() !== '',
+  )
+}
+
+/** Whether the form differs from where it started: what closing would lose. */
+export function staffDirty(input: StaffInput, start: StaffInput): boolean {
+  return (Object.keys(start) as (keyof StaffInput)[]).some((k) => input[k] !== start[k])
+}

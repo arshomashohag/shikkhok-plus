@@ -14,6 +14,7 @@ import {
   type ListingStatus,
 } from './hub.mappers'
 import { paths } from '../paths'
+import './hub.css'
 
 type T = (key: string, ...args: (string | number)[]) => string
 
@@ -114,6 +115,44 @@ export function OwnerEnquiriesEntry() {
         <div className="meta">{t('hub_enquiry_inbox_sub')}</div>
       </div>
     </Link>
+  )
+}
+
+/**
+ * The two inboxes at the top of the listing editor, each drawn only once
+ * its read answers (switched off, or any failure, draws nothing and no
+ * error). Join requests says how many still need an answer, counted from
+ * the server's own `open` status; Reviews shows no count at all, since a
+ * batch below the server's threshold must not have its number revealed.
+ */
+export function HubInboxes() {
+  const { t } = useT()
+  const enquiries = useResource((signal) => listOwnerEnquiries(signal), [])
+  const reviews = useResource((signal) => readOwnerReviews(signal), [])
+  const open =
+    enquiries.resource.state === 'loaded'
+      ? enquiries.resource.data.filter((e) => e.status === 'open').length
+      : 0
+  if (enquiries.resource.state !== 'loaded' && reviews.resource.state !== 'loaded') return null
+  return (
+    <nav className="hub-inboxes" aria-label={t('web_hub_inboxes')}>
+      {enquiries.resource.state === 'loaded' ? (
+        <Link className="card card-link hub-inbox" to={paths.hubEnquiries()}>
+          <span className="title grow">{t('hub_enquiry_inbox_title')}</span>
+          {open > 0 ? (
+            <span className="chip chip-verifying">{t('web_hub_inbox_new', open)}</span>
+          ) : (
+            <span className="meta">{t('web_hub_inbox_none_new')}</span>
+          )}
+        </Link>
+      ) : null}
+      {reviews.resource.state === 'loaded' ? (
+        <Link className="card card-link hub-inbox" to={paths.hubReviews()}>
+          <span className="title grow">{t('hub_reviews_title')}</span>
+          <span className="meta">{t('hub_reviews_entry_owner_sub')}</span>
+        </Link>
+      ) : null}
+    </nav>
   )
 }
 

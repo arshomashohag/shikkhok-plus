@@ -36,13 +36,39 @@ import {
   startHubPhotoUpload,
   type Schemas,
 } from '../../../api/endpoints'
+import { Link } from 'react-router'
 import { ApiError } from '../../../api/errors'
 import { useT } from '../../../i18n/i18n'
 import { ConfirmSheet, Section } from '../../../ui/components'
+import { helpPaths } from '../../help/paths'
 import { failureText, FailureBanner } from './hubUi'
 
 type Photo = Schemas['MediaResponse']
 type Status = Photo['status']
+
+type PhotoFilter = 'all' | 'approved' | 'pending' | 'rejected'
+const PHOTO_FILTERS: readonly PhotoFilter[] = ['all', 'approved', 'pending', 'rejected']
+/** Which of the server's statuses each filter shows. */
+const FILTER_STATUSES: Record<Exclude<PhotoFilter, 'all'>, readonly Status[]> = {
+  approved: ['approved'],
+  pending: ['awaiting_upload', 'processing', 'pending_review', 'held'],
+  rejected: ['rejected'],
+}
+
+/** The reasons a moderator may give, as the server names them; anything else reads as "other". */
+const REASONS: ReadonlySet<string> = new Set([
+  'identifiable_child',
+  'personal_info',
+  'not_relevant',
+  'low_quality',
+  'unreadable',
+  'other',
+])
+
+/** The string for a rejection's reason code. */
+export function reasonKey(code: string | null): string {
+  return `web_hub_photo_reason_${code && REASONS.has(code) ? code : 'other'}`
+}
 
 /** The gallery limits, as the server states them: an owner's page, a batch's. */
 export const OWNER_PHOTO_LIMIT = 12
@@ -117,6 +143,7 @@ export function Photos({
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState<Photo | null>(null)
+  const [filter, setFilter] = useState<PhotoFilter>('all')
   const alive = useRef(true)
   const limit = batchId === null ? OWNER_PHOTO_LIMIT : BATCH_PHOTO_LIMIT
 
@@ -267,6 +294,9 @@ export function Photos({
 
   const inFlight = job?.phase === 'uploading' || job?.phase === 'checking'
   const list = photos ?? []
+  const inView = (p: Photo) => filter === 'all' || FILTER_STATUSES[filter].includes(p.status)
+  const filterCount = (f: PhotoFilter) =>
+    f === 'all' ? list.length : list.filter((p) => FILTER_STATUSES[f].includes(p.status)).length
 
   return (
     <Section
@@ -287,8 +317,24 @@ export function Photos({
         />
       ) : null}
       {photos && list.length === 0 ? <p className="meta">{t('web_hub_photos_empty')}</p> : null}
+      {list.length > 1 ? (
+        <div className="chips hub-photo-filter" role="group" aria-label={t('web_hub_photo_filter')}>
+          {PHOTO_FILTERS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              className="chip chip-filter"
+              aria-pressed={filter === f}
+              onClick={() => setFilter(f)}
+            >
+              {t(`web_hub_photo_filter_${f}`, filterCount(f))}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <ul className="card flush list">
         {list.map((p, i) => {
+          if (!inView(p)) return null
           const alt = lang === 'bn' ? p.alt_bn || p.alt_en : p.alt_en || p.alt_bn
           return (
             <li key={p.id}>
@@ -316,6 +362,12 @@ export function Photos({
                   <span className={STATUS_CHIP[p.status]}>
                     {t(`web_hub_photo_status_${p.status}`)}
                   </span>
+                  {p.status === 'rejected' ? (
+                    <span className="meta hub-block">
+                      {t('web_hub_photo_reason', t(reasonKey(p.rejection_code)))}{' '}
+                      <Link to={helpPaths.ask()}>{t('web_hub_photo_ask')}</Link>
+                    </span>
+                  ) : null}
                 </span>
                 {readOnly ? null : (
                   <>
@@ -323,7 +375,7 @@ export function Photos({
                       type="button"
                       className="btn btn-text btn-small"
                       aria-label={t('web_hub_photo_move_up', i + 1)}
-                      disabled={busy || i === 0}
+                      disabled={busy || i === 0 || filter !== 'all'}
                       onClick={() => void move(i, -1)}
                     >
                       ↑
@@ -332,7 +384,7 @@ export function Photos({
                       type="button"
                       className="btn btn-text btn-small"
                       aria-label={t('web_hub_photo_move_down', i + 1)}
-                      disabled={busy || i === list.length - 1}
+                      disabled={busy || i === list.length - 1 || filter !== 'all'}
                       onClick={() => void move(i, 1)}
                     >
                       ↓
@@ -431,6 +483,7 @@ export function Photos({
           title={t('web_hub_photo_delete_title')}
           body={t('web_hub_photo_delete_body')}
           confirmLabel={t('web_hub_photo_delete_confirm')}
+          cancelLabel={t('web_hub_photo_keep')}
           busy={busy}
           onConfirm={() => void remove(deleting)}
           onCancel={() => setDeleting(null)}

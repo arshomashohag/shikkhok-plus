@@ -60,3 +60,41 @@ export function clashOf(error: unknown): { batch: string; time: string } | null 
   const time = error.details?.start_time
   return batch && time ? { batch, time } : null
 }
+
+/**
+ * The Saturday on or before a `YYYY-MM-DD` day: the week a Bangladeshi
+ * timetable reads, Saturday to Friday. Calendar arithmetic, not a rule.
+ */
+export function weekStartOf(isoDate: string): string {
+  const [y = 1970, m = 1, d = 1] = isoDate.split('-').map((n) => Number.parseInt(n, 10))
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  const back = (day + 1) % 7
+  return new Date(Date.UTC(y, m - 1, d - back)).toISOString().slice(0, 10)
+}
+
+/** Each distinct start time in the classes, earliest first: the grid's rows. */
+export function startTimes(classes: TimetableClass[]): string[] {
+  return [...new Set(classes.map((c) => c.start_time))].sort()
+}
+
+/**
+ * Classes grouped under a label the server sent (a room's or a teacher's
+ * name), in first-seen order; those without one fall under `none`.
+ */
+export function groupBy(
+  classes: TimetableClass[],
+  label: (c: TimetableClass) => string | null | undefined,
+  none: string,
+): [string, TimetableClass[]][] {
+  const groups = new Map<string, TimetableClass[]>()
+  for (const c of classes) {
+    const key = label(c) || none
+    groups.set(key, [...(groups.get(key) ?? []), c])
+  }
+  return [...groups.entries()]
+}
+
+/** Classes still to be taught that the server says have no teacher. */
+export function unassigned(classes: TimetableClass[]): TimetableClass[] {
+  return classes.filter((c) => c.status !== 'cancelled' && !c.teacher_member_id)
+}
