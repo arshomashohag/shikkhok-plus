@@ -203,5 +203,6 @@ private fun reasonLabel(reason: ReportReason): Int =
         ReportReason.ABUSIVE -> R.string.hub_report_reason_abusive
         ReportReason.FAKE -> R.string.hub_report_reason_fake
         ReportReason.MISLEADING -> R.string.hub_report_reason_misleading
+        ReportReason.SPAM -> R.string.hub_report_reason_spam
         ReportReason.OTHER -> R.string.hub_report_reason_other
     }

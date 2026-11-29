@@ -2145,6 +2145,7 @@
     <string name="hub_report_reason_abusive">এটি আপত্তিকর বা অপমানজনক</string>
     <string name="hub_report_reason_fake">এটি ভুয়া</string>
     <string name="hub_report_reason_misleading">এটি বিভ্রান্তিকর</string>
+    <string name="hub_report_reason_spam">এটি স্প্যাম বা বিজ্ঞাপন</string>
     <string name="hub_report_reason_other">অন্য কিছু</string>
     <string name="hub_report_note_label">আর কিছু জানাতে চাইলে লিখুন (ঐচ্ছিক)</string>
     <string name="hub_report_note_help">এখানে কোনো ফোন নম্বর লিখবেন না।</string>

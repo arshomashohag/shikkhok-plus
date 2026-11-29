@@ -967,6 +967,7 @@
   "hub_report_reason_other": "Something else",
   "hub_report_reason_personal_info": "It shows personal information",
   "hub_report_reason_question": "What is wrong with it?",
+  "hub_report_reason_spam": "It is spam or advertising",
   "hub_report_send": "Send report",
   "hub_report_sending": "Sending…",
   "hub_report_sent": "Thank you. We will look at this page. Nothing on it changes until we do.",
