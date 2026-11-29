@@ -478,10 +478,26 @@ describe('FamilyFees', () => {
     ['me', '/my/e1/fees', '/v1/me/fees?enrollment_id=e1'],
     ['child', '/child/e1/fees', '/v1/children/e1/fees'],
   ] as const)('reads %s’s fees from the right endpoint', async (reader, at, endpoint) => {
-    fetchMock.mockResolvedValue(json(200, fees))
+    // The seat list names whose fees these are (the guardian's child).
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith('/v1/guardian/children')
+        ? json(200, [
+            {
+              enrollment_id: 'e1',
+              batch_name: 'Physics A',
+              display_name: 'Tasnim',
+              teacher_display_name: 'Mahfuz',
+            },
+          ])
+        : url.endsWith('/v1/me/enrollments')
+          ? json(200, [])
+          : json(200, fees),
+    )
     route(reader, 'fees', <FamilyFees reader={reader} />, at)
     expect(await screen.findByText('Outstanding: ৳3,600')).toBeInTheDocument()
-    expect(fetchMock.mock.calls[0]![0]).toBe(endpoint)
+    expect(fetchMock.mock.calls.map(([u]) => u)).toContain(endpoint)
+    if (reader === 'child')
+      expect(await screen.findByText('Tasnim · Physics A')).toBeInTheDocument()
     expect(screen.getByText(/৳1,200 by bKash on 8 Sept? · approved/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Send money' })).toHaveAttribute(
       'href',
