@@ -1,19 +1,24 @@
 {#- One owner as a search result. The heading's link covers the whole card
-    (hub.css stretches it), so the card is one tab stop. -#}
+    (hub.css stretches it), so the card is one tab stop. On a results page
+    the card carries its number, the same number its map pin shows. -#}
 {% from "_icons.html" import icon %}
-<li class="card owner-card">
-<div class="band">
-<p class="tags"><span class="tag">{{ m("kind_" ~ card.kind) }}</span>{% if card.runs_classes %}<span class="tag tag-strong">{{ m("runs_classes") }}</span>{% endif %}</p>
-<h2><a href="/hub/{{ locale }}/t/{{ card.slug }}">{{ card.public_name }}</a></h2>
+<li class="card result">
+<div class="result-top">
+{% if number %}
+<span class="result-no" aria-hidden="true">{{ number }}</span>
+{% endif %}
+<{{ heading | default("h2") }} class="result-title"><a href="/hub/{{ locale }}/t/{{ card.slug }}">{% if number %}<span class="vh">{{ m("result_number", number=number) }}</span>{% endif %}{{ card.public_name }}</a></{{ heading | default("h2") }}>
 </div>
-<div class="card-body">
-{% if area(card) %}
-<p class="line">{{ icon("pin", 16) }}<span>{{ area(card) }}</span></p>
+<div class="result-body">
+<p class="result-by">{{ m("kind_" ~ card.kind) }}</p>
+{% if area(card) or card.distance_half_km %}
+<p class="line">{{ icon("pin", 16) }}<span>{% if area(card) %}{{ area(card) }}{% endif %}{% if area(card) and card.distance_half_km %} · {% endif %}{% if card.distance_half_km %}<span class="distance">{{ distance(card.distance_half_km) }}</span>{% endif %}</span></p>
 {% endif %}
-{% if card.distance_half_km %}
-<p class="line distance">{{ icon("pin", 16) }}<span>{{ distance(card.distance_half_km) }}</span></p>
-{% endif %}
+{% if card.runs_classes or (card.rating is not none and card.rating.state == "shown") %}
+<div class="result-badges">
+{% if card.runs_classes %}<span class="badge badge-info">{{ m("runs_classes") }}</span>{% endif %}
 {% with rating = card.rating %}{% include "_rating.html" %}{% endwith %}
-<p class="card-foot"><span>{{ m("see_batches") }}</span>{{ icon("next", 18) }}</p>
+</div>
+{% endif %}
 </div>
 </li>

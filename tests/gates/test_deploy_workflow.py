@@ -668,6 +668,8 @@ def test_the_site_upload_ships_the_hub_stylesheet_immutable(
             ("css", "text/css; charset=utf-8"),
             ("js", "text/javascript; charset=utf-8"),
             ("mjs", "text/javascript; charset=utf-8"),
+            ("woff2", "font/woff2"),
+            ("ttf", "font/ttf"),
         )
     ]
 

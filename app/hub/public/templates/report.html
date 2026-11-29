@@ -14,8 +14,12 @@
 <link rel="stylesheet" href="{{ stylesheet }}">
 </head>
 <body>
+{% import "_chrome.html" as chrome %}
+{% set other = "bn" if locale == "en" else "en" %}
+<a class="skip" href="#main">{{ m("skip_to_content") }}</a>
+{{ chrome.header(m, locale, origin, origin ~ "/hub/" ~ other, none, none) }}
 <main id="main">
-<section class="wrap fixed">
+<section class="wrap fixed report-form">
 {% if done %}
 <h1>{{ m("report_thanks_title") }}</h1>
 <p>{{ m("report_thanks") }}</p>
@@ -34,7 +38,7 @@
 <fieldset>
 <legend>{{ m("report_reason_label") }}</legend>
 {% for reason in reasons %}
-<p><label><input type="radio" name="reason" value="{{ reason }}" required{% if values.get("reason") == reason %} checked{% endif %}> {{ m("report_reason_" ~ reason) }}</label></p>
+<p class="opt"><label><input type="radio" name="reason" value="{{ reason }}" required{% if values.get("reason") == reason %} checked{% endif %}> {{ m("report_reason_" ~ reason) }}</label></p>
 {% endfor %}
 </fieldset>
 <p><label for="details">{{ m("report_details_label") }}</label></p>
@@ -43,7 +47,7 @@
 <p><label for="contact">{{ m("report_contact_label") }}</label></p>
 <p><input id="contact" name="contact" type="text" maxlength="254" autocomplete="email" value="{{ values.get('contact', '') }}" aria-describedby="contact-help"></p>
 <p id="contact-help" class="side-note">{{ m("report_contact_help") }}</p>
-<p><button class="button" type="submit">{{ m("report_submit") }}</button></p>
+<p><button class="btn btn-primary btn-lg" type="submit">{{ m("report_submit") }}</button></p>
 </form>
 {% if signed_in_href %}
 <p class="side-note"><a href="{{ signed_in_href }}">{{ m("report_signed_in") }}</a></p>
@@ -53,5 +57,6 @@
 <p><a href="{{ hub_home }}">{{ m("report_back") }}</a></p>
 </section>
 </main>
+{{ chrome.footer(m, locale, origin, origin ~ "/hub/" ~ other, other, none) }}
 </body>
 </html>

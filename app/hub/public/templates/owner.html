@@ -2,70 +2,33 @@
 {% from "_icons.html" import icon %}
 {% block content %}
 {% set owner = view.owner %}
-<section class="page-head">
-<div class="wrap page-head-inner">
-<nav class="crumbs" aria-label="{{ m('breadcrumb') }}"><a href="/hub/{{ locale }}">{{ m("hub_name") }}</a> <span aria-hidden="true">›</span> <span>{{ m("kind_" ~ owner.kind) }}</span></nav>
+{#- As on a batch page [redesign v2]: reading order is visual order, the
+    heading first, then the side card, then the rest; a wide screen sets
+    the card in a right column. Each fact is shown once. -#}
+<div class="wrap detail detail-owner">
+<nav class="crumbs" aria-label="{{ m('breadcrumb') }}"><a href="/hub/{{ locale }}">{{ m("hub_name") }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ owner.public_name }}</span></nav>
+<header class="detail-head">
+<p class="kicker">{{ m("kind_" ~ owner.kind) }}{% if area(owner) %} · {{ area(owner) }}{% endif %}</p>
 <h1>{{ owner.public_name }}</h1>
 {% if view.headline %}
 <p class="lead">{{ view.headline }}</p>
 {% endif %}
-<div class="head-meta">
-{% with rating = owner.rating %}{% include "_rating.html" %}{% endwith %}
-<p class="meta">{{ m("kind_" ~ owner.kind) }}{% if area(owner) %} · {{ area(owner) }}{% endif %}</p>
 {% if owner.runs_classes %}
-<p><span class="badge">{{ m("runs_classes") }}</span></p>
+<p><span class="badge badge-info">{{ m("runs_classes") }}</span></p>
 {% endif %}
-</div>
-</div>
-</section>
-<div class="wrap detail">
-<div class="detail-main">
-{% if view.bio %}
-<section class="box">
-<h2>{{ m("owner_about") }}</h2>
-<p class="prose">{{ view.bio }}</p>
-</section>
-{% endif %}
-{% if view.qualifications %}
-<section class="box">
-<h2>{{ m("owner_qualifications") }}</h2>
-<p class="prose">{{ view.qualifications }}</p>
-</section>
-{% endif %}
-{% if view.images %}
-<section class="box">
-{% include "_gallery.html" %}
-</section>
-{% endif %}
-<section class="detail-section">
-<h2>{{ m("owner_batches") }}</h2>
+{% with rating = owner.rating %}{% include "_rating.html" %}{% endwith %}
+<div class="head-actions">
 {% if view.batches %}
-<ul class="cards cards-batches">
-{% for batch in view.batches %}
-<li class="card batch-card">
-{% if preview %}
-<h3>{{ title(batch) }}</h3>
-{% else %}
-<h3><a href="/hub/{{ locale }}/t/{{ owner.slug }}/{{ batch.slug }}">{{ title(batch) }}</a></h3>
+<a class="btn btn-tonal" href="#batches">{{ m("owner_see_batch") if view.batches | length == 1 else m("owner_see_batches", count=view.batches | length) }}</a>
 {% endif %}
-{% with rating = batch.rating %}{% include "_rating.html" %}{% endwith %}
-{% include "_batch.html" %}
-</li>
-{% endfor %}
-</ul>
-{% else %}
-<p class="muted">{{ m("owner_no_batches") }}</p>
+{% if view.public_contact_phone %}
+<a class="btn btn-outline phone" href="tel:{{ view.public_contact_phone }}" aria-label="{{ m('call_label', name=owner.public_name, phone=view.public_contact_phone) }}">{{ icon("phone", 18) }}<span>{{ view.public_contact_phone }}</span></a>
 {% endif %}
-</section>
 </div>
-<aside class="side">
-<dl class="side-facts">
-<dt>{{ m("owner_kind") }}</dt>
-<dd>{{ m("kind_" ~ owner.kind) }}</dd>
-{% if area(owner) %}
-<dt>{{ m("batch_area") }}</dt>
-<dd>{{ area(owner) }}</dd>
-{% endif %}
+</header>
+<aside class="side" aria-labelledby="side-heading">
+<h2 id="side-heading" class="vh">{{ m("owner_contact") }}</h2>
+<dl class="kv">
 {% if view.teaching_mode %}
 <dt>{{ m("owner_teaching_mode") }}</dt>
 <dd>{{ labels("hub_mode_", view.teaching_mode) }}</dd>
@@ -75,17 +38,64 @@
     tutor's is never stored or published, so this never renders for one. -#}
 {% set way = directions(owner) %}
 <dt>{{ m("owner_address") }}</dt>
-<dd><span>{{ view.street_address }}</span>{% if way and not preview %} <a href="{{ way }}">{{ m("directions") }}</a>{% endif %}</dd>
-{% endif %}
-{% if view.public_contact_phone %}
-<dt>{{ m("owner_contact") }}</dt>
-<dd><a class="phone" href="tel:{{ view.public_contact_phone }}">{{ icon("phone", 16) }}<span>{{ view.public_contact_phone }}</span></a></dd>
+<dd><span>{{ view.street_address }}</span>{% if way and not preview %} <a class="dirlink" href="{{ way }}">{{ icon("pin", 16) }}<span>{{ m("directions") }}</span></a>{% endif %}</dd>
 {% endif %}
 </dl>
 {% if meta.enquiry_href %}
-<a class="button button-block" href="{{ meta.enquiry_href }}">{{ m("enquiry_link") }}</a>
+<div class="join join-inline">
+<a class="btn btn-primary btn-block" href="{{ meta.enquiry_href }}">{{ m("enquiry_link") }}</a>
+<p class="join-note">{{ icon("lock", 16) }}<span>{{ m("join_note") }}</span></p>
+</div>
 {% endif %}
-<p class="side-note"><a href="{{ meta.report_href }}">{{ m("report_page") }}</a></p>
+<p class="side-note"><a href="{{ meta.report_href }}">{{ icon("flag", 16) }}<span>{{ m("report_page") }}</span></a></p>
 </aside>
+<div class="detail-main">
+{% if view.bio %}
+<section class="box" aria-labelledby="about-heading">
+<h2 id="about-heading">{{ m("owner_about") }}</h2>
+<p class="prose">{{ view.bio }}</p>
+</section>
+{% endif %}
+{% if view.qualifications %}
+<section class="box" aria-labelledby="qual-heading">
+<h2 id="qual-heading">{{ m("owner_qualifications") }}</h2>
+<p class="prose">{{ view.qualifications }}</p>
+</section>
+{% endif %}
+<section id="batches" class="detail-section" aria-labelledby="batches-heading">
+<h2 id="batches-heading">{{ m("owner_batches") }}{% if view.batches %} <span class="muted">· {{ view.batches | length }}</span>{% endif %}</h2>
+{% if view.batches %}
+<ul class="cards cards-batches">
+{% for batch in view.batches %}
+<li class="card result">
+<div class="result-top">
+{% if preview %}
+<h3 class="result-title">{{ title(batch) }}</h3>
+{% else %}
+<h3 class="result-title"><a href="/hub/{{ locale }}/t/{{ owner.slug }}/{{ batch.slug }}">{{ title(batch) }}</a></h3>
+{% endif %}
+{% if batch.fee_display %}
+<p class="result-fee"><span class="fee">{{ batch.fee_display }}</span> <span class="per">{{ m("per_month") }}</span></p>
+{% endif %}
+</div>
+<div class="result-body">
+{% with with_fee = false %}{% include "_batch.html" %}{% endwith %}
+</div>
+</li>
+{% endfor %}
+</ul>
+{% if owner.kind == "organisation" %}
+<p class="side-note">{{ m("teachers_note") }}</p>
+{% endif %}
+{% else %}
+<p class="muted">{{ m("owner_no_batches") }}</p>
+{% endif %}
+</section>
+{% if view.images %}
+<section class="box">
+{% include "_gallery.html" %}
+</section>
+{% endif %}
+</div>
 </div>
 {% endblock %}

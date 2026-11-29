@@ -428,6 +428,7 @@ def guest_report_page(
         m=m,
         stylesheet=site_url() + STYLESHEET_PATH,
         hub_home=f"{site_url()}/hub/{locale}",
+        origin=site_url(),
         kind=kind,
         target_id=target_id,
         reasons=reasons,
@@ -783,6 +784,20 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         """
         return t("search_fee_upto", locale, amount=Money(str(taka)).format(locale))
 
+    def admissions(value: str) -> str:
+        """Name a batch's admissions as its badge says it.
+
+        :param value: ``open``, ``waitlist`` or ``closed``
+        :return: ``Admissions open`` and the like, or the vocabulary's
+            label for a value the badge has no words for
+        """
+        key = f"admissions_{value}"
+        if key in MESSAGES:
+            return t(key, locale)
+        return (
+            f"{t('batch_admissions', locale)}: {label('hub_batch_admissions_', value)}"
+        )
+
     def title(batch: HubBatchCard) -> str:
         """Name a batch by its public title, never by ``batch.name``.
 
@@ -803,6 +818,7 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         "report_review": report_review,
         "report_reply": report_reply,
         "title": title,
+        "admissions": admissions,
         "seats_line": seats_line,
         "seats_updated": seats_updated,
         "seats_level": seats_level,
@@ -821,12 +837,16 @@ class _Map:
     :ivar library: The map library, an ES module hub.js imports
     :ivar worker: The map library's worker, a module worker
     :ivar pins: The pins as an escaped JSON data block
+    :ivar shown: How many of the page's results have a pin
+    :ivar total: How many results the page lists
     """
 
     tiles: str
     library: str
     worker: str
     pins: Markup
+    shown: int
+    total: int
 
 
 def _map(view: HubSearchPage, locale: Locale) -> _Map | None:
@@ -834,7 +854,10 @@ def _map(view: HubSearchPage, locale: Locale) -> _Map | None:
 
     A pin is a listing's grid-cell centre -- never an address -- with its
     name, link and area, so the map shows nothing the list beside it does
-    not. No pin, or the map switched off, means no map and no map script.
+    not. Listings in one grid cell share one pin, which names every one of
+    them, and each carries its number in the list, so the numbered pin
+    and the numbered card are the same result [redesign v2]. No pin, or the
+    map switched off, means no map and no map script.
 
     :param view: The search page
     :param locale: The page's locale
@@ -842,42 +865,297 @@ def _map(view: HubSearchPage, locale: Locale) -> _Map | None:
     """
     if not map_enabled():
         return None
-    pins: list[dict[str, str]] = []
+    places: list[tuple[str, str, int, str, str, str]] = []
     if view.show == "batches":
-        for result in view.batch_results:
+        for number, result in enumerate(view.batch_results, start=1):
             owner, batch = result.owner, result.batch
             if owner.place is None:
                 continue
-            pins.append(
-                {
-                    "lat": owner.place.lat,
-                    "lng": owner.place.lng,
-                    "name": batch.public_title or owner.public_name,
-                    "href": f"/hub/{locale}/t/{owner.slug}/{batch.slug}",
-                    "detail": owner.public_name,
-                }
+            places.append(
+                (
+                    owner.place.lat,
+                    owner.place.lng,
+                    number,
+                    batch.public_title or owner.public_name,
+                    f"/hub/{locale}/t/{owner.slug}/{batch.slug}",
+                    owner.public_name,
+                )
             )
+        total = len(view.batch_results)
     else:
-        for card in view.results:
+        for number, card in enumerate(view.results, start=1):
             if card.place is None:
                 continue
-            pins.append(
-                {
-                    "lat": card.place.lat,
-                    "lng": card.place.lng,
-                    "name": card.public_name,
-                    "href": f"/hub/{locale}/t/{card.slug}",
-                    "detail": _area(card, locale) or "",
-                }
+            places.append(
+                (
+                    card.place.lat,
+                    card.place.lng,
+                    number,
+                    card.public_name,
+                    f"/hub/{locale}/t/{card.slug}",
+                    _area(card, locale) or "",
+                )
             )
-    if not pins:
+        total = len(view.results)
+    if not places:
         return None
+    cells: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for lat, lng, number, name, href, detail in places:
+        cells.setdefault((lat, lng), []).append(
+            {"number": number, "name": name, "href": href, "detail": detail}
+        )
+    pins = [
+        {
+            "lat": lat,
+            "lng": lng,
+            "label": t(
+                "map_pin",
+                locale,
+                numbers=", ".join(str(item["number"]) for item in items),
+                names="; ".join(str(item["name"]) for item in items),
+            ),
+            "items": items,
+        }
+        for (lat, lng), items in cells.items()
+    ]
     return _Map(
         tiles=MAP_TILES_PATH,
         library=MAPLIBRE_SCRIPT,
         worker=MAPLIBRE_WORKER,
         pins=_json_ld(pins),
+        shown=len(places),
+        total=total,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class _Fix:
+    """One link a page offers: a filter to drop, or a wider search.
+
+    :ivar label: What the link says
+    :ivar href: The search it opens, from its first page
+    """
+
+    label: str
+    href: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Applied:
+    """One filter a search applied, as a removable chip [redesign v2].
+
+    :ivar kind: ``area``, ``level``, ``subject``, ``days``, ``time``,
+        ``fee`` or ``km``
+    :ivar label: The filter as the page names it
+    :ivar remove: The same search without it
+    """
+
+    kind: str
+    label: str
+    remove: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Empty:
+    """What a page with no results says, and the fixes it offers.
+
+    :ivar title: The heading, naming the cause where one filter is it
+    :ivar body: One line under it, or None
+    :ivar fixes: One-tap changes to the search, the likeliest first
+    """
+
+    title: str
+    body: str | None
+    fixes: tuple[_Fix, ...]
+
+
+def _changed(view: HubSearchPage, locale: Locale, **changes: Any) -> str:
+    """Link to the same search with some of its filters changed.
+
+    Built from the search's own query string, so the link names nothing
+    the page's own URL could not; it opens on the first page.
+
+    :param view: The search page
+    :param locale: The page's locale
+    :param changes: ``query`` and any :class:`HubSearchFilters` fields
+    :return: The search page's path and query
+    """
+    update: dict[str, Any] = {"page": 1}
+    if "query" in changes:
+        update["query"] = changes.pop("query")
+    update["filters"] = view.filters.model_copy(update=changes)
+    return f"/hub/{locale}" + _search_query(view.model_copy(update=update), 1)
+
+
+def _area_label(view: HubSearchPage, code: str, locale: Locale) -> str:
+    """Name an area code from the choices the page already carries.
+
+    :param view: The search page
+    :param code: A district, upazila, city corporation or thana code
+    :param locale: The page's locale
+    :return: Its name, or the code itself when the page has no choice for it
+    """
+    options = [
+        *view.districts,
+        *view.upazilas,
+        *(area for city in view.cities for area in (city.city, *city.thanas)),
+    ]
+    for option in options:
+        if option.code == code:
+            return option.en if locale == "en" else option.bn
+    return code
+
+
+def _applied(view: HubSearchPage, locale: Locale) -> list[_Applied]:
+    """List the filters a search applied, each with the link that drops it.
+
+    The area counts once: its most specific choice, whose removal widens
+    to the district rather than to the whole country.
+
+    :param view: The search page
+    :param locale: The page's locale
+    :return: The chips, in the form's order
+    """
+    filters = view.filters
+    chips: list[_Applied] = []
+
+    def add(kind: str, label: str, **changes: Any) -> None:
+        """Add one chip.
+
+        :param kind: The filter's kind
+        :param label: Its name on the page
+        :param changes: What removing it changes
+        :return: None
+        """
+        chips.append(_Applied(kind, label, _changed(view, locale, **changes)))
+
+    if filters.upazila is not None:
+        add("area", _area_label(view, filters.upazila, locale), upazila=None)
+    elif filters.district is not None:
+        add("area", _area_label(view, filters.district, locale), district=None)
+    if filters.level is not None:
+        key = f"hub_level_{filters.level}"
+        add("level", t(key, locale) if key in MESSAGES else filters.level, level=None)
+    if filters.subject is not None:
+        add("subject", filters.subject, subject=None)
+    if filters.days:
+        names = ", ".join(t(f"weekday_{day}", locale) for day in filters.days)
+        add("days", names, days=())
+    if filters.time is not None:
+        add("time", t(f"search_time_{filters.time}", locale), time=None)
+    if filters.fee is not None:
+        amount = Money(str(filters.fee)).format(locale)
+        add("fee", t("search_fee_upto", locale, amount=amount), fee=None)
+    if filters.km is not None:
+        add("km", t("search_km_within", locale, km=filters.km), km=None)
+    return chips
+
+
+def _larger(choices: Sequence[int], current: int) -> int | None:
+    """Find the next choice above the current one, if there is one.
+
+    :param choices: A filter's fixed choices, smallest first
+    :param current: The applied choice
+    :return: The next larger choice, or None at the largest
+    """
+    return next((choice for choice in choices if choice > current), None)
+
+
+def _empty(
+    view: HubSearchPage, locale: Locale, chips: list[_Applied], *, landing: bool
+) -> _Empty | None:
+    """Say why a search found nothing, as far as the search itself shows.
+
+    One applied filter, with no words typed, is named as the cause, since
+    nothing else narrowed the list; with more, the page says so and offers
+    each removal. A fresh hub with no listings says that, never "nothing
+    matched" [redesign v2].
+
+    :param view: The search page
+    :param locale: The page's locale
+    :param chips: The applied filters
+    :param landing: Whether nothing has been searched yet
+    :return: The empty state, or None when there are results
+    """
+    if view.total > 0:
+        return None
+    if landing or (not chips and view.query is None):
+        return _Empty(
+            t("empty_landing_title", locale), t("empty_landing_body", locale), ()
+        )
+    filters = view.filters
+    fixes: list[_Fix] = []
+    if not chips:
+        return _Empty(
+            t("empty_query_title", locale, query=view.query),
+            t("empty_query_body", locale),
+            (_Fix(t("fix_clear_query", locale), _changed(view, locale, query=None)),),
+        )
+    if len(chips) > 1:
+        fixes = [
+            _Fix(t("fix_remove", locale, label=chip.label), chip.remove)
+            for chip in chips
+        ]
+        title = t("empty_many_title", locale)
+        body: str | None = t("empty_many_body", locale)
+    else:
+        (chip,) = chips
+        body = None if view.query else t("empty_one_body", locale)
+        if chip.kind == "km" and filters.km is not None:
+            title = t("empty_km_title", locale, km=filters.km)
+            wider = _larger(DISTANCES_KM, filters.km)
+            if wider is not None:
+                fixes.append(
+                    _Fix(
+                        t("fix_widen_km", locale, km=wider),
+                        _changed(view, locale, km=wider),
+                    )
+                )
+            fixes.append(_Fix(t("search_any_km", locale), chip.remove))
+        elif chip.kind == "fee" and filters.fee is not None:
+            amount = Money(str(filters.fee)).format(locale)
+            title = t("empty_fee_title", locale, amount=amount)
+            higher = _larger(FEE_LIMITS, filters.fee)
+            if higher is not None:
+                raised = Money(str(higher)).format(locale)
+                fixes.append(
+                    _Fix(
+                        t("fix_raise_fee", locale, amount=raised),
+                        _changed(view, locale, fee=higher),
+                    )
+                )
+            fixes.append(_Fix(t("search_any_fee", locale), chip.remove))
+        elif chip.kind == "area":
+            title = t("empty_area_title", locale, area=chip.label)
+            if filters.upazila is not None and filters.district is not None:
+                district = _area_label(view, filters.district, locale)
+                fixes.append(
+                    _Fix(t("fix_whole_district", locale, name=district), chip.remove)
+                )
+            else:
+                fixes.append(
+                    _Fix(
+                        t("fix_all_districts", locale),
+                        _changed(view, locale, district=None, upazila=None),
+                    )
+                )
+        else:
+            key = {
+                "level": "empty_level_title",
+                "subject": "empty_subject_title",
+                "days": "empty_days_title",
+                "time": "empty_time_title",
+            }[chip.kind]
+            field = {"level": "level", "subject": "subject", "days": "days"}.get(
+                chip.kind, "time"
+            )
+            title = t(key, locale, **{field: chip.label})
+            fixes.append(_Fix(t("fix_remove", locale, label=chip.label), chip.remove))
+    if view.query is not None:
+        fixes.append(
+            _Fix(t("fix_clear_query", locale), _changed(view, locale, query=None))
+        )
+    return _Empty(title, body, tuple(fixes))
 
 
 def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
@@ -936,9 +1214,28 @@ def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
         if value
     ]
     clear = base + ("?" + urlencode(kept) if kept else "")
+    # Teachers or batches is a pair of links above the list, so the form
+    # carries a page of batches along with it [redesign v2].
+    if view.show == "batches":
+        hidden.append(("show", "batches"))
     # Past the end, "previous" is the last page that has results.
     previous = min(view.page - 1, view.pages) if view.page > 1 else None
     following = view.page + 1 if view.page < view.pages else None
+    # Nothing searched yet: the page leads with the hero and the browse
+    # links, and lists every published owner below them.
+    landing = (
+        not applied
+        and not batch_filters
+        and view.filters.near is None
+        and view.show == "teachers"
+        and view.query is None
+        and view.page == 1
+        and view.sort == "relevance"
+    )
+    chips = _applied(view, locale)
+    switched = view.model_copy(
+        update={"show": "teachers" if view.show == "batches" else "batches", "page": 1}
+    )
     return {
         "hidden_filters": hidden,
         "filtered": bool(applied or batch_filters),
@@ -946,15 +1243,13 @@ def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
         "times_of_day": TIMES_OF_DAY,
         "fee_limits": FEE_LIMITS,
         "distances_km": DISTANCES_KM,
-        # Nothing searched yet: the page leads with the hero and the
-        # browse links, and lists every published owner below them.
-        "landing": not applied
-        and not batch_filters
-        and view.filters.near is None
-        and view.show == "teachers"
-        and view.query is None
-        and view.page == 1
-        and view.sort == "relevance",
+        "landing": landing,
+        "chips": chips,
+        "empty": _empty(view, locale, chips, landing=landing),
+        "show_href": {
+            view.show: base + _search_query(view.model_copy(update={"page": 1}), 1),
+            switched.show: base + _search_query(switched, 1),
+        },
         "levels": CLASS_LEVELS,
         "browse_levels": _BROWSE_LEVELS,
         "clear_href": clear,

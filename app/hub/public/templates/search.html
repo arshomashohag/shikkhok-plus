@@ -9,31 +9,33 @@
 <p class="lead">{{ m("search_lead") }}</p>
 </div>
 {% with form_style = "bar" %}{% include "_search_form.html" %}{% endwith %}
-<nav class="chips" aria-labelledby="browse">
-<span id="browse" class="chips-label">{{ m("browse_by_class") }}</span>
+<nav class="browse" aria-labelledby="browse">
+<h2 id="browse" class="browse-label">{{ m("browse_by_class") }}</h2>
+<ul class="chips">
 {% for code in browse_levels %}
-<a class="chip" href="/hub/{{ locale }}?level={{ code }}">{{ label("hub_level_", code) }}</a>
+<li><a class="chip" href="/hub/{{ locale }}?level={{ code }}">{{ label("hub_level_", code) }}</a></li>
 {% endfor %}
+</ul>
 </nav>
 </div>
 </section>
-<section class="wrap section">
+<section class="wrap section" aria-labelledby="listed">
 <div class="section-head">
-<div>
-<h2 class="section-title">{{ m("listed_heading") }}</h2>
-<p class="muted">{{ m("listed_sub") }} {{ m("search_results", total=view.total) }}</p>
-</div>
+<h2 id="listed" class="section-title">{{ m("listed_heading") }}</h2>
+<p class="muted">{{ m("listed_sub") }}{% if view.total %} {{ m("search_results", total=view.total) }}{% endif %}</p>
 </div>
 {% include "_results.html" %}
 </section>
-<section class="wrap section">
-<h2 class="section-title">{{ m("how_heading") }}</h2>
+<section class="wrap section" aria-labelledby="how">
+<h2 id="how" class="section-title">{{ m("how_heading") }}</h2>
 <ol class="steps">
 {% for step in (1, 2, 3) %}
-<li class="tile step">
-<span class="step-number">{{ step }}</span>
+<li class="step">
+<span class="step-number" aria-hidden="true">{{ step }}</span>
+<div>
 <h3>{{ m("how_" ~ step ~ "_title") }}</h3>
 <p class="muted">{{ m("how_" ~ step ~ "_body") }}</p>
+</div>
 </li>
 {% endfor %}
 </ol>
@@ -41,7 +43,7 @@
 <section class="wrap section">
 <ul class="trust">
 {% for step, name in ((1, "shield"), (2, "child"), (3, "sync")) %}
-<li>{{ icon(name, 26) }}<div><h3>{{ m("trust_" ~ step ~ "_title") }}</h3><p class="muted">{{ m("trust_" ~ step ~ "_body") }}</p></div></li>
+<li>{{ icon(name, 24) }}<div><h3>{{ m("trust_" ~ step ~ "_title") }}</h3><p class="muted">{{ m("trust_" ~ step ~ "_body") }}</p></div></li>
 {% endfor %}
 </ul>
 </section>
@@ -49,36 +51,70 @@
 <div class="callout">
 <div>
 <h2>{{ m("teach_title") }}</h2>
-<p>{{ m("teach_body") }}</p>
+<p class="muted">{{ m("teach_body") }}</p>
 </div>
-<a class="button button-light" href="{{ web_app }}">{{ m("teach_link") }}</a>
+<a class="btn btn-tonal" href="{{ '/' if locale == 'en' else '/bn/' }}">{{ m("nav_teachers") }}</a>
 </div>
 </section>
 {% else %}
-<div class="wrap results-page">
-<aside class="panel">
+{#- Results first on a phone [redesign v2]: the search box, then every
+    filter behind one "Filters (n)" disclosure, then the list. On a wide
+    screen the same form is the left column. Teachers or batches is a pair
+    of links; List or Map is a pair of radios, outside the form so neither
+    is submitted, that hub.css reads with :has() -- no script needed. -#}
+<div class="wrap results-page{% if map %} has-map{% endif %}">
 {% with form_style = "panel" %}{% include "_search_form.html" %}{% endwith %}
-{% if filtered %}
-<p class="muted panel-note">{{ m("search_filtered") }} <a href="{{ clear_href }}">{{ m("search_clear_filters") }}</a></p>
-{% endif %}
-</aside>
-<section class="results">
+<section class="results" aria-labelledby="results-heading">
 <div class="results-head">
-<h1>{{ m("search_title") }}</h1>
-<p class="muted">{{ m("search_results", total=view.total) }}</p>
+<h1 id="results-heading">
+{%- if view.show == "batches" -%}
+{{ m("results_batches_one") if view.total == 1 else m("results_batches", total=view.total) }}
+{%- else -%}
+{{ m("results_teachers_one") if view.total == 1 else m("results_teachers", total=view.total) }}
+{%- endif -%}
+{% if view.query %} <span class="results-for">{{ m("results_for", query=view.query) }}</span>{% endif %}</h1>
+<nav class="seg" aria-label="{{ m('search_show') }}">
+<a href="{{ show_href['batches'] }}"{% if view.show == "batches" %} aria-current="page"{% endif %}>{{ m("search_show_batches") }}</a>
+<a href="{{ show_href['teachers'] }}"{% if view.show == "teachers" %} aria-current="page"{% endif %}>{{ m("search_show_teachers") }}</a>
+</nav>
+</div>
+{% if chips %}
+<div class="applied-row">
+<ul class="applied" aria-label="{{ m('filters_applied') }}">
+{% for chip in chips %}
+<li class="applied-chip"><span>{{ chip.label }}</span><a href="{{ chip.remove }}" aria-label="{{ m('filters_remove', label=chip.label) }}">{{ icon("close", 16) }}</a></li>
+{% endfor %}
+</ul>
+<a class="clear-link" href="{{ clear_href }}">{{ m("search_clear_filters") }}</a>
+</div>
+{% endif %}
+{% if map %}
+<fieldset class="view-toggle">
+<legend class="vh">{{ m("view_label") }}</legend>
+<input type="radio" id="view-list" name="view" value="list" checked>
+<label for="view-list">{{ icon("menu", 18) }}<span>{{ m("view_list") }}</span></label>
+<input type="radio" id="view-map" name="view" value="map">
+<label for="view-map">{{ icon("map", 18) }}<span>{{ m("view_map") }}</span></label>
+</fieldset>
+{% endif %}
+<div class="results-body">
+<div class="results-list">
+{% include "_results.html" %}
 </div>
 {% if map %}
 {#- The map [0051]: pins at the grid-cell centres the results already
     carry, on a basemap served from this site. hub.js draws it; without
-    the script the list below says everything the map does. -#}
+    the script the list says everything the map does. Each pin is a
+    button carrying its results' numbers, and the numbered list is the
+    keyboard's way through the same results. -#}
 <section class="map-box" aria-labelledby="map-heading">
-<h2 id="map-heading" class="map-heading">{{ m("map_heading") }}</h2>
+<h2 id="map-heading" class="map-heading">{{ m("map_heading") }} <span class="muted">· {{ m("map_count", shown=map.shown, total=map.total) }}</span></h2>
 <div id="hub-map" class="map" data-tiles="{{ map.tiles }}" data-library="{{ map.library }}" data-worker="{{ map.worker }}"></div>
-<p class="muted map-note">{{ m("map_note") }}</p>
+<p class="muted map-note">{{ m("map_note") }} {{ m("map_keyboard") }}</p>
 <script type="application/json" id="hub-map-pins">{{ map.pins }}</script>
 </section>
 {% endif %}
-{% include "_results.html" %}
+</div>
 </section>
 </div>
 {% endif %}

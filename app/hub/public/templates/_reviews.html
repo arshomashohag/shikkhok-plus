@@ -4,6 +4,7 @@
     number [F18, T9-a]. The distribution is five <meter> elements sized by
     hub.css, never by an inline style. A review names its author by a
     tenure label and its date by a month. -#}
+{% from "_icons.html" import icon %}
 {% set rating = view.batch.rating %}
 {% if rating is not none %}
 <section class="reviews" aria-labelledby="reviews">
@@ -20,7 +21,10 @@
 <ol class="review-list">
 {% for review in view.reviews %}
 <li class="review">
-<p class="stars">{{ m("rating_out_of", average=review.rating) }}</p>
+<div class="review-top">
+<p class="stars"><span class="star-row" aria-hidden="true">{% for n in range(1, 6) %}<span class="star{% if n <= review.rating %} on{% endif %}">{{ icon("star", 16) }}</span>{% endfor %}</span><span class="star-text">{{ m("rating_out_of", average=review.rating) }}</span></p>
+<a class="iconbtn report-link" href="{{ report_review(review) }}">{{ icon("flag", 18) }}<span class="vh">{{ m("report_review") }}</span></a>
+</div>
 <p class="meta">{{ review.author_label }} · {{ review.month_label }}</p>
 {% if review.body %}
 <p class="prose">{{ review.body }}</p>
@@ -30,10 +34,9 @@
 <h3>{{ m("reply_heading") }}</h3>
 <p class="meta">{{ review.reply.month_label }}</p>
 <p class="prose">{{ review.reply.body }}</p>
-<p><a href="{{ report_reply(review) }}">{{ m("report_reply") }}</a></p>
+<p class="side-note"><a href="{{ report_reply(review) }}">{{ icon("flag", 16) }}<span>{{ m("report_reply") }}</span></a></p>
 </div>
 {% endif %}
-<p><a href="{{ report_review(review) }}">{{ m("report_review") }}</a></p>
 </li>
 {% endfor %}
 </ol>

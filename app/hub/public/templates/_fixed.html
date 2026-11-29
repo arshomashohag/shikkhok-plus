@@ -1,6 +1,10 @@
 {#- The two fixed pages: the 404 every hidden page answers and the 429.
     Both languages at once, and nothing from the request, so one body
-    serves every path. -#}
+    serves every path. They carry the shared header and footer, in
+    English with the Bangla twin below, and a search box [redesign v2]. -#}
+{% import "_chrome.html" as chrome %}
+{% from "_icons.html" import icon %}
+{% macro en(key) -%}{{ t(key, "en") }}{%- endmacro %}
 {% macro fixed_page(prefix) -%}
 <!doctype html>
 <html lang="en">
@@ -12,15 +16,30 @@
 <link rel="stylesheet" href="{{ stylesheet }}">
 </head>
 <body>
+<a class="skip" href="#main">{{ t("skip_to_content", "en") }}</a>
+{{ chrome.header(en, "en", "", "/hub/bn", none, none) }}
 <main id="main">
 {% for locale in locales %}
 <section class="wrap fixed" lang="{{ locale }}">
+{% if loop.first %}
+<span class="empty-art" aria-hidden="true">{{ icon("search", 28) }}</span>
 <h1>{{ t(prefix ~ "_title", locale) }}</h1>
+{% else %}
+<h2>{{ t(prefix ~ "_title", locale) }}</h2>
+{% endif %}
 <p>{{ t(prefix ~ "_body", locale) }}</p>
-<p><a href="/hub/{{ locale }}">{{ t("not_found_search", locale) }}</a></p>
+<form class="fixed-search" method="get" action="/hub/{{ locale }}" role="search">
+<label for="q-{{ locale }}">{{ t("not_found_label", locale) }}</label>
+<div class="q-row">
+<input id="q-{{ locale }}" name="q" type="search" maxlength="200" placeholder="{{ t('search_placeholder', locale) }}">
+<button class="btn btn-primary" type="submit">{{ t("not_found_search", locale) }}</button>
+</div>
+</form>
+<p><a class="btn btn-outline" href="{{ '/' if locale == 'en' else '/bn/' }}">{{ t("not_found_home", locale) }}</a></p>
 </section>
 {% endfor %}
 </main>
+{{ chrome.footer(en, "en", "", "/hub/bn", "bn", none) }}
 </body>
 </html>
 {% endmacro %}

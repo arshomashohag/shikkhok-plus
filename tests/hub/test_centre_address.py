@@ -23,6 +23,7 @@ What is asserted:
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Final
 
@@ -153,10 +154,13 @@ def test_a_centre_address_shows_on_its_owner_and_batch_pages(
     for locale, word in (("en", "Directions"), ("bn", "কীভাবে যাবেন")):
         for body in _pages(api_client, "udoy", locale):
             assert ADDRESS in body
-            assert (
-                f'<a href="/hub/{locale}?near=23.745%2C90.375&amp;km=2'
-                f'&amp;sort=nearest">{word}</a>'
-            ) in body
+            # The v2 link carries a pin icon before its word.
+            assert re.search(
+                f'<a class="dirlink" href="/hub/{locale}\\?near=23.745%2C90.375'
+                f'&amp;km=2&amp;sort=nearest">.*?<span>{word}</span></a>',
+                body,
+                re.S,
+            )
 
 
 def test_no_directions_without_a_place_or_with_the_map_off(
