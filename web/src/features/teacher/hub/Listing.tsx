@@ -875,14 +875,10 @@ function Editor({
                 value={draft.streetAddress}
                 maxLength={200}
                 disabled={suspended}
+                help={t('web_hub_field_street_help')}
                 onChange={(v) => set({ streetAddress: v })}
               />
             ) : null}
-            {/*
-              STREET-ADDRESS-OPT-IN SLOT: the centre's "Show street address on
-              my page" switch goes here once the backend's opt-in field lands.
-              Nothing is drawn for it until then.
-            */}
             <PlaceField
               value={draft.place}
               disabled={suspended}

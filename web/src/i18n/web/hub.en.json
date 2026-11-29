@@ -310,5 +310,6 @@
   "web_hub_reviews_intro": "Reviews never show a name, and dates show only the month. You see them exactly as the public does, and you can’t hide or delete one.",
   "web_hub_batch_off_title": "Take {1} off the hub?",
   "web_hub_batch_off_body": "The public stops seeing this batch’s page and it leaves search. Your other batches and your listing stay public. Its text is kept.",
-  "web_hub_batch_off_confirm": "Unpublish batch"
+  "web_hub_batch_off_confirm": "Unpublish batch",
+  "web_hub_field_street_help": "Optional. Families see it on your page and your batch pages, with directions. Leave it empty to show your area only."
 }
