@@ -1,4 +1,4 @@
-"""The ten public hub views: what the hub reader can see, and nothing else.
+"""The eleven public hub views: what the hub reader can see, and nothing else.
 
 Public pages read only ``hub_public_owner``, ``hub_public_batch``,
 ``hub_public_teacher_name``, ``hub_public_area``, ``hub_public_media``
@@ -7,8 +7,10 @@ Public pages read only ``hub_public_owner``, ``hub_public_batch``,
 ``test_hub_public_review_view.py``), ``hub_public_enquirable``
 (``0047``; probed in ``test_hub_public_enquirable_view.py``) and
 ``hub_public_batch_seats`` (``0048``; probed in
-``test_hub_public_batch_seats_view.py``) and ``hub_public_owner_place``
-(``0051``; probed in ``tests/hub/test_owner_place.py``), and only as
+``test_hub_public_batch_seats_view.py``), ``hub_public_owner_place``
+(``0051``; probed in ``tests/hub/test_owner_place.py``) and
+``hub_public_batch_topic`` (``0052``; probed in
+``tests/hub/test_now_covering.py``), and only as
 ``shikkhok_hub_reader``.
 A view runs with its owner's rights and bypasses row-level security, so
 what a view selects IS the boundary: these tests read every view as the
@@ -29,7 +31,7 @@ from app.hub.public.db import as_hub_reader
 from tests.batches.conftest import make_teacher
 from tests.hub.support import add_member, assign_slot, centre_with_manager
 
-#: The ten views public pages may read.
+#: The eleven views public pages may read.
 VIEWS: Final[frozenset[str]] = frozenset(
     {
         "hub_public_owner",
@@ -42,6 +44,7 @@ VIEWS: Final[frozenset[str]] = frozenset(
         "hub_public_enquirable",
         "hub_public_batch_seats",
         "hub_public_owner_place",
+        "hub_public_batch_topic",
     }
 )
 
@@ -210,8 +213,8 @@ def _visible(session: Session) -> dict[str, set[str]]:
     }
 
 
-def test_hub_reader_reads_only_the_ten_views(restricted_session: Session) -> None:
-    """The reader may SELECT the ten views and ``bd_area``, nothing else.
+def test_hub_reader_reads_only_the_eleven_views(restricted_session: Session) -> None:
+    """The reader may SELECT the eleven views and ``bd_area``, nothing else.
 
     ``listing_media`` and ``media_object_task`` (``0043``) are among the
     "nothing else": the reader sees a photo only through ``hub_public_media``.

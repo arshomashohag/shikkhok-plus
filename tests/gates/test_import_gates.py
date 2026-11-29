@@ -85,6 +85,9 @@ HUB_PUBLIC_IMPORT_ALLOWLIST: Final[frozenset[str]] = frozenset(
         "app.money",
         "app.api.html",
         "app.errors",
+        # Pure text functions, no database: the "Now covering" topic is
+        # checked for a phone number before a page shows it [0052].
+        "app.accounts.phone",
     }
 )
 

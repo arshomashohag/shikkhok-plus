@@ -279,6 +279,8 @@ class BatchListingUpdateRequest(BaseModel):
     :ivar show_seats: Whether the seat counts are public; needs both counts
     :ivar seat_capacity: How many seats the batch has, as the owner states it
     :ivar seats_free: How many of them are free, as the owner states it
+    :ivar show_topic: Whether the page shows the topic last logged for a
+        held class, and its month [0052]
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -297,10 +299,24 @@ class BatchListingUpdateRequest(BaseModel):
     show_fee: bool | None = None
     show_schedule: bool | None = None
     show_seats: bool | None = None
+    show_topic: bool | None = None
     # The column's range; the 1-to-500 rule, and that the free count fits
     # the capacity, are the service's, which answers with a message key.
     seat_capacity: int | None = Field(default=None, ge=0, le=32767)
     seats_free: int | None = Field(default=None, ge=0, le=32767)
+
+
+class LatestTopicWire(BaseModel):
+    """What "Now covering" would show for a batch [0052].
+
+    :ivar text: The topic last logged for a held class, as the page cuts it
+    :ivar month: The first day of the month that class was held in
+    :ivar has_phone: The topic holds a phone number, so no page shows it
+    """
+
+    text: str
+    month: dt.date
+    has_phone: bool
 
 
 class BatchListingResponse(BaseModel):
@@ -330,6 +346,9 @@ class BatchListingResponse(BaseModel):
     :ivar seat_capacity: How many seats the owner stated, or None
     :ivar seats_free: How many free seats the owner stated, or None
     :ivar seats_updated_at: When the owner last changed either count
+    :ivar show_topic: Whether the page shows the latest logged topic, or None
+    :ivar latest_topic: What the page would show as "Now covering", shown
+        to the owner whether or not it is on, or None with nothing logged
     :ivar fee: The batch fee, only while ``show_fee`` is set
     :ivar teacher_names: The teachers the page may name
     :ivar checklist: Each requirement and whether it is met
@@ -357,6 +376,8 @@ class BatchListingResponse(BaseModel):
     seat_capacity: int | None
     seats_free: int | None
     seats_updated_at: dt.datetime | None
+    show_topic: bool | None = None
+    latest_topic: LatestTopicWire | None = None
     fee: MoneyField | None
     teacher_names: list[str]
     checklist: list[ChecklistItemWire]

@@ -273,6 +273,29 @@ function BatchEditor({
           </div>
         </div>
         <p className="meta">{t('web_hub_batch_seats_help')}</p>
+        <label className="row" style={{ cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={draft.showTopic}
+            onChange={(e) => set({ showTopic: e.target.checked })}
+          />
+          <span className="grow">{t('web_hub_batch_show_topic')}</span>
+        </label>
+        <p className="meta">{t('web_hub_batch_topic_help')}</p>
+        {/* What turning it on would publish, so the owner sees it first [0052]. */}
+        {saved.latest_topic ? (
+          saved.latest_topic.has_phone ? (
+            <p className="meta" role="status">
+              {t('web_hub_batch_topic_has_phone')}
+            </p>
+          ) : (
+            <p className="meta" style={{ overflowWrap: 'anywhere' }}>
+              {t('web_hub_batch_topic_would_show', saved.latest_topic.text)}
+            </p>
+          )
+        ) : (
+          <p className="meta">{t('web_hub_batch_topic_none')}</p>
+        )}
         {saved.show_fee === null ? <p className="meta">{t('web_hub_batch_flags_help')}</p> : null}
       </fieldset>
       <Photos batchId={saved.batch_id} readOnly={suspended} />

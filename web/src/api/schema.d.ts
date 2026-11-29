@@ -7150,6 +7150,9 @@ export interface components {
      *     :ivar seat_capacity: How many seats the owner stated, or None
      *     :ivar seats_free: How many free seats the owner stated, or None
      *     :ivar seats_updated_at: When the owner last changed either count
+     *     :ivar show_topic: Whether the page shows the latest logged topic, or None
+     *     :ivar latest_topic: What the page would show as "Now covering", shown
+     *         to the owner whether or not it is on, or None with nothing logged
      *     :ivar fee: The batch fee, only while ``show_fee`` is set
      *     :ivar teacher_names: The teachers the page may name
      *     :ivar checklist: Each requirement and whether it is met
@@ -7196,6 +7199,7 @@ export interface components {
       /** Description En */
       description_en: string | null
       fee: components['schemas']['Money'] | null
+      latest_topic?: components['schemas']['LatestTopicWire'] | null
       /** Mode */
       mode: ('home_visit' | 'in_person' | 'online') | null
       /** Public Title */
@@ -7214,6 +7218,8 @@ export interface components {
       show_schedule: boolean | null
       /** Show Seats */
       show_seats: boolean | null
+      /** Show Topic */
+      show_topic?: boolean | null
       /** Slug */
       slug: string | null
       /**
@@ -7254,6 +7260,8 @@ export interface components {
      *     :ivar show_seats: Whether the seat counts are public; needs both counts
      *     :ivar seat_capacity: How many seats the batch has, as the owner states it
      *     :ivar seats_free: How many of them are free, as the owner states it
+     *     :ivar show_topic: Whether the page shows the topic last logged for a
+     *         held class, and its month [0052]
      */
     BatchListingUpdateRequest: {
       /** Admissions */
@@ -7304,6 +7312,8 @@ export interface components {
       show_schedule?: boolean | null
       /** Show Seats */
       show_seats?: boolean | null
+      /** Show Topic */
+      show_topic?: boolean | null
       /** Slug */
       slug?: string | null
       /** Subject Tags */
@@ -9680,6 +9690,25 @@ export interface components {
       title: string
       /** Total Marks */
       total_marks: number
+    }
+    /**
+     * LatestTopicWire
+     * @description What "Now covering" would show for a batch [0052].
+     *
+     *     :ivar text: The topic last logged for a held class, as the page cuts it
+     *     :ivar month: The first day of the month that class was held in
+     *     :ivar has_phone: The topic holds a phone number, so no page shows it
+     */
+    LatestTopicWire: {
+      /** Has Phone */
+      has_phone: boolean
+      /**
+       * Month
+       * Format: date
+       */
+      month: string
+      /** Text */
+      text: string
     }
     /**
      * LensEntry

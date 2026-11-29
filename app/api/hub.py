@@ -178,6 +178,7 @@ def _batch_response(
     :return: One response per view, in order
     """
     names = teacher_names(session, lens.owner_id, [v.batch_id for v in views])
+    topics = batches.latest_topics(session, [v.batch_id for v in views])
     out = []
     for view in views:
         listing = view.listing
@@ -205,6 +206,7 @@ def _batch_response(
             "seat_capacity": None,
             "seats_free": None,
             "seats_updated_at": None,
+            "show_topic": None,
         }
         if listing is not None:
             for name in fields:
@@ -221,6 +223,13 @@ def _batch_response(
                     "teacher_names": names[view.batch_id],
                     "checklist": _checklist(view.checklist),
                     "publishable": owner_publishable(view.checklist),
+                    "latest_topic": None
+                    if view.batch_id not in topics
+                    else {
+                        "text": topics[view.batch_id].text,
+                        "month": topics[view.batch_id].month,
+                        "has_phone": topics[view.batch_id].has_phone,
+                    },
                 }
             )
         )

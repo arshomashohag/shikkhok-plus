@@ -199,6 +199,8 @@ export interface BatchDraft {
   showFee: boolean
   showSchedule: boolean
   showSeats: boolean
+  /** "Now covering": the topic last logged for a held class, shown publicly [0052]. */
+  showTopic: boolean
   /** As typed; blank leaves the stored count alone. */
   seatsTotal: string
   seatsFree: string
@@ -220,6 +222,7 @@ export function batchDraftOf(b: BatchListing): BatchDraft {
     showFee: b.show_fee ?? false,
     showSchedule: b.show_schedule ?? false,
     showSeats: b.show_seats ?? false,
+    showTopic: b.show_topic ?? false,
     seatsTotal: b.seat_capacity === null ? '' : String(b.seat_capacity),
     seatsFree: b.seats_free === null ? '' : String(b.seats_free),
   }
@@ -265,6 +268,7 @@ export function batchBody(d: BatchDraft): Schemas['BatchListingUpdateRequest'] {
     show_fee: d.showFee,
     show_schedule: d.showSchedule,
     show_seats: d.showSeats,
+    show_topic: d.showTopic,
     seat_capacity: seatCount(d.seatsTotal),
     seats_free: seatCount(d.seatsFree),
   }

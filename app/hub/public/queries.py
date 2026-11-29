@@ -43,6 +43,7 @@ from typing import Any, Final, Literal
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from app.accounts.phone import contains_phone
 from app.hub.public.db import as_hub_reader
 from app.hub.public.images import hub_image, image_alt, public_path
 from app.hub.public.messages import LOCALES, Locale, t
@@ -71,6 +72,7 @@ from app.hub.public.views import (
     PublicPlace,
     PublicSeats,
     PublicSlot,
+    PublicTopic,
     RatingSummary,
     SitemapAlternate,
     SitemapUrl,
@@ -1046,6 +1048,29 @@ def _nearby(
     return _batch_results(session, rows, [row.batch_id for row in rows], locale)
 
 
+def _now_covering(session: Session, batch_id: uuid.UUID) -> PublicTopic | None:
+    """Read what a batch is studying now, if its owner shows it [0052].
+
+    The view publishes only opted-in public batches' newest held topic; a
+    topic that holds a phone number is dropped here, before any page can
+    show it, as listing text with one is refused when typed.
+
+    :param session: A session already reading as the hub reader
+    :param batch_id: The batch
+    :return: The topic and its month, or None
+    """
+    row = session.execute(
+        sa.text(
+            "SELECT topic, held_month FROM hub_public_batch_topic "
+            "WHERE batch_id = :batch"
+        ),
+        {"batch": batch_id},
+    ).one_or_none()
+    if row is None or contains_phone(row.topic):
+        return None
+    return PublicTopic(text=row.topic, month=row.held_month)
+
+
 def _owner_row(session: Session, owner_slug: str) -> Any:
     """Read one published owner by slug.
 
@@ -1153,6 +1178,7 @@ def batch_page(
         reviews=batch_reviews(session, batch.batch_id, locale),
         interest_open=enquirable,
         nearby=_nearby(session, row, list(batch.subject_tags), locale),
+        now_covering=_now_covering(session, batch.batch_id),
     )
 
 

@@ -22,6 +22,7 @@ names agree.
 
 from __future__ import annotations
 
+import datetime as dt
 import functools
 import hashlib
 import json
@@ -44,6 +45,7 @@ from app.hub.public.queries import (
     TIMES_OF_DAY,
     WEEKDAYS,
 )
+from app.hub.public.ratings import month_label
 from app.hub.public.registry import registered_views
 from app.hub.public.settings import (
     MAP_TILES_PATH,
@@ -643,6 +645,14 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         km = f"{half_km // 2}.5" if half_km % 2 else str(half_km // 2)
         return t(key, locale, km=km)
 
+    def month_of(month: dt.date) -> str:
+        """Name a month and its year, never a day [0052].
+
+        :param month: Any day of the month
+        :return: ``Nov 2026``, as review months are named
+        """
+        return month_label(month, locale)
+
     def fee_limit(taka: int) -> str:
         """Name a fee filter's choice: up to that monthly fee [Task 9].
 
@@ -676,6 +686,7 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         "seats_level": seats_level,
         "distance": distance,
         "fee_limit": fee_limit,
+        "month_of": month_of,
     }
 
 

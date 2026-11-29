@@ -390,6 +390,39 @@ describe('BatchListings', () => {
     expect(screen.getByText('Seats not shown publicly')).toBeInTheDocument()
   })
 
+  it('the editor shows what "Now covering" would publish, or why it will not [0052]', async () => {
+    fetchMock.mockResolvedValue(
+      json(200, [
+        batch({
+          batch_id: 'b1',
+          latest_topic: { text: 'Motion in a plane', month: '2026-11-01', has_phone: false },
+        }),
+      ]),
+    )
+    renderScreen(<BatchListings />)
+    await userEvent.click(await screen.findByRole('button', { name: en('web_hub_batch_edit') }))
+    expect(
+      screen.getByText(en('web_hub_batch_topic_would_show', 'Motion in a plane')),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: en('web_hub_batch_show_topic') })).not.toBeChecked()
+  })
+
+  it('says a topic holding a phone number will not be shown', async () => {
+    fetchMock.mockResolvedValue(
+      json(200, [
+        batch({
+          batch_id: 'b1',
+          show_topic: true,
+          latest_topic: { text: 'Call 01711000111', month: '2026-11-01', has_phone: true },
+        }),
+      ]),
+    )
+    renderScreen(<BatchListings />)
+    await userEvent.click(await screen.findByRole('button', { name: en('web_hub_batch_edit') }))
+    expect(screen.getByText(en('web_hub_batch_topic_has_phone'))).toBeInTheDocument()
+    expect(screen.queryByText(/01711000111/)).toBeNull()
+  })
+
   it('wraps a long Bangla batch name instead of truncating it', async () => {
     const name = 'উচ্চতর গণিত ও পদার্থবিজ্ঞান সম্মিলিত প্রস্তুতি ব্যাচ — এসএসসি পরীক্ষার্থীদের জন্য'
     fetchMock.mockResolvedValue(json(200, [batch({ batch_name: name })]))

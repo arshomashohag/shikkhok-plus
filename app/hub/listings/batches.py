@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from app.accounts.phone import contains_phone
 from app.authz.lenses import TeacherLens
 from app.batches.service import BatchNotFound, _owned_batch
 from app.db.models import (
@@ -46,7 +47,9 @@ from app.money import Money
 __all__ = [
     "BatchListingUpdate",
     "BatchListingView",
+    "LatestTopic",
     "hide_for_inactive_batch",
+    "latest_topics",
     "list_for_owner",
     "publish",
     "unpublish",
@@ -91,6 +94,8 @@ class BatchListingUpdate:
     :ivar seat_capacity: How many seats the batch has, 1 to
         :data:`~app.db.models.HUB_MAX_SEATS`
     :ivar seats_free: How many of them are free, 0 to the total
+    :ivar show_topic: Whether the page shows the topic last logged for a
+        held class [0052]
     """
 
     slug: str | None = None
@@ -109,6 +114,7 @@ class BatchListingUpdate:
     show_seats: bool | None = None
     seat_capacity: int | None = None
     seats_free: int | None = None
+    show_topic: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +168,60 @@ def list_for_owner(session: Session, lens: TeacherLens) -> list[BatchListingView
         .order_by(Batch.created_at, Batch.id)
     ).all()
     return [_view(session, batch, listing) for batch, listing in rows]
+
+
+@dataclass(frozen=True, slots=True)
+class LatestTopic:
+    """The topic a batch page would show as "Now covering" [0052].
+
+    :ivar text: The topic, cut to 200 characters as the public view cuts it
+    :ivar month: The first day of the month the class was held in
+    :ivar has_phone: The topic holds a phone number, so no page shows it
+    """
+
+    text: str
+    month: dt.date
+    has_phone: bool
+
+
+def latest_topics(
+    session: Session, batch_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, LatestTopic]:
+    """Read each batch's newest held topic, as its public page would show it.
+
+    The same rule as ``hub_public_batch_topic``, read for the owner whether
+    or not they show it, so the editor can say what turning it on would
+    publish before it is on.
+
+    :param session: The session
+    :param batch_ids: The owner's batches
+    :return: Each batch's topic; a batch with none logged is absent
+    """
+    if not batch_ids:
+        return {}
+    rows = session.execute(
+        sa.text(
+            """
+            SELECT DISTINCT ON (s.batch_id) s.batch_id,
+                   left(btrim(s.topic), 200) AS topic,
+                   date_trunc('month', s.date)::date AS held_month
+            FROM session s
+            WHERE s.batch_id = ANY(:ids)
+              AND s.status = 'held'
+              AND s.topic IS NOT NULL
+              AND btrim(s.topic) <> ''
+              AND s.date <= (now() AT TIME ZONE 'Asia/Dhaka')::date
+            ORDER BY s.batch_id, s.date DESC, s.start_time DESC, s.id
+            """
+        ),
+        {"ids": batch_ids},
+    )
+    return {
+        row.batch_id: LatestTopic(
+            text=row.topic, month=row.held_month, has_phone=contains_phone(row.topic)
+        )
+        for row in rows
+    }
 
 
 def _view(
@@ -346,6 +406,7 @@ def upsert(
             admissions="open",
             status="draft",
             show_seats=False,
+            show_topic=False,
         )
         session.add(listing)
     if changes.show_fee is not None:
@@ -368,6 +429,8 @@ def upsert(
         listing.subject_tags = list(changes.subject_tags)
     if changes.admissions is not None:
         listing.admissions = changes.admissions
+    if changes.show_topic is not None:
+        listing.show_topic = changes.show_topic
     listing.updated_at = dt.datetime.now(tz=dt.UTC)
     # Changing either count stamps when, which the page shows as freshness.
     if (seats.capacity, seats.free) != (listing.seat_capacity, listing.seats_free):

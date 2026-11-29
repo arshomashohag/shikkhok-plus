@@ -3926,6 +3926,8 @@ class BatchListing(Base):
     :ivar show_fee: Whether the fee is shown publicly
     :ivar show_schedule: Whether the weekly timetable is shown publicly
     :ivar show_seats: Whether the seat counts are shown publicly [0048]
+    :ivar show_topic: Whether the batch page shows the topic last logged for
+        a held class, and its month [0052]
     :ivar seat_capacity: How many seats the batch has, as the owner states it
     :ivar seats_free: How many of them are free, as the owner states it
     :ivar seats_updated_at: When the owner last changed either count
@@ -3966,6 +3968,9 @@ class BatchListing(Base):
     )
     show_fee: Mapped[bool] = mapped_column(Boolean, nullable=False)
     show_schedule: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    show_topic: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     show_seats: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )

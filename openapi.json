@@ -2051,7 +2051,7 @@
         "type": "object"
       },
       "BatchListingResponse": {
-        "description": "One of the owner's batches with its listing, if it has one yet.\n\n``status`` is ``draft`` before any listing row exists.\n\n:ivar batch_id: The batch\n:ivar batch_name: Its name in the owner's own records, shown only to the\n    owner; the public page uses ``public_title``\n:ivar subjects: Its subject names\n:ivar status: ``draft``, ``published``, ``hidden`` or ``suspended``\n:ivar slug: The public path segment\n:ivar public_title: The batch's public name\n:ivar description_en: The English description\n:ivar description_bn: The Bangla description\n:ivar syllabus_en: The English syllabus\n:ivar syllabus_bn: The Bangla syllabus\n:ivar class_levels: The class levels taught\n:ivar curriculum: The curriculum\n:ivar subject_tags: Public subject tags\n:ivar mode: How the batch is taught\n:ivar admissions: ``open``, ``waitlist`` or ``closed``\n:ivar show_fee: Whether the fee is public, or None before a listing\n:ivar show_schedule: Whether the timetable is public, or None\n:ivar show_seats: Whether the seat counts are public, or None\n:ivar seat_capacity: How many seats the owner stated, or None\n:ivar seats_free: How many free seats the owner stated, or None\n:ivar seats_updated_at: When the owner last changed either count\n:ivar fee: The batch fee, only while ``show_fee`` is set\n:ivar teacher_names: The teachers the page may name\n:ivar checklist: Each requirement and whether it is met\n:ivar publishable: Whether every requirement is met",
+        "description": "One of the owner's batches with its listing, if it has one yet.\n\n``status`` is ``draft`` before any listing row exists.\n\n:ivar batch_id: The batch\n:ivar batch_name: Its name in the owner's own records, shown only to the\n    owner; the public page uses ``public_title``\n:ivar subjects: Its subject names\n:ivar status: ``draft``, ``published``, ``hidden`` or ``suspended``\n:ivar slug: The public path segment\n:ivar public_title: The batch's public name\n:ivar description_en: The English description\n:ivar description_bn: The Bangla description\n:ivar syllabus_en: The English syllabus\n:ivar syllabus_bn: The Bangla syllabus\n:ivar class_levels: The class levels taught\n:ivar curriculum: The curriculum\n:ivar subject_tags: Public subject tags\n:ivar mode: How the batch is taught\n:ivar admissions: ``open``, ``waitlist`` or ``closed``\n:ivar show_fee: Whether the fee is public, or None before a listing\n:ivar show_schedule: Whether the timetable is public, or None\n:ivar show_seats: Whether the seat counts are public, or None\n:ivar seat_capacity: How many seats the owner stated, or None\n:ivar seats_free: How many free seats the owner stated, or None\n:ivar seats_updated_at: When the owner last changed either count\n:ivar show_topic: Whether the page shows the latest logged topic, or None\n:ivar latest_topic: What the page would show as \"Now covering\", shown\n    to the owner whether or not it is on, or None with nothing logged\n:ivar fee: The batch fee, only while ``show_fee`` is set\n:ivar teacher_names: The teachers the page may name\n:ivar checklist: Each requirement and whether it is met\n:ivar publishable: Whether every requirement is met",
         "properties": {
           "admissions": {
             "anyOf": [
@@ -2162,6 +2162,16 @@
               }
             ]
           },
+          "latest_topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestTopicWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "mode": {
             "anyOf": [
               {
@@ -2260,6 +2270,17 @@
             ],
             "title": "Show Seats"
           },
+          "show_topic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Topic"
+          },
           "slug": {
             "anyOf": [
               {
@@ -2357,7 +2378,7 @@
       },
       "BatchListingUpdateRequest": {
         "additionalProperties": false,
-        "description": "Edit one batch's listing; an omitted field is left alone.\n\nThe first save must carry ``show_fee`` and ``show_schedule``.\n\n:ivar slug: The public path segment, unique per owner\n:ivar public_title: The batch's public name; empty clears it\n:ivar description_en: The English description\n:ivar description_bn: The Bangla description\n:ivar syllabus_en: The English syllabus\n:ivar syllabus_bn: The Bangla syllabus\n:ivar class_levels: The class levels taught\n:ivar curriculum: The curriculum; empty clears it\n:ivar subject_tags: Public subject tags\n:ivar mode: How the batch is taught; empty clears it\n:ivar admissions: ``open``, ``waitlist`` or ``closed``\n:ivar show_fee: Whether the fee is public\n:ivar show_schedule: Whether the weekly timetable is public\n:ivar show_seats: Whether the seat counts are public; needs both counts\n:ivar seat_capacity: How many seats the batch has, as the owner states it\n:ivar seats_free: How many of them are free, as the owner states it",
+        "description": "Edit one batch's listing; an omitted field is left alone.\n\nThe first save must carry ``show_fee`` and ``show_schedule``.\n\n:ivar slug: The public path segment, unique per owner\n:ivar public_title: The batch's public name; empty clears it\n:ivar description_en: The English description\n:ivar description_bn: The Bangla description\n:ivar syllabus_en: The English syllabus\n:ivar syllabus_bn: The Bangla syllabus\n:ivar class_levels: The class levels taught\n:ivar curriculum: The curriculum; empty clears it\n:ivar subject_tags: Public subject tags\n:ivar mode: How the batch is taught; empty clears it\n:ivar admissions: ``open``, ``waitlist`` or ``closed``\n:ivar show_fee: Whether the fee is public\n:ivar show_schedule: Whether the weekly timetable is public\n:ivar show_seats: Whether the seat counts are public; needs both counts\n:ivar seat_capacity: How many seats the batch has, as the owner states it\n:ivar seats_free: How many of them are free, as the owner states it\n:ivar show_topic: Whether the page shows the topic last logged for a\n    held class, and its month [0052]",
         "properties": {
           "admissions": {
             "anyOf": [
@@ -2546,6 +2567,17 @@
               }
             ],
             "title": "Show Seats"
+          },
+          "show_topic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Topic"
           },
           "slug": {
             "anyOf": [
@@ -6645,6 +6677,31 @@
           "total_marks"
         ],
         "title": "LastResultResponse",
+        "type": "object"
+      },
+      "LatestTopicWire": {
+        "description": "What \"Now covering\" would show for a batch [0052].\n\n:ivar text: The topic last logged for a held class, as the page cuts it\n:ivar month: The first day of the month that class was held in\n:ivar has_phone: The topic holds a phone number, so no page shows it",
+        "properties": {
+          "has_phone": {
+            "title": "Has Phone",
+            "type": "boolean"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "has_phone",
+          "month",
+          "text"
+        ],
+        "title": "LatestTopicWire",
         "type": "object"
       },
       "LensEntry": {

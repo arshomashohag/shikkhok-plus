@@ -157,6 +157,21 @@ class PublicSlot(BaseModel):
     end: str
 
 
+class PublicTopic(BaseModel):
+    """What a batch is studying now, as its owner chose to show [0052].
+
+    The topic last logged for a held class, and the month -- never the day.
+
+    :ivar text: The topic, at most 200 characters
+    :ivar month: The first day of the month the class was held in
+    """
+
+    model_config = _FROZEN
+
+    text: str
+    month: dt.date
+
+
 class PublicSeats(BaseModel):
     """A batch's seats, as its owner typed them and chose to show them.
 
@@ -360,6 +375,9 @@ class HubBatchPage(BaseModel):
         [0049]: join requests are switched on and the owner accepts them,
         whatever the batch's admissions, since a full batch is when a
         family's interest matters most
+    :ivar now_covering: The topic last logged for a held class, when the
+        owner shows it [0052]; None otherwise, and for a topic holding a
+        phone number
     :ivar nearby: Up to three other owners' batches teaching one of this
         batch's subjects, nearest first by the owners' places, else in the
         same area, then the same district [Task 10]; each owner card's
@@ -377,6 +395,7 @@ class HubBatchPage(BaseModel):
     reviews: list[HubReview] = []
     interest_open: bool = False
     nearby: list[HubBatchResult] = []
+    now_covering: PublicTopic | None = None
 
 
 class AreaOption(BaseModel):

@@ -198,6 +198,11 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "distance_about": {"en": "about {km} km away", "bn": "প্রায় {km} কিমি দূরে"},
     "batch_by": {"en": "by {name}", "bn": "{name}"},
     "nearby_heading": {"en": "Other batches nearby", "bn": "কাছাকাছি অন্য ব্যাচ"},
+    "now_covering_heading": {"en": "Now covering", "bn": "এখন পড়ানো হচ্ছে"},
+    "now_covering_note": {
+        "en": "From the teacher's class records, {month}.",
+        "bn": "শিক্ষকের ক্লাসের রেকর্ড থেকে, {month}।",
+    },
     "distance_from_here": {
         "en": "about {km} km from this batch",
         "bn": "এই ব্যাচ থেকে প্রায় {km} কিমি",
