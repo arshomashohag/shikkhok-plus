@@ -75,7 +75,6 @@ locals {
   # distribution uses: nginx requires the origin secret on every request,
   # so this second door must present it too.
   hub_origin_id     = "shikkhokplus-hub-api"
-  hub_query_strings = ["q", "district", "upazila", "subject", "level", "page", "sort", "day", "time", "fee", "show", "near", "km"]
   # The hub's photo bucket (modules/media), read through OAC at /m/*.
   media_origin_id = "shikkhokplus-media"
 }
@@ -267,9 +266,17 @@ resource "aws_cloudfront_function" "hub_query" {
 # header that asks for more. default_ttl applies only to a response with
 # no Cache-Control, which the hub never sends.
 #
-# Only the thirteen allowed query strings are in the key, and hub-query.js has
-# already refused everything else and collapsed repeats, so the key space
-# is bounded. No header and no cookie is in the key: in particular
+# **Every query string is in the key ("all"), and hub-query.js is what
+# bounds them.** It runs on viewer request, before the key is computed: a
+# key outside its thirteen is refused with a 400 and never reaches the
+# cache, and the rest are normalised (repeats collapsed, `day` joined in
+# week order, `near` rounded to two decimals), so the key space is what it
+# was under a named list. A named list cannot carry thirteen: CloudFront
+# allows at most ten query strings in a cache or origin request policy
+# (TooManyQueryStringsInCachePolicy), which the deploy of [Task 9] hit.
+# tests/gates/test_hub_query_keys_agree.py holds the function to the
+# origin's keys, and asserts the function is attached to both /hub
+# behaviours, since without it "all" would let any key into the cache. No header and no cookie is in the key: in particular
 # CloudFront-Viewer-Address, which the origin policy forwards for the
 # per-IP rate limit, must stay out of it or every client would get a
 # private cache.
@@ -291,17 +298,15 @@ resource "aws_cloudfront_cache_policy" "hub" {
       header_behavior = "none"
     }
     query_strings_config {
-      query_string_behavior = "whitelist"
-      query_strings {
-        items = local.hub_query_strings
-      }
+      query_string_behavior = "all"
     }
   }
 }
 
 # What the origin receives beyond the cache key: the viewer's address (a
 # CloudFront-generated header, so it must be named here to be forwarded)
-# and the same query strings. No cookie, no Authorization. The origin keys
+# and every query string hub-query.js let through, which is the same set
+# as the cache key. No cookie, no Authorization. The origin keys
 # its 120/minute per-IP rate limit on CloudFront-Viewer-Address.
 resource "aws_cloudfront_origin_request_policy" "hub" {
   name    = "${var.name_prefix}-site-hub"
@@ -317,10 +322,7 @@ resource "aws_cloudfront_origin_request_policy" "hub" {
     }
   }
   query_strings_config {
-    query_string_behavior = "whitelist"
-    query_strings {
-      items = local.hub_query_strings
-    }
+    query_string_behavior = "all"
   }
 }
 

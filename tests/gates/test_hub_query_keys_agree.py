@@ -1,17 +1,19 @@
-"""The edge, the CDN and the origin read the same thirteen query keys.
+"""The edge and the origin read the same thirteen query keys.
 
-Three lists name the public hub's query keys and must never drift apart:
+Two lists name the public hub's query keys and must never drift apart:
 
 * ``ALLOWED`` in ``infra/modules/site/functions/hub-query.js``, which
   refuses any other key with a 400 at the edge;
-* ``hub_query_strings`` in ``infra/modules/site/main.tf``, which puts
-  exactly those keys in the cache key and forwards them to the origin;
 * :data:`app.hub.public.routes.QUERY_KEYS`, the keys the origin reads.
 
-A key in the edge list but not the cache policy would be accepted and then
-dropped, so every value of it shared one cache entry; a key in the origin
-list but not the edge's would be refused before the origin saw it. The
-count is asserted because three comments state it ("thirteen").
+The cache and origin request policies take **every** query string the
+function lets through (``query_string_behavior = "all"``): CloudFront
+allows at most ten in a named list, and there are thirteen. So the
+function is the edge's only allowlist, and this gate asserts that it is
+attached to both ``/hub`` behaviours on viewer request -- without it,
+"all" would let any key into the cache. A key in the origin list but not
+the edge's would be refused before the origin saw it. The count is
+asserted because the comments state it ("thirteen").
 """
 
 from __future__ import annotations
@@ -59,23 +61,57 @@ def _edge_lowercased() -> list[str]:
     return _list_literal(FUNCTION.read_text(), r"var LOWERCASED = \[([^\]]*)\];")
 
 
-def _cdn_keys() -> list[str]:
-    """Read ``hub_query_strings`` from the site module's locals.
+def _resource(kind: str, name: str) -> str:
+    """Read one resource block of the site module.
 
-    :return: The keys
+    :param kind: The resource type
+    :param name: The resource name
+    :return: The block's text, up to the next top-level resource
     """
-    return _list_literal(
-        SITE_MODULE.read_text(), r"hub_query_strings\s*=\s*\[([^\]]*)\]"
-    )
+    text = SITE_MODULE.read_text()
+    start = text.index(f'resource "{kind}" "{name}"')
+    following = text.find("\nresource ", start + 1)
+    return text[start : following if following != -1 else len(text)]
 
 
 def test_edge_and_origin_query_keys_agree() -> None:
-    """``ALLOWED`` == ``hub_query_strings`` == ``QUERY_KEYS``, in one order."""
-    edge, cdn, origin = _edge_keys(), _cdn_keys(), list(QUERY_KEYS)
+    """``ALLOWED`` == ``QUERY_KEYS``, in one order."""
+    edge, origin = _edge_keys(), list(QUERY_KEYS)
 
-    assert edge == cdn == origin
+    assert edge == origin
     assert len(set(origin)) == len(origin) == KEY_COUNT
     assert "sort" in origin
+
+
+def test_both_policies_take_what_the_function_lets_through() -> None:
+    """No named list, which CloudFront caps at ten; "all" in both policies."""
+    for kind in (
+        "aws_cloudfront_cache_policy",
+        "aws_cloudfront_origin_request_policy",
+    ):
+        block = _resource(kind, "hub")
+        assert re.search(r'query_string_behavior\s*=\s*"all"', block), kind
+        assert "whitelist" not in block.split("query_strings_config", 1)[1], kind
+    assert "hub_query_strings" not in SITE_MODULE.read_text()
+
+
+def test_the_function_guards_both_hub_behaviours() -> None:
+    """Every /hub behaviour runs hub-query.js on viewer request."""
+    block = _resource("aws_cloudfront_distribution", "site")
+    behaviours = re.search(
+        r'dynamic "ordered_cache_behavior" \{\s*for_each = \[([^\]]*)\](.*?)\n  \}',
+        block,
+        re.S,
+    )
+    assert behaviours is not None
+    assert re.findall(r'"([^"]+)"', behaviours.group(1)) == ["/hub", "/hub/*"]
+    body = behaviours.group(2)
+    assert "aws_cloudfront_cache_policy.hub.id" in body
+    assert re.search(
+        r'function_association \{\s*event_type\s*=\s*"viewer-request"\s*'
+        r"function_arn\s*=\s*aws_cloudfront_function\.hub_query\.arn",
+        body,
+    )
 
 
 def test_edge_lowercases_only_allowed_keys() -> None:

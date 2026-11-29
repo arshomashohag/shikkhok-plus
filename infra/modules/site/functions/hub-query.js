@@ -32,8 +32,10 @@
 // Everything else passes through untouched. cloudfront-js-2.0 runtime:
 // `value` is the first value of a key and `multiValue` lists all of them
 // when it repeats. Tested by hub-query.test.mjs beside it
-// (`make infra-functions`). The origin (app/hub/public/routes.py QUERY_KEYS)
-// and the cache policy (hub_query_strings in ../main.tf) name the same
+// (`make infra-functions`). This function is the only allowlist at the
+// edge: the cache and origin request policies take every query string it
+// lets through (../main.tf, "all"), since a named list there holds at most
+// ten. The origin (app/hub/public/routes.py QUERY_KEYS) reads the same
 // thirteen keys; tests/gates/test_hub_query_keys_agree.py holds them together.
 var ALLOWED = ['q', 'district', 'upazila', 'subject', 'level', 'page', 'sort', 'day', 'time', 'fee', 'show', 'near', 'km'];
 var LOWERCASED = ['subject', 'level', 'sort', 'day', 'time', 'fee', 'show', 'near', 'km'];
