@@ -57,7 +57,7 @@ describe('My join requests', () => {
       'guardian',
     )
     const { unmount } = renderRoutes(ROUTES, '/more')
-    expect(await screen.findByText(en('more_log_out'))).toBeInTheDocument()
+    expect(await screen.findByText(en('web_more_sign_out'))).toBeInTheDocument()
     await waitFor(() => expect(empty.some((c) => c.url.endsWith(MINE))).toBe(true))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(screen.queryByText('My join requests')).toBeNull()

@@ -15,6 +15,7 @@ import {
   mapInbox,
   emailMatches,
   numberMatches,
+  profileProblems,
   profileUpdate,
   shownAddress,
   targetFor,
@@ -289,7 +290,9 @@ describe('profile', () => {
     expect(isComplete({ house: ' ', road: 'R', city: 'D', postcode: '1205' })).toBe(false)
   })
 
-  it('sends a blank name as null, and the address only when complete', () => {
+  // Changed by the v2 client decision (address optional): each filled part
+  // is sent on its own, and a blank part is left as it is (null).
+  it('sends a blank name as null, and each filled address part on its own', () => {
     expect(profileUpdate('  ', { house: ' 12 ', road: 'R', city: 'D', postcode: '১২০৫' })).toEqual({
       self_name: null,
       address_house: '12',
@@ -297,15 +300,21 @@ describe('profile', () => {
       address_city: 'D',
       address_postcode: '1205',
     })
-    expect(profileUpdate('Rokeya', { house: '12', road: '', city: 'D', postcode: '1205' })).toEqual(
-      {
-        self_name: 'Rokeya',
-        address_house: null,
-        address_road: null,
-        address_city: null,
-        address_postcode: null,
-      },
-    )
+    expect(profileUpdate('Rokeya', { house: '12', road: '', city: 'D', postcode: '' })).toEqual({
+      self_name: 'Rokeya',
+      address_house: '12',
+      address_road: null,
+      address_city: 'D',
+      address_postcode: null,
+    })
+  })
+
+  it('stops a save only for an empty name or a typed postcode that is not 4 digits', () => {
+    const blank = { house: '', road: '', city: '', postcode: '' }
+    expect(profileProblems('Rokeya', blank)).toEqual([])
+    expect(profileProblems(' ', blank)).toEqual(['name'])
+    expect(profileProblems('Rokeya', { ...blank, postcode: '12' })).toEqual(['postcode'])
+    expect(profileProblems('Rokeya', { ...blank, postcode: '১২০৫' })).toEqual([])
   })
 })
 

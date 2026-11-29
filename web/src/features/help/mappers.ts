@@ -14,10 +14,14 @@ export const STATUS_KEY: Record<HelpStatus, string> = {
   closed: 'help_status_closed',
 }
 
-/** The chip style for each status: waiting, answered, done. */
+/**
+ * The chip style for each status: waiting, answered, done. Never a
+ * payment colour [v2]: "With support" is not "Verifying", and "Answered"
+ * is not "Paid".
+ */
 export const STATUS_CHIP: Record<HelpStatus, string> = {
-  open: 'chip-verifying',
-  answered: 'chip-paid',
+  open: 'chip-ticket-open',
+  answered: 'chip-recommended',
   closed: 'chip-neutral',
 }
 

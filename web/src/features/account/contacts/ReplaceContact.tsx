@@ -5,9 +5,11 @@
  * Entering → Sending → AwaitingCode → Checking → Replaced. The new value
  * and the current password go to `POST /v1/me/contact`; a code goes to
  * the new value, and the old one is removed only once that code comes
- * back. The password is dropped as soon as the code request succeeds, so
- * a new code needs it again: Resend and Change return to the entry step
- * with the new value kept, as on Android.
+ * back. **"Send a new code" really resends** [v2]: the password is held
+ * in this screen's memory while the code step is open (never stored, and
+ * gone once the number is replaced or the screen is left), so a new code
+ * does not ask for it again. Change returns to the entry step with the
+ * new value kept and the password cleared.
  *
  * Refusals of the request stay on the entry step, each where it belongs;
  * refusals of the code stay on the code step (`CodeEntry`). Every rule is
@@ -78,6 +80,9 @@ export function ReplaceContact({ kind }: { kind: ContactKind }) {
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   /** The request last sent, for Retry after no connection; dropped once it succeeds. */
   const sent = useRef<{ identifier: Identifier; password: string } | null>(null)
+  /** The password the code was asked with, for a real resend; memory only. */
+  const held = useRef<string | null>(null)
+  const [resent, setResent] = useState(false)
   const phone = kind === 'phone'
 
   async function request(identifier: Identifier, withPassword: string) {
@@ -86,9 +91,11 @@ export function ReplaceContact({ kind }: { kind: ContactKind }) {
     setRefusal(null)
     try {
       await requestContactCode(identifier, withPassword)
-      // The password has done its job: it is not kept for the code step.
+      // Held for "Send a new code" only; the field itself is cleared.
+      held.current = withPassword
       sent.current = null
       setPassword('')
+      setResent(false)
       setSentTo(identifier)
     } catch (e) {
       const routed = replaceRefusal(e, failure(e))
@@ -121,6 +128,7 @@ export function ReplaceContact({ kind }: { kind: ContactKind }) {
 
   async function verify(identifier: Identifier, code: string) {
     await verifyContact(identifier, code)
+    held.current = null
     refresh()
     const state: SettingsNotice = {
       notice: t(phone ? 'contacts_replaced_phone' : 'contacts_replaced_email'),
@@ -128,10 +136,18 @@ export function ReplaceContact({ kind }: { kind: ContactKind }) {
     navigate(securityPaths.contacts(), { replace: true, state })
   }
 
-  /** Back to the entry step, the new value kept; a new code needs the password. */
+  /** Back to the entry step, the new value kept; a new code then needs the password. */
   function change() {
+    held.current = null
     setSentTo(null)
     setRefusal(null)
+  }
+
+  /** A real resend to the same new value, with the password already given. */
+  async function resend(identifier: Identifier) {
+    setResent(false)
+    await requestContactCode(identifier, held.current ?? undefined)
+    setResent(true)
   }
 
   const title = t(phone ? 'contacts_replace_phone_title' : 'contacts_replace_email_title')
@@ -145,7 +161,12 @@ export function ReplaceContact({ kind }: { kind: ContactKind }) {
             {t(phone ? 'contacts_code_sent_new_phone' : 'contacts_code_sent_new_email')}{' '}
             <strong>{shownIdentifier(sentTo)}</strong>
           </p>
-          <CodeEntry verify={(code) => verify(sentTo, code)} resend={async () => change()}>
+          {resent ? (
+            <p className="meta" role="status">
+              {t('web_contacts_resent', shownIdentifier(sentTo))}
+            </p>
+          ) : null}
+          <CodeEntry verify={(code) => verify(sentTo, code)} resend={() => resend(sentTo)}>
             <button type="button" className="btn btn-text" onClick={change}>
               {t('auth_change')}
             </button>

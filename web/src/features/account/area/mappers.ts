@@ -480,22 +480,36 @@ export function shownAddress(me: Schemas['MeResponse']): string | null {
 }
 
 /**
- * The PATCH body, as `ProfileViewModel.save` and `HttpProfileRepository`
- * build it: a blank name is sent as null (left as it is), and the address
- * only when it is complete.
+ * The PATCH body. **The address is optional** [v2, client decision]:
+ * each part is sent when it is filled in and left as it is (null) when
+ * blank, so a name can be saved with no address at all. The server
+ * accepts a part on its own and refuses a blank one, so a saved part can
+ * be corrected but not removed from here (a backend dependency, named on
+ * the screen). A blank name is likewise null.
  */
 export function profileUpdate(
   selfName: string,
   address: PostalAddress,
 ): Schemas['ProfileUpdateRequest'] {
-  const complete = isComplete(address)
+  const part = (v: string) => v.trim() || null
+  const postcode = address.postcode.trim()
   return {
     self_name: selfName.trim() || null,
-    address_house: complete ? address.house.trim() : null,
-    address_road: complete ? address.road.trim() : null,
-    address_city: complete ? address.city.trim() : null,
-    address_postcode: complete ? toLatinDigits(address.postcode.trim()) : null,
+    address_house: part(address.house),
+    address_road: part(address.road),
+    address_city: part(address.city),
+    address_postcode: postcode ? toLatinDigits(postcode) : null,
   }
+}
+
+export type ProfileProblem = 'name' | 'postcode'
+
+/** What stops a save: an empty name, or a postcode that is typed but not 4 digits. */
+export function profileProblems(selfName: string, address: PostalAddress): ProfileProblem[] {
+  const out: ProfileProblem[] = []
+  if (selfName.trim() === '') out.push('name')
+  if (address.postcode.trim() !== '' && !postcodeIsValid(address.postcode)) out.push('postcode')
+  return out
 }
 
 // --------------------------------------------------------------- deletion

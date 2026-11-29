@@ -28,7 +28,8 @@ import {
   type CopyLabels,
 } from '../../../ui/authenticator'
 import { sixDigits } from '../../../core/codes'
-import { ErrorCard, Loading, TopBar } from '../../../ui/components'
+import { ConfirmSheet, ErrorCard, Loading, TopBar } from '../../../ui/components'
+import { useLeaveGuard } from '../../../ui/leaveGuard'
 import { ShieldIcon, WarningIcon } from '../../../ui/icons'
 import { beginSetup, confirmSetup, renewCodes, turnOff, type Proof } from './api'
 import type { TwoStepEntry } from './paths'
@@ -63,6 +64,10 @@ export function TwoStep() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const autoStarted = useRef(false)
+  // Codes shown once: leaving through the app's own links or Back asks
+  // first, as a reload or a closed tab already did [v2].
+  const guard = useLeaveGuard(flow.kind === 'codes')
+  const back = '/settings'
 
   // Every answer reaches the More entry and the home prompt too.
   const status = resource.state === 'loaded' ? resource.data : null
@@ -103,14 +108,14 @@ export function TwoStep() {
   if (resource.state === 'loading')
     return (
       <>
-        <TopBar title={title} back="/more" />
+        <TopBar title={title} back={back} />
         <Loading rows={2} />
       </>
     )
   if (resource.state === 'failed')
     return (
       <>
-        <TopBar title={title} back="/more" />
+        <TopBar title={title} back={back} />
         <ErrorCard title={t('error_unexpected')} error={resource.error} onRetry={reload} />
       </>
     )
@@ -191,8 +196,18 @@ export function TwoStep() {
 
   return (
     <>
-      <TopBar title={title} back="/more" />
+      <TopBar title={title} back={back} onBack={() => guard.ask(() => navigate(back))} />
       {body}
+      {guard.asking ? (
+        <ConfirmSheet
+          title={t('web_mfa_leave_title')}
+          body={t('web_mfa_leave_body')}
+          confirmLabel={t('web_mfa_leave_confirm')}
+          cancelLabel={t('web_mfa_leave_stay')}
+          onConfirm={guard.confirm}
+          onCancel={guard.cancel}
+        />
+      ) : null}
     </>
   )
 }
@@ -413,6 +428,15 @@ function CodesStep({
       </div>
       <p className="meta">{t('web_mfa_codes_where')}</p>
       <RecoveryCodeList codes={codes} label={t('web_mfa_codes_label')} copy={copy} />
+      <div className="button-row">
+        <a
+          className="btn btn-outline"
+          download="shikkhokplus-recovery-codes.txt"
+          href={`data:text/plain;charset=utf-8,${encodeURIComponent(codes.join('\n') + '\n')}`}
+        >
+          {t('web_mfa_codes_download')}
+        </a>
+      </div>
       <div className="button-row">
         <button type="button" className="btn btn-primary btn-money" onClick={onSaved}>
           {t('web_mfa_codes_saved')}

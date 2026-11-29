@@ -9,6 +9,8 @@ import { clearTokens } from '../../../api/tokens'
 import { json } from '../../../test/render'
 import { mockSignedIn, renderRoutes, type Call } from '../../../test/signedIn'
 import { More } from '../More'
+import { Settings } from '../Settings'
+import { PrefsProvider } from '../../../core/prefs'
 import { AccountEntries } from './AccountEntries'
 import { MfaPrompt, PROMPT_DISMISSED_KEY } from './MfaPrompt'
 import { securityRoutes } from './index'
@@ -123,6 +125,34 @@ describe('two-step verification settings', () => {
     const after = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(after)
     expect(after.defaultPrevented).toBe(false)
+  })
+
+  it('asks before leaving the codes by the app’s Back, and offers them as a file', async () => {
+    status = { ...ON }
+    serve()
+    renderRoutes(
+      [...securityRoutes, { path: '/settings', element: <p>settings here</p> }],
+      SETTINGS,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'New recovery codes' }))
+    await userEvent.type(screen.getByLabelText('Authenticator code'), '135790')
+    await userEvent.click(screen.getByRole('button', { name: 'Get new codes' }))
+    await screen.findByRole('list', { name: 'Recovery codes' })
+    expect(screen.getByRole('link', { name: 'Download .txt' })).toHaveAttribute(
+      'download',
+      'shikkhokplus-recovery-codes.txt',
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(
+      await screen.findByRole('dialog', { name: 'Leave without saving the codes?' }),
+    ).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Stay and save' }))
+    expect(screen.getByRole('list', { name: 'Recovery codes' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave anyway' }))
+    expect(await screen.findByText('settings here')).toBeInTheDocument()
   })
 
   it('copies the codes, and says so when the browser will not', async () => {
@@ -244,10 +274,24 @@ describe('the More entry', () => {
     expect(entry).toHaveAttribute('href', SETTINGS)
   })
 
+  // v2: a family account's two-step entry is in Settings › Sign-in & security.
   it('has no label for a student, for whom it is not recommended', async () => {
     status = { ...OFF, recommended: false }
     serve('student')
-    renderRoutes(routes, '/more')
+    renderRoutes(
+      [
+        {
+          path: '/settings',
+          element: (
+            <PrefsProvider>
+              <Settings />
+            </PrefsProvider>
+          ),
+        },
+        ...securityRoutes,
+      ],
+      '/settings',
+    )
     const entry = await screen.findByRole('link', { name: /Two-step verification/ })
     await waitFor(() => expect(entry).toHaveTextContent('Off'))
     expect(entry).not.toHaveTextContent('Recommended')
