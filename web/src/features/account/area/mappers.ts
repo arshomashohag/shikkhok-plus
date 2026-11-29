@@ -491,14 +491,16 @@ export function profileUpdate(
   selfName: string,
   address: PostalAddress,
 ): Schemas['ProfileUpdateRequest'] {
-  const part = (v: string) => v.trim() || null
+  // The form shows the whole address, so an empty part is sent as "",
+  // which removes it: the address is optional for every role [0054].
+  const part = (v: string) => v.trim()
   const postcode = address.postcode.trim()
   return {
     self_name: selfName.trim() || null,
     address_house: part(address.house),
     address_road: part(address.road),
     address_city: part(address.city),
-    address_postcode: postcode ? toLatinDigits(postcode) : null,
+    address_postcode: postcode ? toLatinDigits(postcode) : '',
   }
 }
 

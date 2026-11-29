@@ -11067,7 +11067,7 @@
       },
       "ProfileUpdateRequest": {
         "additionalProperties": false,
-        "description": "What a person may change about themselves.\n\n**Name and address only.** A profile write cannot touch the phone\nnumber, which is the login and changes only through the OTP path,\nand it cannot touch a lens: a role is computed per request from\nowned batches and enrollments and has no stored field to set\n[TC-11, D-2].\n\nBoth are optional and omitting one leaves it unchanged, so the app\ncan save a single edited field without resending the other.\n\nEach address part, when sent, must be filled in: an address is\nrequired (decided 2026-11-05), so a part can be corrected but not\nblanked.\n\n:ivar self_name: The new name, or None to leave it alone\n:ivar address: The free-text address, for an app older than the four\n    parts, or None to leave it alone\n:ivar address_house: The new house or flat, or None to leave it alone\n:ivar address_road: The new road or area, or None to leave it alone\n:ivar address_city: The new city or district, or None to leave it alone\n:ivar address_postcode: The new postcode, or None to leave it alone",
+        "description": "What a person may change about themselves.\n\n**Name and address only.** A profile write cannot touch the phone\nnumber, which is the login and changes only through the OTP path,\nand it cannot touch a lens: a role is computed per request from\nowned batches and enrollments and has no stored field to set\n[TC-11, D-2].\n\nBoth are optional and omitting one leaves it unchanged, so the app\ncan save a single edited field without resending the other.\n\nEach address part is optional (owner decision 2026-11-29): a part\nsent as text is validated and stored, a part sent as an empty string\n``\"\"`` is removed, and a part left out is left alone. Spaces are not\na part and are refused, as before.\n\n:ivar self_name: The new name, or None to leave it alone\n:ivar address: The free-text address, for an app older than the four\n    parts, or None to leave it alone\n:ivar address_house: The new house or flat, or None to leave it alone\n:ivar address_road: The new road or area, or None to leave it alone\n:ivar address_city: The new city or district, or None to leave it alone\n:ivar address_postcode: The new postcode, or None to leave it alone",
         "properties": {
           "address": {
             "anyOf": [
@@ -11090,6 +11090,10 @@
                 "type": "string"
               },
               {
+                "const": "",
+                "type": "string"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -11101,6 +11105,10 @@
                 "description": "House or flat number.",
                 "maxLength": 60,
                 "minLength": 1,
+                "type": "string"
+              },
+              {
+                "const": "",
                 "type": "string"
               },
               {
@@ -11116,6 +11124,10 @@
                 "type": "string"
               },
               {
+                "const": "",
+                "type": "string"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -11127,6 +11139,10 @@
                 "description": "Road number or name, and area.",
                 "maxLength": 120,
                 "minLength": 1,
+                "type": "string"
+              },
+              {
+                "const": "",
                 "type": "string"
               },
               {

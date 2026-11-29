@@ -20,7 +20,7 @@ shape that gate exists to catch.
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
@@ -129,9 +129,10 @@ class ProfileUpdateRequest(BaseModel):
     Both are optional and omitting one leaves it unchanged, so the app
     can save a single edited field without resending the other.
 
-    Each address part, when sent, must be filled in: an address is
-    required (decided 2026-11-05), so a part can be corrected but not
-    blanked.
+    Each address part is optional (owner decision 2026-11-29): a part
+    sent as text is validated and stored, a part sent as an empty string
+    ``""`` is removed, and a part left out is left alone. Spaces are not
+    a part and are refused, as before.
 
     :ivar self_name: The new name, or None to leave it alone
     :ivar address: The free-text address, for an app older than the four
@@ -146,10 +147,10 @@ class ProfileUpdateRequest(BaseModel):
 
     self_name: str | None = Field(default=None, max_length=200)
     address: str | None = Field(default=None, max_length=500)
-    address_house: HouseField | None = None
-    address_road: RoadField | None = None
-    address_city: CityField | None = None
-    address_postcode: PostcodeField | None = None
+    address_house: HouseField | Literal[""] | None = None
+    address_road: RoadField | Literal[""] | None = None
+    address_city: CityField | Literal[""] | None = None
+    address_postcode: PostcodeField | Literal[""] | None = None
 
 
 def _entries(summary: LensSummary) -> list[LensEntry]:
@@ -277,14 +278,15 @@ def update_me(
         profile.self_name = body.self_name
     if body.address is not None:
         profile.address = body.address
+    # An empty string removes a part: the address is optional [0054].
     if body.address_house is not None:
-        profile.address_house = body.address_house
+        profile.address_house = body.address_house or None
     if body.address_road is not None:
-        profile.address_road = body.address_road
+        profile.address_road = body.address_road or None
     if body.address_city is not None:
-        profile.address_city = body.address_city
+        profile.address_city = body.address_city or None
     if body.address_postcode is not None:
-        profile.address_postcode = body.address_postcode
+        profile.address_postcode = body.address_postcode or None
 
     session.commit()
 

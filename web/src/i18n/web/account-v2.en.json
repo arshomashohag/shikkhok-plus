@@ -18,7 +18,6 @@
   "web_settings_security": "SIGN-IN & SECURITY",
   "web_settings_profile_sub": "Your name and address",
   "web_profile_need_name": "Enter your name",
-  "web_profile_part_kept": "This stays as saved: a saved part can be corrected here but not removed yet.",
   "web_profile_problems": "Fix this to save:",
   "web_profile_only_name": "Only your name is needed. The address is optional.",
   "web_profile_name_required": "Full name · Required",

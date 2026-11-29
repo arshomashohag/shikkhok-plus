@@ -451,10 +451,10 @@ describe('Edit profile', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Save profile' }))
     await waitFor(() => expect(screen.getByText('Saved.')).toBeInTheDocument())
     expect(calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({
-      address_house: null,
-      address_road: null,
-      address_city: null,
-      address_postcode: null,
+      address_house: '',
+      address_road: '',
+      address_city: '',
+      address_postcode: '',
     })
   })
 

@@ -292,7 +292,7 @@ describe('profile', () => {
 
   // Changed by the v2 client decision (address optional): each filled part
   // is sent on its own, and a blank part is left as it is (null).
-  it('sends a blank name as null, and each filled address part on its own', () => {
+  it('sends a blank name as null, and an emptied address part as "" so it is removed', () => {
     expect(profileUpdate('  ', { house: ' 12 ', road: 'R', city: 'D', postcode: '১২০৫' })).toEqual({
       self_name: null,
       address_house: '12',
@@ -303,9 +303,9 @@ describe('profile', () => {
     expect(profileUpdate('Rokeya', { house: '12', road: '', city: 'D', postcode: '' })).toEqual({
       self_name: 'Rokeya',
       address_house: '12',
-      address_road: null,
+      address_road: '',
       address_city: 'D',
-      address_postcode: null,
+      address_postcode: '',
     })
   })
 

@@ -112,12 +112,9 @@ function ProfileForm({ me }: { me: Me }) {
     help?: string,
   ) => {
     const err = f === 'postcode' && visible.includes('postcode') ? t(PROBLEM_KEY.postcode) : null
-    // A saved part can be corrected but not removed: the server refuses a blank part.
-    const kept = initialAddress[f].trim() !== '' && address[f].trim() === ''
     const describedBy =
-      [err ? `pf-${f}-error` : null, help || kept ? `pf-${f}-help` : null]
-        .filter(Boolean)
-        .join(' ') || undefined
+      [err ? `pf-${f}-error` : null, help ? `pf-${f}-help` : null].filter(Boolean).join(' ') ||
+      undefined
     return (
       <div className="field">
         <label htmlFor={`pf-${f}`}>{label}</label>
@@ -134,9 +131,9 @@ function ProfileForm({ me }: { me: Me }) {
             {err}
           </span>
         ) : null}
-        {help || kept ? (
+        {help ? (
           <span id={`pf-${f}-help`} className="help">
-            {kept ? t('web_profile_part_kept') : help}
+            {help}
           </span>
         ) : null}
       </div>

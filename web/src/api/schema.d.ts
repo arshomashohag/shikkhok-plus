@@ -11916,9 +11916,10 @@ export interface components {
      *     Both are optional and omitting one leaves it unchanged, so the app
      *     can save a single edited field without resending the other.
      *
-     *     Each address part, when sent, must be filled in: an address is
-     *     required (decided 2026-11-05), so a part can be corrected but not
-     *     blanked.
+     *     Each address part is optional (owner decision 2026-11-29): a part
+     *     sent as text is validated and stored, a part sent as an empty string
+     *     ``""`` is removed, and a part left out is left alone. Spaces are not
+     *     a part and are refused, as before.
      *
      *     :ivar self_name: The new name, or None to leave it alone
      *     :ivar address: The free-text address, for an app older than the four
@@ -11932,13 +11933,13 @@ export interface components {
       /** Address */
       address?: string | null
       /** Address City */
-      address_city?: string | null
+      address_city?: string | '' | null
       /** Address House */
-      address_house?: string | null
+      address_house?: string | '' | null
       /** Address Postcode */
-      address_postcode?: string | null
+      address_postcode?: string | '' | null
       /** Address Road */
-      address_road?: string | null
+      address_road?: string | '' | null
       /** Self Name */
       self_name?: string | null
     }

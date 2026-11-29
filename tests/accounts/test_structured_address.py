@@ -7,7 +7,8 @@ with any part, or the whole address, left out and stores exactly what
 was given on the person's own profile. A part that is given is still
 validated: spaces are not a part and a postcode is four digits, Bangla
 digits being the same postcode. The owner reads the parts back from
-``/v1/me``. And a part can be corrected but never blanked.
+``/v1/me``. And a part can be corrected, or removed with an empty
+string, but never set to spaces.
 """
 
 from __future__ import annotations
@@ -202,21 +203,44 @@ def test_the_owner_reads_and_corrects_the_parts(
     assert read["address_postcode"] == "1205"
 
 
-@pytest.mark.parametrize("blank", PARTS)
-def test_a_part_can_be_corrected_but_not_blanked(
-    client: TestClient, owner_session: Session, blank: str
+@pytest.mark.parametrize("part", PARTS)
+def test_an_empty_string_removes_a_part(
+    client: TestClient, owner_session: Session, part: str
 ) -> None:
-    """An edit corrects a part; an empty string is refused, not stored.
+    """The address is optional, so a saved part can be removed.
 
     :param client: A client against the restricted engine
     :param owner_session: A session able to arrange fixture data
-    :param blank: The part sent as an empty string
+    :param part: The part sent as an empty string
+    :return: None
+    """
+    account = make_account(owner_session)
+    headers = auth_header(owner_session, account)
+    client.patch("/v1/me", json=ADDRESS, headers=headers)
+
+    response = client.patch("/v1/me", json={part: ""}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()[part] is None
+    others = [other for other in PARTS if other != part]
+    assert all(response.json()[other] == ADDRESS[other] for other in others)
+
+
+@pytest.mark.parametrize("part", PARTS)
+def test_spaces_are_still_not_a_part(
+    client: TestClient, owner_session: Session, part: str
+) -> None:
+    """Spaces are refused rather than stored or read as a removal.
+
+    :param client: A client against the restricted engine
+    :param owner_session: A session able to arrange fixture data
+    :param part: The part sent as spaces
     :return: None
     """
     account = make_account(owner_session)
 
     response = client.patch(
-        "/v1/me", json={blank: ""}, headers=auth_header(owner_session, account)
+        "/v1/me", json={part: "   "}, headers=auth_header(owner_session, account)
     )
 
     assert response.status_code == 422

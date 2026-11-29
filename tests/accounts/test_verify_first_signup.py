@@ -236,7 +236,7 @@ def test_an_existing_number_signs_in_and_keeps_its_own_profile(
 def test_the_owner_learns_the_number_was_in_use_only_after_the_code(
     client: TestClient, owner_session: Session
 ) -> None:
-    """ "Already in use" reaches only the person holding the number.
+    """The "already in use" answer reaches only the number's holder.
 
     Owner decision 2026-11-29: the signup answer is the same for every
     number [C-07]; once the code sent to the number is typed back, the
