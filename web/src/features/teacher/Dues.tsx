@@ -32,6 +32,7 @@ import {
 import { BellIcon } from '../../ui/icons'
 import { BUCKET_ORDER, duesChip, mapDues, type DuesBucket, type DuesRow } from './mappers'
 import { sendReminders } from './students/api'
+import { MoneyTabs } from './money/MoneyTabs'
 
 const BUCKET_LABEL: Record<DuesBucket, string> = {
   over_30: 'dues_group_over_30',
@@ -73,6 +74,7 @@ export function Dues() {
     return (
       <>
         <TopBar title={t('dues_title')} />
+        <MoneyTabs />
         <Loading rows={4} />
       </>
     )
@@ -81,6 +83,7 @@ export function Dues() {
     return (
       <>
         <TopBar title={t('dues_title')} />
+        <MoneyTabs />
         <ErrorCard title={t('dues_title')} error={resource.error} onRetry={reload} />
       </>
     )
@@ -114,6 +117,7 @@ export function Dues() {
     return (
       <>
         <TopBar title={t('dues_title')} />
+        <MoneyTabs />
         <div className="card">
           <div className="label">{t('dues_owed_to_you')}</div>
           <div className="hero-amount">{model.total.format()}</div>
@@ -133,6 +137,7 @@ export function Dues() {
           ago(resource.loadedAt.toISOString(), new Date(), t),
         )}
       />
+      <MoneyTabs />
       {resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null}
 
       <div

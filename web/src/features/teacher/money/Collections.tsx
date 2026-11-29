@@ -25,6 +25,7 @@ import {
   type CollectionsReport,
   type MonthBar,
 } from './collections'
+import { MoneyTabs } from './MoneyTabs'
 
 type BatchRow =
   | { batchId: string; name: string; ok: true; month: BatchMonth }
@@ -195,7 +196,8 @@ export function Collections() {
 
   return (
     <>
-      <TopBar title={t('collections_title')} subtitle={t('more_collections_sub')} back="/more" />
+      <TopBar title={t('collections_title')} subtitle={t('more_collections_sub')} />
+      <MoneyTabs />
       {body}
     </>
   )

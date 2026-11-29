@@ -6,8 +6,8 @@
  * toggle at the top, the tabs as pills, and who is signed in at the
  * bottom. Collapsing keeps the icons and is remembered on this computer.
  */
-import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, Outlet, useLocation } from 'react-router'
 import { request } from '../api/client'
 import type { components } from '../api/schema'
 import { useT } from '../i18n/i18n'
@@ -16,6 +16,8 @@ import { useReadySession } from '../session/session'
 import { useOnline } from '../core/useResource'
 import { Avatar, Snackbar } from '../ui/components'
 import {
+  BuildingIcon,
+  CalendarIcon,
   CheckBadgeIcon,
   CloudOffIcon,
   DownloadIcon,
@@ -24,10 +26,14 @@ import {
   MailIcon,
   MoreIcon,
   PanelIcon,
+  StarIcon,
+  StoreIcon,
   UsersIcon,
   WalletIcon,
 } from '../ui/icons'
-import { tabsFor, homeFor, type Tab } from './nav'
+import { useInCentre } from '../session/useInCentre'
+import { tabsFor, homeFor, isTabActive, type Tab } from './nav'
+import { VerifyCountContext } from './verifyCount'
 import { pageWidth } from './pageWidth'
 import { useUnreadCount } from '../features/account/area'
 import { formatPhone, initial } from '../core/format'
@@ -42,6 +48,10 @@ const ICONS = {
   mail: MailIcon,
   more: MoreIcon,
   verify: CheckBadgeIcon,
+  calendar: CalendarIcon,
+  building: BuildingIcon,
+  store: StoreIcon,
+  star: StarIcon,
 } as const
 
 const COLLAPSE_KEY = 'sp.rail.collapsed'
@@ -96,31 +106,36 @@ function useVerifyCount(enabled: boolean): number | null {
   return enabled ? count : null
 }
 
-function NavItems({
-  tabs,
-  counts,
-  unread,
-}: {
-  tabs: Tab[]
-  counts: Partial<Record<string, number>>
-  unread: number
-}) {
+function NavItems({ tabs, verify, unread }: { tabs: Tab[]; verify: number; unread: number }) {
   const { t } = useT()
-  return tabs.map((tab) => {
+  const { pathname } = useLocation()
+  // A rail section item (Hub listing under /more/hub) owns its path, so
+  // More is not lit as well while it is the current one.
+  const sectionActive = tabs.some((tab) => tab.section && isTabActive(tab, pathname))
+  const out: ReactNode[] = []
+  let lastSection: Tab['section'] | undefined
+  for (const tab of tabs) {
+    if (tab.section && tab.section !== lastSection) {
+      out.push(
+        <p key={`section-${tab.section}`} className="rail-section" aria-hidden="true">
+          {t(tab.section === 'centre' ? 'web_nav_section_centre' : 'web_nav_section_hub')}
+        </p>,
+      )
+    }
+    lastSection = tab.section
     const Icon = ICONS[tab.icon]
-    // The inbox lives under More, so More carries its unread count.
-    const count = tab.to === '/more' ? unread : (counts[tab.to] ?? 0)
+    const count = tab.badge === 'verify' ? verify : tab.badge === 'unread' ? unread : 0
     const shown = count > 99 ? '99+' : String(count)
-    return (
-      <NavLink
+    const active = isTabActive(tab, pathname) && !(tab.to === '/more' && sectionActive)
+    out.push(
+      <Link
         key={tab.to}
         to={tab.to}
         title={t(tab.label)}
-        className={({ isActive }) =>
-          ['nav-item', isActive ? 'active' : '', tab.desktopOnly ? 'desktop-only' : '']
-            .filter(Boolean)
-            .join(' ')
-        }
+        aria-current={active ? 'page' : undefined}
+        className={['nav-item', active ? 'active' : '', tab.section ? 'desktop-only rail-sub' : '']
+          .filter(Boolean)
+          .join(' ')}
       >
         <span className="nav-icon">
           <Icon size={22} />
@@ -133,9 +148,9 @@ function NavItems({
         <span className="nav-label">{t(tab.label)}</span>
         {count > 0 ? (
           <span
-            className="nav-count"
+            className={tab.badge === 'unread' ? 'nav-count soft' : 'nav-count'}
             aria-label={
-              tab.to === '/more'
+              tab.badge === 'unread'
                 ? t('web_account_unread_count', count)
                 : t('web_nav_verify_count', count)
             }
@@ -143,9 +158,10 @@ function NavItems({
             {shown}
           </span>
         ) : null}
-      </NavLink>
+      </Link>,
     )
-  })
+  }
+  return out
 }
 
 export function AppShell() {
@@ -153,7 +169,8 @@ export function AppShell() {
   const { session } = useReadySession()
   const pwa = usePwa()
   const online = useOnline()
-  const tabs = tabsFor(session.lens)
+  const inCentre = useInCentre()
+  const tabs = tabsFor(session.lens, inCentre)
   const unread = useUnreadCount() ?? 0
   const verifyCount = useVerifyCount(session.lens === 'teacher')
   const [collapsed, setCollapsed] = useState(readCollapsed)
@@ -161,7 +178,6 @@ export function AppShell() {
   const contact = session.me.phone ? formatPhone(session.me.phone) : (session.me.email ?? '')
   const name = session.me.self_name ?? contact
   const role = session.lens ? t(`lens_${session.lens}`) : t('web_role_none')
-  const counts = { '/verify': verifyCount ?? 0 }
   const { pathname } = useLocation()
   const width = pageWidth(pathname)
   // The two-step verification suggestion sits on the home screen only.
@@ -175,83 +191,89 @@ export function AppShell() {
   }
 
   return (
-    <div className={collapsed ? 'shell rail-collapsed' : 'shell'}>
-      <a className="skip-link" href="#main">
-        {t('web_skip_to_content')}
-      </a>
-      <div className="titlebar-drag" />
-      <nav className="rail" aria-label="ShikkhokPlus">
-        <div className="rail-top">
-          <Link className="rail-brand" to={homeFor(session.lens)}>
-            <img src={`${import.meta.env.BASE_URL}icons/favicon.svg`} alt="" />
-            <span>
-              Shikkhok<span className="plus">Plus</span>
-            </span>
-          </Link>
-          <button
-            type="button"
-            className="rail-toggle"
-            onClick={toggle}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? t('web_rail_expand') : t('web_rail_collapse')}
-            title={collapsed ? t('web_rail_expand') : t('web_rail_collapse')}
-          >
-            <PanelIcon size={20} />
-          </button>
-        </div>
-        <NavItems tabs={tabs} counts={counts} unread={unread} />
-        <div className="rail-footer">
-          {pwa.canInstall ? (
-            <button
-              type="button"
-              className="btn btn-tonal btn-small"
-              onClick={() => void pwa.install()}
-              title={t('web_install')}
-            >
-              <DownloadIcon size={18} />
-              <span>{t('web_install')}</span>
-            </button>
-          ) : null}
-          {name ? (
-            <Link
-              className="rail-me"
-              to="/more"
-              title={t('web_signed_in_as', name)}
-              aria-label={t('web_signed_in_as', name)}
-            >
-              <Avatar letter={initial(name)} />
-              <span className="who">
-                <span className="name">{name}</span>
-                <span className="meta">{[role, contact].filter(Boolean).join(' · ')}</span>
+    <VerifyCountContext.Provider value={verifyCount}>
+      <div className={collapsed ? 'shell rail-collapsed' : 'shell'}>
+        <a className="skip-link" href="#main">
+          {t('web_skip_to_content')}
+        </a>
+        <div className="titlebar-drag" />
+        <nav className="rail" aria-label="ShikkhokPlus">
+          <div className="rail-top">
+            <Link className="rail-brand" to={homeFor(session.lens)}>
+              <img src={`${import.meta.env.BASE_URL}icons/favicon.svg`} alt="" />
+              <span>
+                Shikkhok<span className="plus">Plus</span>
               </span>
             </Link>
-          ) : null}
-        </div>
-      </nav>
-      <main id="main" className={`shell-main width-${width}`} tabIndex={-1}>
-        {!online ? (
-          <div className="banner" role="status" style={{ marginTop: 16 }}>
-            <CloudOffIcon />
-            <span>{t('web_offline_banner')}</span>
+            <button
+              type="button"
+              className="rail-toggle"
+              onClick={toggle}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? t('web_rail_expand') : t('web_rail_collapse')}
+              title={collapsed ? t('web_rail_expand') : t('web_rail_collapse')}
+            >
+              <PanelIcon size={20} />
+            </button>
           </div>
-        ) : null}
-        {/* Setting a password comes first, on every screen until it is done;
+          <NavItems tabs={tabs} verify={verifyCount ?? 0} unread={unread} />
+          <div className="rail-footer">
+            {pwa.canInstall ? (
+              <button
+                type="button"
+                className="btn btn-tonal btn-small"
+                onClick={() => void pwa.install()}
+                title={t('web_install')}
+              >
+                <DownloadIcon size={18} />
+                <span>{t('web_install')}</span>
+              </button>
+            ) : null}
+            {name ? (
+              <Link
+                className="rail-me"
+                to="/more"
+                title={t('web_signed_in_as', name)}
+                aria-label={t('web_signed_in_as', name)}
+              >
+                <Avatar letter={initial(name)} />
+                <span className="who">
+                  <span className="name">{name}</span>
+                  <span className="meta">{[role, contact].filter(Boolean).join(' · ')}</span>
+                </span>
+              </Link>
+            ) : null}
+          </div>
+        </nav>
+        <main id="main" className={`shell-main width-${width}`} tabIndex={-1}>
+          {!online ? (
+            <div className="banner" role="status" style={{ marginTop: 16 }}>
+              <CloudOffIcon />
+              <span>{t('web_offline_banner')}</span>
+            </div>
+          ) : null}
+          {/* Setting a password comes first, on every screen until it is done;
             the two-step suggestion waits for it, on the home screen. */}
-        <PasswordPrompt />
-        {home && !needsPassword(session.me) ? <MfaPrompt /> : null}
-        <Outlet />
-      </main>
-      <nav className="bottom-nav" aria-label="ShikkhokPlus">
-        <NavItems tabs={tabs.filter((tab) => !tab.desktopOnly)} counts={{}} unread={unread} />
-      </nav>
-      {pwa.updateReady ? (
-        <Snackbar
-          text={t('web_update_ready')}
-          action={t('web_update_reload')}
-          onAction={pwa.applyUpdate}
-          onDismiss={pwa.dismissUpdate}
-        />
-      ) : null}
-    </div>
+          <PasswordPrompt />
+          {home && !needsPassword(session.me) ? <MfaPrompt /> : null}
+          <Outlet />
+        </main>
+        <nav className="bottom-nav" aria-label="ShikkhokPlus">
+          <NavItems
+            tabs={tabs.filter((tab) => !tab.section)}
+            verify={verifyCount ?? 0}
+            unread={unread}
+          />
+        </nav>
+        {pwa.updateReady ? (
+          <Snackbar
+            text={t('web_update_ready')}
+            action={t('web_update_reload')}
+            onAction={pwa.applyUpdate}
+            onDismiss={pwa.dismissUpdate}
+          />
+        ) : null}
+      </div>
+    </VerifyCountContext.Provider>
   )
 }

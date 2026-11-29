@@ -37,6 +37,7 @@ import { paths } from './paths'
 import { approvePayment } from './money/api'
 import { ComparisonChip } from './money/ComparisonChip'
 import { asReportedBody } from './money/review'
+import { MoneyTabs } from './money/MoneyTabs'
 
 /** Whether a payment may be approved without opening it. */
 export function oneTap(review: PaymentReview): boolean {
@@ -147,7 +148,6 @@ export function Verify() {
       <TopBar
         title={t('verify_title')}
         subtitle={subtitle}
-        back={wide ? undefined : '/today'}
         actions={
           wide && resource.state === 'loaded' && resource.data.pending.length > 0 ? (
             <span className="meta" aria-label={t('web_verify_keys_label')}>
@@ -156,6 +156,7 @@ export function Verify() {
           ) : null
         }
       />
+      <MoneyTabs />
       {body}
       {snack ? (
         <Snackbar

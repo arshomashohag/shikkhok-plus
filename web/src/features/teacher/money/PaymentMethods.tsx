@@ -40,6 +40,7 @@ import {
   type MethodKind,
   type MethodRow,
 } from './methods'
+import { MoneyTabs } from './MoneyTabs'
 
 export function PaymentMethods() {
   const { t, message } = useT()
@@ -141,6 +142,7 @@ export function PaymentMethods() {
   return (
     <>
       <TopBar title={t('payment_methods_title')} back="/more" />
+      <MoneyTabs />
       {body}
       {removing ? (
         <Sheet

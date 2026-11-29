@@ -66,5 +66,18 @@
   "web_sheet_discard_title": "যা লিখেছেন তা বাদ দেবেন?",
   "web_sheet_discard_body": "এখন বন্ধ করলে এখানে যা লিখেছেন তা মুছে যাবে।",
   "web_sheet_discard": "বাদ দিন",
-  "web_sheet_keep_editing": "লেখা চালিয়ে যান"
+  "web_sheet_keep_editing": "লেখা চালিয়ে যান",
+  "web_nav_money": "হিসাব",
+  "web_nav_staff_payroll": "স্টাফ ও বেতন",
+  "web_nav_members": "সদস্য",
+  "web_nav_hub_listing": "পাবলিক লিস্টিং",
+  "web_nav_section_centre": "সেন্টার",
+  "web_nav_section_hub": "হাব",
+  "web_money_tabs": "হিসাব",
+  "web_money_tab_verify": "যাচাই বাকি",
+  "web_money_tab_dues": "বকেয়া",
+  "web_money_tab_month": "এই মাস",
+  "web_money_tab_expenses": "খরচ",
+  "web_money_tab_summary": "সারসংক্ষেপ",
+  "web_money_tab_methods": "পেমেন্টের মাধ্যম"
 }

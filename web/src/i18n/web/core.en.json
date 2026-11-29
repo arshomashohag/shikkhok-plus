@@ -66,5 +66,18 @@
   "web_sheet_discard_title": "Discard what you typed?",
   "web_sheet_discard_body": "Closing now throws away what you have entered here.",
   "web_sheet_discard": "Discard",
-  "web_sheet_keep_editing": "Keep editing"
+  "web_sheet_keep_editing": "Keep editing",
+  "web_nav_money": "Money",
+  "web_nav_staff_payroll": "Staff & payroll",
+  "web_nav_members": "Members",
+  "web_nav_hub_listing": "Hub listing",
+  "web_nav_section_centre": "CENTRE",
+  "web_nav_section_hub": "HUB",
+  "web_money_tabs": "Money",
+  "web_money_tab_verify": "To verify",
+  "web_money_tab_dues": "Dues",
+  "web_money_tab_month": "This month",
+  "web_money_tab_expenses": "Expenses",
+  "web_money_tab_summary": "Summary",
+  "web_money_tab_methods": "Payment methods"
 }

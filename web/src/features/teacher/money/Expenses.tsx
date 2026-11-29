@@ -39,6 +39,7 @@ import {
   type ExpenseInput,
   type ExpenseRow,
 } from './spending'
+import { MoneyTabs } from './MoneyTabs'
 
 function MonthPicker({ month, onMonth }: { month: string; onMonth: (m: string) => void }) {
   const { lang } = useT()
@@ -270,6 +271,7 @@ export function Expenses() {
           </>
         }
       />
+      <MoneyTabs />
       <MonthPicker month={month} onMonth={setMonth} />
       {resource.state === 'loading' ? (
         <Loading />
@@ -388,6 +390,7 @@ export function MoneySummaryScreen() {
           </Link>
         }
       />
+      <MoneyTabs />
       <MonthPicker month={month} onMonth={setMonth} />
       {resource.state === 'loading' ? (
         <Loading />

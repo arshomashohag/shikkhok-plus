@@ -144,7 +144,12 @@ export default defineConfig(({ mode, command }) => {
       VitePWA({
         registerType: 'prompt',
         injectRegister: false,
-        includeAssets: ['fonts/*.ttf', 'icons/*.svg', 'icons/apple-touch-icon.png'],
+        includeAssets: [
+          'fonts/*.ttf',
+          'fonts/*.woff2',
+          'icons/*.svg',
+          'icons/apple-touch-icon.png',
+        ],
         manifest: {
           id: BASE,
           name: 'ShikkhokPlus',
