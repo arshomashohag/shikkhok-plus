@@ -109,6 +109,8 @@ _AGE_COLUMN: Final[dict[str, str]] = {
     "media_object_task": "done_at",
     "listing_enquiry": "created_at",
     "hub_page_view": "day",
+    # [0055] From when the guest gave it; a decision deletes it sooner.
+    "hub_report_guest_contact": "created_at",
 }
 
 

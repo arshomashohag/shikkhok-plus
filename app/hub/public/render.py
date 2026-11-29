@@ -71,6 +71,7 @@ from app.hub.public.views import (
 from app.money import Money
 
 __all__ = [
+    "GUEST_REPORT_KINDS",
     "MAPLIBRE_SCRIPT",
     "MAPLIBRE_STYLESHEET",
     "MAPLIBRE_WORKER",
@@ -79,8 +80,10 @@ __all__ = [
     "SCRIPT_PATH",
     "STYLESHEET_FILE",
     "STYLESHEET_PATH",
+    "guest_report_page",
     "not_found_page",
     "page",
+    "signed_in_report_href",
     "sitemap_xml",
     "too_many_page",
 ]
@@ -141,6 +144,11 @@ _BROWSE_LEVELS: Final[tuple[str, ...]] = (
 
 #: At or below this many free seats a batch reads as nearly full.
 _FEW_SEATS: Final[int] = 3
+
+#: How far around a centre its "Directions" map looks, in kilometres: one
+#: of the search's ``km`` choices, wide enough that the edge's rounding of
+#: ``near`` to two decimals cannot push the centre's own pin out of it.
+_DIRECTIONS_KM: Final[int] = 2
 
 #: How much of a headline or description becomes the meta description.
 _DESCRIPTION_LENGTH: Final[int] = 160
@@ -329,16 +337,106 @@ def _links(path: str, locale: Locale) -> tuple[str, tuple[tuple[str, str], ...]]
     return href[locale], alternates
 
 
-def _report_href(kind: str, report_id: object) -> str:
-    """Build the report form's URL for one listing, photo, review or reply.
+#: What a visitor with no account may report: every report link but a
+#: photo's goes to the guest form. Restated from
+#: ``app.moderation.vocab.GUEST_TARGET_KINDS``, which the public import gate
+#: forbids here; ``tests/moderation/test_guest_reports.py`` asserts the two
+#: are equal.
+GUEST_REPORT_KINDS: Final[frozenset[str]] = frozenset(
+    {"owner_listing", "batch_listing", "review", "reply"}
+)
+
+
+def signed_in_report_href(kind: str, report_id: object) -> str:
+    """Build the signed-in report screen's URL for one target [R2].
+
+    The web app's ``/ui/hub-report``, which asks a signed-out visitor to
+    sign in and which the Android app claims as an app link.
 
     :param kind: ``owner_listing``, ``batch_listing``, ``media``, ``review``
         or ``reply``; a reply is reported by its review's id
-    :param report_id: The id ``POST /v1/hub/reports`` expects [R2]
+    :param report_id: The id ``POST /v1/hub/reports`` expects
     :return: The URL on the web app
     """
     query = urlencode({"kind": kind, "id": str(report_id)})
     return f"{web_app_url()}/ui/hub-report?{query}"
+
+
+def _report_href(kind: str, report_id: object, locale: Locale) -> str:
+    """Build the report link for one listing, photo, review or reply.
+
+    A listing, a batch, a review and a reply link to the form anyone may
+    use without an account (owner decision, 2026-11-29), which offers the
+    signed-in screen in its turn. A photo is reported from an account, so
+    its link is the signed-in screen's.
+
+    :param kind: ``owner_listing``, ``batch_listing``, ``media``, ``review``
+        or ``reply``; a reply is reported by its review's id
+    :param report_id: The id either report endpoint expects [R2]
+    :param locale: The page's locale, which the form keeps
+    :return: The URL on the web app's host
+    """
+    if kind not in GUEST_REPORT_KINDS:
+        return signed_in_report_href(kind, report_id)
+    query = urlencode({"kind": kind, "id": str(report_id), "lang": locale})
+    return f"{web_app_url()}/report?{query}"
+
+
+def guest_report_page(
+    locale: Locale,
+    *,
+    kind: str | None,
+    target_id: uuid.UUID | None,
+    reasons: Sequence[str],
+    notice: str | None,
+    done: bool,
+    values: dict[str, str],
+    action: str,
+    signed_in_href: str | None,
+) -> str:
+    """Render the report form for a visitor with no account, or its answer.
+
+    Not a public page model: it shows nothing about the target but its
+    kind, so nothing here reads a view or needs the privacy gate. The
+    stylesheet is named on the site's origin, as the owner's preview names
+    it, because the form is served on the app host.
+
+    :param locale: The page's locale
+    :param kind: The target's kind, or None when the link named none, which
+        shows the notice and no form
+    :param target_id: The target's public id, or None with ``kind``
+    :param reasons: The reasons to offer, in order
+    :param notice: A message key to show above the form, or None
+    :param done: Show the thank-you page instead of the form
+    :param values: What the visitor typed, kept across a refusal
+    :param action: The form's own path
+    :param signed_in_href: The signed-in report screen for this target
+    :return: The HTML
+    """
+
+    def m(key: str, **fields: object) -> str:
+        """Look up one message in the page's locale.
+
+        :param key: The message key
+        :param fields: The message's fields
+        :return: The text
+        """
+        return t(key, locale, **fields)
+
+    return _ENV.get_template("report.html").render(
+        locale=locale,
+        m=m,
+        stylesheet=site_url() + STYLESHEET_PATH,
+        hub_home=f"{site_url()}/hub/{locale}",
+        kind=kind,
+        target_id=target_id,
+        reasons=reasons,
+        notice=notice,
+        done=done,
+        values=values,
+        action=action,
+        signed_in_href=signed_in_href,
+    )
 
 
 def _enquiry_href(owner_slug: str, batch_id: uuid.UUID | None) -> str:
@@ -448,7 +546,7 @@ def _meta(view: BaseModel, locale: Locale, *, preview: bool) -> _Meta:
         fallback = m("owner_description", name=owner.public_name)
         description = _summary(view.headline or view.bio, fallback)
         json_ld = _json_ld(_owner_ld(view, canonical, locale))
-        report = _report_href("owner_listing", owner.report_id)
+        report = _report_href("owner_listing", owner.report_id, locale)
         if view.enquiry_open:
             enquiry = _enquiry_href(owner.slug, None)
         counted = f"/hub/v/o/{owner.report_id}.gif"
@@ -480,7 +578,7 @@ def _meta(view: BaseModel, locale: Locale, *, preview: bool) -> _Meta:
         if image:
             course["image"] = image
         json_ld = _json_ld(course)
-        report = _report_href("batch_listing", batch.report_id)
+        report = _report_href("batch_listing", batch.report_id, locale)
         if view.enquiry_open:
             enquiry = _enquiry_href(owner.slug, batch.report_id)
         if view.interest_open:
@@ -585,7 +683,7 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         :param image: The photo
         :return: The URL, ``kind=media`` with the photo's id
         """
-        return _report_href("media", image.media_id)
+        return _report_href("media", image.media_id, locale)
 
     def report_review(review: HubReview) -> str:
         """Build the report form's URL for one review.
@@ -593,7 +691,7 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         :param review: The review
         :return: The URL, ``kind=review`` with the review's id
         """
-        return _report_href("review", review.review_id)
+        return _report_href("review", review.review_id, locale)
 
     def report_reply(review: HubReview) -> str:
         """Build the report form's URL for a review's reply.
@@ -601,7 +699,31 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         :param review: The review the reply answers
         :return: The URL, ``kind=reply`` with the review's id
         """
-        return _report_href("reply", review.review_id)
+        return _report_href("reply", review.review_id, locale)
+
+    def directions(card: HubOwnerCard) -> str | None:
+        """Link a centre's street address to the hub's own map [0051].
+
+        The search page's map, around the owner's grid-cell centre -- the
+        place the card already publishes, never a finer point -- nearest
+        first, so the owner's own pin leads the list beside it. Nothing
+        third-party is linked, so no map provider learns who looked, as the
+        map itself promises. None without a place or with the map off: a
+        search page drawing no map gives no directions.
+
+        :param card: The owner card
+        :return: The search page's path and query, or None
+        """
+        if card.place is None or not map_enabled():
+            return None
+        query = urlencode(
+            {
+                "near": f"{card.place.lat},{card.place.lng}",
+                "km": _DIRECTIONS_KM,
+                "sort": "nearest",
+            }
+        )
+        return f"/hub/{locale}?{query}"
 
     def seats_line(seats: PublicSeats) -> str:
         """Say how many seats are free, or that the batch is full.
@@ -685,6 +807,7 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         "seats_updated": seats_updated,
         "seats_level": seats_level,
         "distance": distance,
+        "directions": directions,
         "fee_limit": fee_limit,
         "month_of": month_of,
     }

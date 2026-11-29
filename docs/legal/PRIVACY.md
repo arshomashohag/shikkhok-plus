@@ -414,6 +414,7 @@ actually does, and our build fails if the two stop matching.
 | Session tokens, stored only as hashes | 30 days after it expires |
 | Test-only message records, never used in production | 7 days |
 | The messages in your Help centre questions, yours and our replies | no time limit |
+| The phone number or email address you chose to leave when you reported a public hub page without signing in | 90 days |
 | What a solo teacher chose to publish about one of their classes on the public hub | no time limit |
 | What a solo teacher chose to publish about themselves on the public hub | no time limit |
 | Which app you use (Android or web), its version, and when you last used it | no time limit |
@@ -475,7 +476,7 @@ These records are about how the service itself is running, not about any person.
 
 **A coaching centre's public listing stays with the centre.** If you are a manager of a coaching centre and delete your account, what the centre published on the public hub -- its own page, its class pages and their photos, and its replies to reviews -- and its answers to whether the hub brought it students are kept, because they belong to the centre and not to you, and the centre's other managers may still run it. Your own account is removed as described above. A solo teacher's public listing is not kept: it is deleted with their account.
 
-<!-- governance manifest digest: 6562832fee645ff1b088109ba825b92eeb4d6db309989beabde88f5b477e7a50
+<!-- governance manifest digest: a24daa35e40cbd3a187172a333bad9ce287a0ab873de0c6e62b52d8bc1c07c2f
      Covers every disposition, retention class and basis, so a
      change to any of them fails the drift gate even when it
      does not alter the text above. Regenerate; do not edit. -->

@@ -408,6 +408,8 @@ def hub_queue(
                 waited_hours=i.waited_hours,
                 author_ref=i.author_ref,
                 author_role=i.author_role,
+                reporter_kind=i.reporter_kind,
+                contact_given=i.contact_given,
             )
             for i in reports.queue(session, kind)
         ],

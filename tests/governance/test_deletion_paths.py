@@ -152,11 +152,12 @@ def test_the_public_route_count_is_unchanged_by_this_unit() -> None:
     twelve [0028], password sign-in and setup to fourteen [0032], and the
     public username lookup to fifteen [U1: BR3.5], and the public hub's
     four pages to nineteen [H2], and its page-view counting image to
-    twenty [0050], with no deletion route among them.
+    twenty [0050], and reporting a hub page without an account to
+    twenty-three [0055], with no deletion route among them.
 
     :return: None
     """
-    assert len(PUBLIC_ROUTES) == 20
+    assert len(PUBLIC_ROUTES) == 23
     assert ("GET", "/account-deletion") in PUBLIC_ROUTES
     assert ("POST", "/account-deletion") in PUBLIC_ROUTES
 

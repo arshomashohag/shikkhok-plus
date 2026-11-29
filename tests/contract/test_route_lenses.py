@@ -73,12 +73,12 @@ def test_route_count_is_20() -> None:
     password sign-in and setup a fifth [0032], the public username
     lookup a sixth [U1: BR3.5], and the public hub's four cacheable pages
     a seventh [H2], and the hub's page-view counting image an eighth
-    [0050], which is exactly what an unauthenticated route
-    deserves.
+    [0050], and reporting a hub page without an account a ninth [0055],
+    which is exactly what an unauthenticated route deserves.
 
     :return: None
     """
-    assert len(PUBLIC_ROUTES) == 20
+    assert len(PUBLIC_ROUTES) == 23
     assert {
         ("GET", "/hub/{locale}"),
         ("GET", "/hub/{locale}/t/{owner_slug}"),
@@ -114,6 +114,12 @@ def test_public_routes_contains_the_contracted_entries() -> None:
     # so no username reaches a URL [NFR3.5].
     assert ("POST", "/v1/accounts/username-availability") in PUBLIC_ROUTES
     assert ("GET", "/v1/accounts/username-availability") not in PUBLIC_ROUTES
+    # Reporting a hub page without an account [0055]: the JSON endpoint and
+    # the form's two routes, each bounded per network and holding nothing.
+    assert ("POST", "/v1/hub/guest-reports") in PUBLIC_ROUTES
+    assert ("GET", "/report") in PUBLIC_ROUTES
+    assert ("POST", "/report") in PUBLIC_ROUTES
+    assert ("POST", "/v1/hub/reports") not in PUBLIC_ROUTES
 
     # **The count, asserted.** The docstring on PUBLIC_ROUTES claimed
     # "exactly five, and the count is asserted" while holding six entries
@@ -124,8 +130,8 @@ def test_public_routes_contains_the_contracted_entries() -> None:
     # present, and only the count catches a SEVENTH being appended. Adding a
     # public route should mean editing this number, which is a reviewable,
     # deliberate act rather than one more line in a growing list.
-    assert len(PUBLIC_ROUTES) == 20, (
-        f"PUBLIC_ROUTES holds {len(PUBLIC_ROUTES)} entries, not 20: "
+    assert len(PUBLIC_ROUTES) == 23, (
+        f"PUBLIC_ROUTES holds {len(PUBLIC_ROUTES)} entries, not 23: "
         f"{sorted(PUBLIC_ROUTES)}. A public route is reachable with no "
         f"authentication at all. If the addition is intended, change the "
         f"number here and in the docstring in the same commit."
