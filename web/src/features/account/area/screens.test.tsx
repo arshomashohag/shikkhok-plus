@@ -386,7 +386,8 @@ describe('Inbox', () => {
 })
 
 describe('Edit profile', () => {
-  it('offers Save only for a complete address, sends the exact body, and returns to More', async () => {
+  // Changed by the v2 design: Save is never disabled; what stops it is listed.
+  it('never disables Save, lists what stops it, sends the parts, and returns to More', async () => {
     serve(me('guardian'), (method, url, body) =>
       url.endsWith('/v1/me') && method === 'PATCH'
         ? json(200, { ...me('guardian'), ...(body as object) })
@@ -394,18 +395,29 @@ describe('Edit profile', () => {
     )
     renderAt('/profile/edit')
     const postcode = await screen.findByLabelText('Postcode')
-    const save = screen.getByRole('button', { name: 'Save' })
+    const save = screen.getByRole('button', { name: 'Save profile' })
     expect(screen.getByText('01911-000003')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Change' })).toHaveAttribute(
+      'href',
+      '/settings/contacts',
+    )
 
     await userEvent.clear(postcode)
     await userEvent.type(postcode, '12')
-    expect(save).toBeDisabled()
-    await userEvent.tab()
-    expect(screen.getByText('Postcodes have 4 digits')).toBeInTheDocument()
+    expect(save).toBeEnabled()
+    await userEvent.click(save)
+    const summary = await screen.findByText('Fix this to save:')
+    expect(summary.closest('[role="alert"]')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Postcodes have 4 digits' })).toHaveAttribute(
+      'href',
+      '#pf-postcode',
+    )
+    expect(postcode).toHaveAccessibleDescription(/Postcodes have 4 digits/)
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false)
 
     await userEvent.clear(postcode)
     await userEvent.type(postcode, '১২০৯')
-    const name = screen.getByLabelText('Full name')
+    const name = screen.getByLabelText('Full name · Required')
     await userEvent.clear(name)
     await userEvent.type(name, 'Rokeya Begum')
     await userEvent.click(save)
@@ -421,6 +433,31 @@ describe('Edit profile', () => {
     })
   })
 
+  it('saves a name with no address at all', async () => {
+    serve(
+      {
+        ...me('guardian'),
+        address_house: null,
+        address_road: null,
+        address_city: null,
+        address_postcode: null,
+      },
+      (method, url, body) =>
+        url.endsWith('/v1/me') && method === 'PATCH'
+          ? json(200, { ...me('guardian'), ...(body as object) })
+          : undefined,
+    )
+    renderAt('/profile/edit')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(screen.getByText('Saved.')).toBeInTheDocument())
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({
+      address_house: null,
+      address_road: null,
+      address_city: null,
+      address_postcode: null,
+    })
+  })
+
   it('shows the server’s message when saving is refused', async () => {
     serve(me('guardian'), (method, url) =>
       url.endsWith('/v1/me') && method === 'PATCH'
@@ -430,7 +467,7 @@ describe('Edit profile', () => {
         : undefined,
     )
     renderAt('/profile/edit')
-    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Save profile' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Please enter your name.')
   })
 })
@@ -484,13 +521,19 @@ describe('Delete account', () => {
       screen.getByText(/Attendance, marks and fee records your teachers wrote/),
     ).toBeInTheDocument()
 
-    const confirm = screen.getByRole('button', { name: 'Delete' })
+    const confirm = screen.getByRole('button', { name: 'Delete my account' })
     const number = screen.getByLabelText('Type your number to confirm.')
     await userEvent.type(number, '000003')
     expect(confirm).toBeDisabled()
     await userEvent.clear(number)
     await userEvent.type(number, '01911000004')
     expect(confirm).toBeDisabled()
+    // Why it is not ready is said, linked to the field and the button.
+    expect(number).toHaveAccessibleDescription("That doesn't match the number on this account yet.")
+    expect(confirm).toHaveAccessibleDescription(
+      "That doesn't match the number on this account yet.",
+    )
+    expect(screen.getByText(/Fees still owed stay owed/)).toBeInTheDocument()
     await userEvent.clear(number)
     await userEvent.type(number, '01911-000003')
     expect(confirm).toBeEnabled()
@@ -538,7 +581,7 @@ describe('Delete account', () => {
     )
     renderAt('/profile/delete')
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete my account' })).toBeNull()
   })
 
   it('keeps the account and says so when the server refuses', async () => {
@@ -556,7 +599,7 @@ describe('Delete account', () => {
       await screen.findByLabelText('Type your number to confirm.'),
       '01911000003',
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete my account' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
     expect(readTokens()).not.toBeNull()
   })
@@ -585,6 +628,31 @@ describe('More', () => {
     expect(screen.queryByRole('link', { name: /Where students pay/ })).toBeNull()
   })
 
+  it('a guardian’s More is regrouped: reviews, no coaching centre, and Sign out asks', async () => {
+    serve(me('guardian'), (_method, url) =>
+      url.split('?')[0]!.endsWith('/v1/me/notifications') ? json(200, inbox) : undefined,
+    )
+    renderAt('/more')
+    expect(await screen.findByRole('link', { name: /My reviews/ })).toHaveAttribute(
+      'href',
+      '/reviews',
+    )
+    expect(screen.getByRole('link', { name: /Settings/ })).toHaveTextContent(
+      'Language, display, sign-in and security',
+    )
+    expect(screen.queryByText('Open a coaching centre')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Two-step verification/ })).toBeNull()
+    // The unread count wears the calm info style, not the overdue red.
+    expect(await screen.findByLabelText('2 unread')).toHaveClass('chip-recommended')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Sign out of ShikkhokPlus?' })
+    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(readTokens()).not.toBeNull()
+  })
+
   it('a teacher keeps Getting paid and Your records, and has no children row', async () => {
     serve(me('teacher'), (_method, url) =>
       url.split('?')[0]!.endsWith('/v1/me/notifications')
@@ -601,5 +669,6 @@ describe('More', () => {
       '/collections',
     )
     expect(screen.queryByRole('link', { name: /My children/ })).toBeNull()
+    expect(screen.getByText('Open a coaching centre')).toBeInTheDocument()
   })
 })

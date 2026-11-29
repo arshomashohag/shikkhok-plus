@@ -42,6 +42,30 @@ describe('tabsFor', () => {
     }
   })
 
+  it('gives a student My batches · Fees · More, and a guardian Children · Fees · More', () => {
+    expect(labels(tabsFor('student'))).toEqual(['nav_my_batches', 'nav_fees', 'nav_more'])
+    expect(labels(tabsFor('guardian'))).toEqual(['nav_children', 'nav_fees', 'nav_more'])
+    for (const lens of ['student', 'guardian'] as const) {
+      expect(tabsFor(lens).find((t) => t.label === 'nav_fees')?.to).toBe('/fees')
+    }
+  })
+
+  it('moves a family account’s unread count from More to the app bar bell', () => {
+    for (const lens of ['student', 'guardian'] as const) {
+      expect(tabsFor(lens).some((t) => t.badge)).toBe(false)
+    }
+    expect(tabsFor('teacher').find((t) => t.to === '/more')?.badge).toBe('unread')
+  })
+
+  it('keeps the family home tab current inside a seat', () => {
+    const mine = tabsFor('student')[0]!
+    const child = tabsFor('guardian')[0]!
+    expect(isTabActive(mine, '/my/e1/progress')).toBe(true)
+    expect(isTabActive(mine, '/fees')).toBe(false)
+    expect(isTabActive(child, '/child/e1')).toBe(true)
+    expect(isTabActive(child, '/reviews/b1')).toBe(true)
+  })
+
   it('always leaves an account with no role a way to More', () => {
     expect(labels(tabsFor(null))).toEqual(['nav_invitations', 'nav_more'])
   })

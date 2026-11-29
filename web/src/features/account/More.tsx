@@ -1,46 +1,56 @@
 /**
- * More: who is signed in, with Edit; the inbox, and the join requests the
- * reader sent while the server lists any [H5]; invitations and children
- * for a student or guardian; the help centre, with its new replies; the teacher's Getting paid and Your records;
- * settings and install; two-step verification, switching role, log out and
- * delete account.
- * Grouped as Android's profile screen groups them.
+ * More [v2]: who is signed in (the card opens Edit profile), switching
+ * role when the account has more than one, then short groups:
+ *
+ * - **Activity**: notifications, the join requests the reader sent (while
+ *   the server lists any) [H5], invitations, and for a guardian their
+ *   children and their reviews.
+ * - The teacher's own tools: workspaces and "Open a coaching centre"
+ *   (offered only to accounts that teach), name consent, getting paid,
+ *   the hub and records.
+ * - **Account and app**: Settings (language, display, sign-in and
+ *   security), the help centre with its new replies, and Install app in a
+ *   browser that can install it.
+ * - Sign out, which asks first, and Delete account.
  *
  * Rows that change the account need a connection and say so offline,
- * as Android's `more_needs_connection` rows do.
+ * as Android's `more_needs_connection` rows do. Counts are the server's
+ * and wear the calm info style, not the overdue red.
  */
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { formatPhone } from '../../core/format'
+import { formatPhone, initial } from '../../core/format'
 import { useOnline } from '../../core/useResource'
 import { useT } from '../../i18n/i18n'
 import { usePwa } from '../../pwa/pwa'
 import { useReadySession } from '../../session/session'
-import { Section, TopBar } from '../../ui/components'
+import { Avatar, Section, Sheet, TopBar } from '../../ui/components'
 import {
   BellIcon,
   ChevronIcon,
   DownloadIcon,
-  EditIcon,
   LayersIcon,
   LogOutIcon,
   HelpIcon,
   MailIcon,
   SettingsIcon,
+  StarIcon,
   SwapIcon,
   UsersIcon,
   WalletIcon,
   WarningIcon,
 } from '../../ui/icons'
 import { paths } from '../teacher/paths'
-import { accountPaths } from '../family/reader'
+import { accountPaths, reviewPaths } from '../family/reader'
 import { useUnreadCount } from './area/unread'
 import { helpPaths, useNewReplies } from '../help'
 import { WorkspaceSection } from './Workspaces'
 import { NameConsent } from '../teacher/hub/NameConsent'
 import { MfaEntry } from './security'
 import { useHasEnquiries } from './MyEnquiries'
+import './more.css'
 
-/** One More row: a link when there is somewhere to go, else greyed. */
+/** One More row: a link when there is somewhere to go, else greyed with why. */
 function Row({
   to,
   icon,
@@ -48,23 +58,31 @@ function Row({
   sub,
   disabled,
   badge,
+  danger,
 }: {
   to: string
   icon: React.ReactNode
   title: string
   sub?: string | null
-  disabled?: boolean
+  disabled?: string | null
   badge?: React.ReactNode
+  danger?: boolean
 }) {
   const content = (
     <>
       {icon}
       <span className="grow">
-        <span className="title">{title}</span>
+        <span className={danger ? 'title more-danger' : 'title'}>{title}</span>
         {sub ? (
           <>
             <br />
             <span className="meta">{sub}</span>
+          </>
+        ) : null}
+        {disabled ? (
+          <>
+            <br />
+            <span className="meta">{disabled}</span>
           </>
         ) : null}
       </span>
@@ -87,6 +105,14 @@ function Row({
   )
 }
 
+function Count({ n, label }: { n: number | null | undefined; label: string }) {
+  return n ? (
+    <span className="chip chip-recommended" aria-label={label}>
+      {n}
+    </span>
+  ) : null
+}
+
 export function More() {
   const { t } = useT()
   const { session, signOut, chooseLens } = useReadySession()
@@ -96,11 +122,14 @@ export function More() {
   const newReplies = useNewReplies()
   const hasEnquiries = useHasEnquiries()
   const location = useLocation()
+  const [askingOut, setAskingOut] = useState(false)
   const saved = (location.state as { saved?: boolean } | null)?.saved === true
   const lensLabel = session.lens ? t(`lens_${session.lens}`) : t('web_role_none')
   const others = session.options.filter((o) => o.lens !== session.lens)
-  const family = session.lens === 'student' || session.lens === 'guardian'
+  const teaches = session.lens === 'teacher' || session.lens === 'class_teacher'
   const needsConnection = online ? null : t('more_needs_connection')
+  const contact = session.me.phone ? formatPhone(session.me.phone) : (session.me.email ?? '')
+  const name = session.me.self_name ?? t('more_name_missing')
 
   return (
     <>
@@ -110,44 +139,81 @@ export function More() {
           {t('profile_saved')}
         </div>
       ) : null}
-      <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div className="grow" style={{ flex: 1, minWidth: 0 }}>
-          <div className="title" style={{ fontSize: '1.25rem' }}>
-            {session.me.self_name ?? t('more_name_missing')}
-          </div>
-          <div className="meta">
-            {t(
-              'more_role_line',
-              lensLabel,
-              session.me.phone ? formatPhone(session.me.phone) : (session.me.email ?? ''),
-            )}
-          </div>
-        </div>
-        {online ? (
-          <Link className="btn btn-tonal btn-small" to={accountPaths.profileEdit()}>
-            <EditIcon size={18} />
-            {t('profile_edit')}
-          </Link>
-        ) : null}
-      </div>
 
-      <Section title={t('inbox_title')}>
+      {online ? (
+        <Link className="card card-link more-me" to={accountPaths.profileEdit()}>
+          <Avatar letter={initial(name)} primary />
+          <span className="grow">
+            <span className="title">{name}</span>
+            <span className="meta">{t('more_role_line', lensLabel, contact)}</span>
+            <span className="more-edit">{t('web_more_edit_profile')}</span>
+          </span>
+          <ChevronIcon />
+        </Link>
+      ) : (
+        <div className="card more-me">
+          <Avatar letter={initial(name)} primary />
+          <span className="grow">
+            <span className="title">{name}</span>
+            <span className="meta">{t('more_role_line', lensLabel, contact)}</span>
+          </span>
+        </div>
+      )}
+
+      {others.length > 0 ? (
+        <section className="card more-roles" aria-labelledby="more-roles-h">
+          <h2 id="more-roles-h" className="label" style={{ margin: 0 }}>
+            {t('web_more_using_as', lensLabel)}
+          </h2>
+          <ul className="list">
+            {others.map((o) => (
+              <li key={o.lens}>
+                <button type="button" className="row" onClick={() => chooseLens(o.lens)}>
+                  <SwapIcon />
+                  <span className="grow">
+                    <span className="title">
+                      {t('lens_switch')} · {t(`lens_${o.lens}`)}
+                    </span>
+                    <br />
+                    <span className="meta">{t(`lens_${o.lens}_count`, o.count)}</span>
+                  </span>
+                  <ChevronIcon />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <Section title={t('web_more_activity')}>
         <ul className="card flush list">
           <Row
             to={accountPaths.inbox()}
             icon={<BellIcon />}
             title={t('inbox_title')}
             sub={t('web_account_inbox_sub')}
-            badge={
-              unread ? (
-                <span
-                  className="chip chip-overdue"
-                  aria-label={t('web_account_unread_count', unread)}
-                >
-                  {unread}
-                </span>
-              ) : null
+            badge={<Count n={unread} label={t('web_account_unread_count', unread ?? 0)} />}
+          />
+          {session.lens === 'guardian' ? (
+            <Row
+              to={accountPaths.myChildren()}
+              icon={<UsersIcon />}
+              title={t('more_my_children')}
+              disabled={needsConnection}
+            />
+          ) : null}
+          <Row
+            to="/invitations"
+            icon={<MailIcon />}
+            title={t('more_invitations')}
+            sub={
+              session.lens === 'guardian'
+                ? t('more_invitations_sub_guardian')
+                : session.lens === 'student'
+                  ? t('more_invitations_sub_student')
+                  : t('web_more_invitations_sub')
             }
+            disabled={needsConnection}
           />
           {/* Any lens: a teacher may ask another teacher about their own child. */}
           {hasEnquiries ? (
@@ -158,54 +224,21 @@ export function More() {
               sub={t('hub_enquiry_mine_sub')}
             />
           ) : null}
+          {session.lens === 'guardian' ? (
+            <Row
+              to={reviewPaths.list()}
+              icon={<StarIcon />}
+              title={t('web_more_my_reviews')}
+              sub={t('web_more_my_reviews_sub')}
+              disabled={needsConnection}
+            />
+          ) : null}
         </ul>
       </Section>
 
-      {family ? (
-        <Section title={t('more_section_records')}>
-          <ul className="card flush list">
-            <Row
-              to="/invitations"
-              icon={<MailIcon />}
-              title={t('more_invitations')}
-              sub={
-                needsConnection ??
-                (session.lens === 'guardian'
-                  ? t('more_invitations_sub_guardian')
-                  : t('more_invitations_sub_student'))
-              }
-              disabled={!online}
-            />
-            {session.lens === 'guardian' ? (
-              <Row
-                to={accountPaths.myChildren()}
-                icon={<UsersIcon />}
-                title={t('more_my_children')}
-                sub={needsConnection}
-                disabled={!online}
-              />
-            ) : null}
-          </ul>
-        </Section>
-      ) : null}
+      {teaches ? <WorkspaceSection online={online} /> : null}
 
-      {family ? null : (
-        <Section title={t('more_invitations')}>
-          <ul className="card flush list">
-            <Row
-              to="/invitations"
-              icon={<MailIcon />}
-              title={t('membership_offers_title')}
-              sub={needsConnection ?? t('more_invitations')}
-              disabled={!online}
-            />
-          </ul>
-        </Section>
-      )}
-
-      <WorkspaceSection online={online} />
-
-      {session.lens === 'teacher' || session.lens === 'class_teacher' ? <NameConsent /> : null}
+      {teaches ? <NameConsent /> : null}
 
       {session.lens === 'teacher' ? (
         <>
@@ -216,7 +249,7 @@ export function More() {
                 icon={<WalletIcon />}
                 title={t('more_where_students_pay')}
                 sub={needsConnection ?? t('more_where_students_pay_sub')}
-                disabled={!online}
+                disabled={needsConnection}
               />
             </ul>
           </Section>
@@ -227,14 +260,14 @@ export function More() {
                 icon={<LayersIcon />}
                 title={t('web_hub_more_title')}
                 sub={needsConnection ?? t('web_hub_more_sub')}
-                disabled={!online}
+                disabled={needsConnection}
               />
               <Row
                 to={paths.hubBatches()}
                 icon={<LayersIcon />}
                 title={t('web_hub_batches_row')}
                 sub={needsConnection ?? t('web_hub_batches_sub')}
-                disabled={!online}
+                disabled={needsConnection}
               />
             </ul>
           </Section>
@@ -245,55 +278,43 @@ export function More() {
                 icon={<LayersIcon />}
                 title={t('profile_collections')}
                 sub={needsConnection ?? t('more_collections_sub')}
-                disabled={!online}
+                disabled={needsConnection}
               />
               <Row
                 to={paths.expenses()}
                 icon={<WalletIcon />}
                 title={t('expenses_title')}
                 sub={needsConnection ?? t('summary_basis')}
-                disabled={!online}
+                disabled={needsConnection}
               />
               <Row
                 to={paths.moneySummary()}
                 icon={<LayersIcon />}
                 title={t('summary_title')}
                 sub={needsConnection ?? t('summary_basis')}
-                disabled={!online}
+                disabled={needsConnection}
               />
             </ul>
           </Section>
         </>
       ) : null}
 
-      <Section title={t('settings_section_help')}>
-        <ul className="card flush list">
-          <Row
-            to={helpPaths.list()}
-            icon={<HelpIcon />}
-            title={t('more_help')}
-            sub={t('more_help_sub')}
-            badge={
-              newReplies ? (
-                <span
-                  className="chip chip-overdue"
-                  aria-label={t('web_help_new_replies', newReplies)}
-                >
-                  {newReplies}
-                </span>
-              ) : null
-            }
-          />
-        </ul>
-      </Section>
-
-      <Section title={t('more_section_app')}>
+      <Section title={t('web_more_account_app')}>
         <ul className="card flush list">
           <Row
             to="/settings"
             icon={<SettingsIcon />}
             title={t('more_settings')}
-            sub={t('web_settings_sub')}
+            sub={t('web_more_settings_sub')}
+          />
+          {/* A teacher's two-step entry stays one tap away; for everyone it is in Settings. */}
+          {teaches ? <MfaEntry offline={needsConnection} /> : null}
+          <Row
+            to={helpPaths.list()}
+            icon={<HelpIcon />}
+            title={t('more_help')}
+            sub={t('more_help_sub')}
+            badge={<Count n={newReplies} label={t('web_help_new_replies', newReplies ?? 0)} />}
           />
           {pwa.canInstall ? (
             <li>
@@ -310,46 +331,52 @@ export function More() {
         </ul>
       </Section>
 
-      <Section title={t('more_section_account')}>
-        <ul className="card flush list">
-          <MfaEntry offline={needsConnection} />
-          {others.map((o) => (
-            <li key={o.lens}>
-              <button type="button" className="row" onClick={() => chooseLens(o.lens)}>
-                <SwapIcon />
-                <span className="grow">
-                  <span className="title">
-                    {t('lens_switch')} · {t(`lens_${o.lens}`)}
-                  </span>
-                  <br />
-                  <span className="meta">{t(`lens_${o.lens}_count`, o.count)}</span>
-                </span>
-                <ChevronIcon />
-              </button>
-            </li>
-          ))}
-          <li>
-            <button type="button" className="row" onClick={signOut}>
-              <LogOutIcon />
-              <span className="grow">
-                <span className="title">{t('more_log_out')}</span>
-                <br />
-                <span className="meta">{t('web_shared_computer')}</span>
-              </span>
-            </button>
-          </li>
-          <Row
-            to={accountPaths.deleteAccount()}
-            icon={<WarningIcon />}
-            title={t('more_delete_account')}
-            sub={needsConnection}
-            disabled={!online}
-          />
-        </ul>
-      </Section>
+      <ul
+        className="card flush list"
+        style={{ marginTop: 16 }}
+        aria-label={t('more_section_account')}
+      >
+        <li>
+          <button type="button" className="row" onClick={() => setAskingOut(true)}>
+            <LogOutIcon />
+            <span className="grow">
+              <span className="title">{t('web_more_sign_out')}</span>
+            </span>
+          </button>
+        </li>
+        <Row
+          to={accountPaths.deleteAccount()}
+          icon={<WarningIcon />}
+          title={t('more_delete_account')}
+          sub={t('web_more_delete_sub')}
+          disabled={needsConnection}
+          danger
+        />
+      </ul>
       <p className="meta" style={{ textAlign: 'center', marginTop: 24 }}>
         {t('more_version', __APP_VERSION__)}
       </p>
+
+      {askingOut ? (
+        <Sheet title={t('web_more_sign_out_title')} onClose={() => setAskingOut(false)}>
+          <p className="meta">
+            {contact ? t('web_more_sign_out_body', contact) : t('web_more_sign_out_body_plain')}
+          </p>
+          <div className="button-row">
+            <button type="button" className="btn btn-primary btn-money" onClick={signOut}>
+              {t('web_more_sign_out')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-text btn-money"
+              data-autofocus
+              onClick={() => setAskingOut(false)}
+            >
+              {t('action_cancel')}
+            </button>
+          </div>
+        </Sheet>
+      ) : null}
     </>
   )
 }

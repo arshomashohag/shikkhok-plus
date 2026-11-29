@@ -132,7 +132,16 @@ function ConfirmBody({
             value={typed}
             disabled={busy}
             onChange={(e) => setTyped(e.target.value)}
+            aria-describedby="del-hint"
           />
+          {/* Says why Delete is not ready yet, rather than only greying it. */}
+          <span id="del-hint" className="help" aria-live="polite">
+            {matches
+              ? t('web_account_delete_matches')
+              : typed.trim() === ''
+                ? t(byEmail ? 'web_account_delete_hint_email' : 'web_account_delete_hint')
+                : t(byEmail ? 'web_account_delete_nomatch_email' : 'web_account_delete_nomatch')}
+          </span>
         </div>
       </div>
 
@@ -158,7 +167,7 @@ function ConfirmBody({
           />
           <ListCard
             heading={t('delete_kept_heading')}
-            lines={[t('delete_kept_records')]}
+            lines={[t('delete_kept_records'), t('web_account_delete_owed_stays')]}
             note={t('delete_kept_note')}
           />
         </>
@@ -175,22 +184,23 @@ function ConfirmBody({
         </p>
       ) : null}
 
-      <div className="button-row">
+      <div className="account-delete-actions">
         <button
           type="button"
-          className="btn btn-outline grow"
+          className="btn btn-delete btn-money"
+          disabled={!matches || busy || !online}
+          aria-describedby="del-hint"
+          onClick={() => void onDelete()}
+        >
+          {busy ? t('web_account_deleting') : t('delete_title')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-text btn-money"
           disabled={busy}
           onClick={() => navigate('/more')}
         >
           {t('delete_keep')}
-        </button>
-        <button
-          type="button"
-          className="btn btn-delete grow"
-          disabled={!matches || busy || !online}
-          onClick={() => void onDelete()}
-        >
-          {busy ? t('web_account_deleting') : t('delete_confirm')}
         </button>
       </div>
     </>

@@ -4,9 +4,11 @@
  *
  * It renders `session.me`, the session's last read, and every write
  * re-reads through the session; it never edits its own copy. Remove is
- * offered for every present contact and Change actions stay enabled when
- * the account has no password — the note says a password is needed, and
- * the server's answer decides [FR11.3] [NFR3.13].
+ * not offered for the account's only contact [v2], which says why
+ * instead; the server still refuses it (`account.contact.last_one`) and
+ * decides every other case. Change actions stay enabled when the account
+ * has no password — the note says a password is needed, and the server's
+ * answer decides [FR11.3] [NFR3.13].
  */
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -26,6 +28,8 @@ export function ContactsScreen() {
   const [removed, setRemoved] = useState<ContactKind | null>(null)
   const [openings, setOpenings] = useState(0)
   const { me } = session
+  // One contact left: it is the only way to sign in.
+  const only = contactCards(me).filter((c) => c.contact).length === 1
 
   function openRemove(card: ContactCard) {
     setOpenings((n) => n + 1)
@@ -65,15 +69,24 @@ export function ContactsScreen() {
               {t('contacts_removed')}
             </p>
           ) : null}
+          {card.contact && only ? (
+            <p className="meta">
+              {t(card.kind === 'phone' ? 'web_contacts_only_phone' : 'web_contacts_only_email')}
+            </p>
+          ) : null}
           <div className="button-row">
             {card.contact ? (
               <>
                 <Link className="btn btn-outline" to={securityPaths.replaceContact(card.kind)}>
                   {t('contacts_replace')}
                 </Link>
-                <button type="button" className="btn btn-text" onClick={() => openRemove(card)}>
-                  {t('contacts_remove')}
-                </button>
+                {/* The only way to sign in is never offered for removal; the
+                    server refuses it too (`account.contact.last_one`). */}
+                {only ? null : (
+                  <button type="button" className="btn btn-text" onClick={() => openRemove(card)}>
+                    {t('contacts_remove')}
+                  </button>
+                )}
               </>
             ) : (
               <Link className="btn btn-outline" to={securityPaths.addContact(card.kind)}>

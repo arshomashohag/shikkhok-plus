@@ -49,6 +49,7 @@ import { batchRoutes } from './features/family/batch'
 import { payRoutes } from './features/family/pay'
 import { accountRoutes } from './features/account/area'
 import { helpRoutes } from './features/help'
+import { FeesTab } from './features/family/fees'
 import { securityRoutes } from './features/account/security'
 import { seatPattern, type Reader } from './features/family/reader'
 import { forgetReturn, peekReturn, rememberReturn } from './session/returnPath'
@@ -311,6 +312,18 @@ function AppRoutes() {
             <Only lens="guardian" current={lens}>
               <GuardianHome />
             </Only>
+          }
+        />
+        <Route
+          path="/fees"
+          element={
+            lens === 'student' ? (
+              <FeesTab reader="me" />
+            ) : lens === 'guardian' ? (
+              <FeesTab reader="child" />
+            ) : (
+              <Navigate to={homeFor(lens)} replace />
+            )
           }
         />
         <Route

@@ -1,21 +1,30 @@
 /**
- * G3 · Progress in one batch, for a student or a guardian (Android
- * `ProgressScreen`, the design's "Guardian progress").
+ * G3 · Progress in one batch, for a student or a guardian [v2]: ONE
+ * screen, where there used to be two (this table and a seat dashboard,
+ * whose path now lands here).
  *
- * A guardian first sees the server's one-sentence run ("Marks went up in
- * each of the last 4 tests, from 31 to 44 out of 50. Now above the batch
- * average."); the server sends the run, both marks and the direction, and
- * sends nothing when there are fewer than two results. Then every exam in
- * the server's order with the mark, rank and batch average it sent — an
- * absence says "Absent", never a zero. Each row opens the marksheet.
+ * - A guardian first sees the server's one-sentence run ("Marks went up
+ *   in each of the last 4 tests, from 31 to 44 out of 50. Now above the
+ *   batch average."). The server has no student twin of that endpoint, so
+ *   a student sees the rest without it.
+ * - **Marks over time**: a line of the marks the server sent against the
+ *   batch average it sent, oldest first, with a table holding the same
+ *   figures one tap away. An absence is never plotted as a zero.
+ * - **Attendance**: the dashboard's tile, the server's percent and counts.
+ * - **Exams**: every exam in the server's order, each opening its
+ *   marksheet.
+ *
+ * Nothing is computed beyond placing the server's numbers on the chart.
  */
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { formatMark, formatShortDate } from '../../../core/format'
 import { useResource } from '../../../core/useResource'
 import { useT } from '../../../i18n/i18n'
 import { EmptyState, ErrorCard, Loading, TopBar } from '../../../ui/components'
+import { mapDashboard, type Dashboard } from '../../teacher/money/dashboard'
 import { familyPaths, type Reader } from '../reader'
-import { readProgress, readProgressSummary } from './api'
+import { readFamilyDashboard, readProgress, readProgressSummary } from './api'
 import {
   formatAverage,
   mapProgress,
@@ -27,13 +36,15 @@ import {
 import { useSeatId, useSeatIdentity } from './seat'
 
 async function load(reader: Reader, seat: string, signal?: AbortSignal) {
-  const [rows, summary] = await Promise.all([
+  const [rows, summary, dashboard] = await Promise.all([
     readProgress(reader, seat, signal).then(mapProgress),
     reader === 'child'
       ? readProgressSummary(seat, signal).then(mapSummary, () => null)
       : Promise.resolve(null),
+    // Attendance is a second read; without it the marks still stand.
+    readFamilyDashboard(reader, seat, '6m', signal).then(mapDashboard, () => null),
   ])
-  return { rows, summary }
+  return { rows, summary, dashboard }
 }
 
 export function ProgressScreen({ reader }: { reader: Reader }) {
@@ -42,23 +53,30 @@ export function ProgressScreen({ reader }: { reader: Reader }) {
   const identity = useSeatIdentity(reader, seat)
   const title = identity?.childName
     ? t('progress_of_child', identity.childName)
-    : t('screen_title_progress')
+    : t('web_progress_yours')
   const subtitle =
-    [identity?.childName, identity?.batchName].filter(Boolean).join(' · ') || undefined
+    [identity?.childName, identity?.batchName, identity?.teacherName].filter(Boolean).join(' · ') ||
+    undefined
   const { resource, reload } = useResource((signal) => load(reader, seat, signal), [reader, seat])
 
   return (
     <>
-      <TopBar title={title} subtitle={subtitle} back />
+      <TopBar title={title} subtitle={subtitle} back={familyPaths.batch(reader, seat)} />
       {resource.state === 'loading' ? (
         <Loading rows={4} />
       ) : resource.state === 'failed' ? (
         <ErrorCard title={t('dashboard_load_failed')} error={resource.error} onRetry={reload} />
       ) : resource.data.rows.length === 0 ? (
-        <EmptyState title={t('progress_empty')} body={t('student_results_empty')} />
+        <>
+          <EmptyState title={t('progress_empty')} body={t('student_results_empty')} />
+          {resource.data.dashboard ? <Attendance d={resource.data.dashboard} /> : null}
+        </>
       ) : (
         <>
           {resource.data.summary ? <SummaryCard summary={resource.data.summary} /> : null}
+          <MarksOverTime rows={resource.data.rows} who={identity?.childName ?? null} />
+          {resource.data.dashboard ? <Attendance d={resource.data.dashboard} /> : null}
+          <h2 className="fb-section-title">{t('dashboard_exams_title')}</h2>
           <ProgressTable reader={reader} seat={seat} rows={resource.data.rows} />
         </>
       )}
@@ -85,9 +103,133 @@ export function summaryText(
 function SummaryCard({ summary }: { summary: ProgressSummary }) {
   const { t } = useT()
   return (
-    <div className="card" style={{ marginBottom: 12 }}>
+    <section className="card" style={{ marginBottom: 12 }} aria-label={t('web_progress_summary')}>
       <p style={{ margin: 0 }}>{summaryText(summary, t)}</p>
-    </div>
+    </section>
+  )
+}
+
+/** Oldest first: the order a line over time reads in. */
+function chronological(rows: ProgressRow[]): ProgressRow[] {
+  return [...rows].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+}
+
+const W = 320
+const H = 160
+const PAD = 16
+
+/** A point's place: the server's mark as a share of the exam's own total. */
+function y(value: number, total: number): number {
+  const share = total > 0 ? Math.max(0, Math.min(1, value / total)) : 0
+  return PAD + (1 - share) * (H - 2 * PAD)
+}
+
+function MarksOverTime({ rows, who }: { rows: ProgressRow[]; who: string | null }) {
+  const { t, lang } = useT()
+  const [asTable, setAsTable] = useState(false)
+  const series = chronological(rows)
+  const step = series.length > 1 ? (W - 2 * PAD) / (series.length - 1) : 0
+  const x = (i: number) => (series.length > 1 ? PAD + i * step : W / 2)
+  const line = (pick: (r: ProgressRow) => number | null) =>
+    series
+      .map((r, i) => {
+        const v = pick(r)
+        return v === null ? null : `${x(i)},${y(v, r.totalMarks)}`
+      })
+      .filter(Boolean)
+      .join(' ')
+  const mine = line((r) => r.marks)
+  const average = line((r) => r.batchAverage)
+  const youLabel = who ?? t('web_progress_you')
+
+  return (
+    <section className="card progress-chart" aria-labelledby="pc-h">
+      <div className="progress-chart-head">
+        <h2 id="pc-h" className="title" style={{ margin: 0 }}>
+          {t('web_progress_marks_over_time')}
+        </h2>
+        <button
+          type="button"
+          className="btn btn-text btn-small"
+          aria-pressed={asTable}
+          onClick={() => setAsTable((v) => !v)}
+        >
+          {t('web_progress_show_table')}
+        </button>
+      </div>
+      {asTable ? (
+        <table className="fb-table">
+          <caption className="visually-hidden">{t('web_progress_marks_over_time')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('web_fb_col_test')}</th>
+              <th scope="col">{youLabel}</th>
+              <th scope="col">{t('web_progress_average')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {series.map((r) => (
+              <tr key={r.examId}>
+                <th scope="row">
+                  {r.title}
+                  <span className="meta" style={{ display: 'block' }}>
+                    {formatShortDate(r.date, lang)}
+                  </span>
+                </th>
+                <td>
+                  {r.marks !== null
+                    ? `${formatMark(r.marks)}${t('student_out_of', r.totalMarks)}`
+                    : t(RESULT_STATE_LABEL[r.state])}
+                </td>
+                <td>{r.batchAverage !== null ? formatAverage(r.batchAverage) : '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <>
+          <svg
+            className="progress-svg"
+            viewBox={`0 0 ${W} ${H}`}
+            role="img"
+            aria-label={t('web_progress_chart_label', series.length)}
+          >
+            <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} className="axis" />
+            <line x1={PAD} y1={PAD} x2={W - PAD} y2={PAD} className="grid" />
+            {average ? <polyline points={average} className="avg" /> : null}
+            {mine ? <polyline points={mine} className="mine" /> : null}
+            {series.map((r, i) =>
+              r.marks !== null ? (
+                <circle key={r.examId} cx={x(i)} cy={y(r.marks, r.totalMarks)} r={4} />
+              ) : null,
+            )}
+          </svg>
+          <p className="progress-legend meta">
+            <span className="key mine" aria-hidden="true" />
+            {youLabel}
+            <span className="key avg" aria-hidden="true" />
+            {t('web_progress_average')}
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
+
+function Attendance({ d }: { d: Dashboard }) {
+  const { t } = useT()
+  return (
+    <section className="card progress-attendance" aria-labelledby="pa-h">
+      <h2 id="pa-h" className="title" style={{ margin: 0 }}>
+        {t('dashboard_tile_attendance')}
+      </h2>
+      <p className="hero-amount" style={{ margin: '4px 0' }}>
+        {d.attendancePercent === null ? '–' : `${d.attendancePercent}%`}
+      </p>
+      <p className="meta" style={{ margin: 0 }}>
+        {t('web_progress_present_of', d.present, d.held)}
+      </p>
+    </section>
   )
 }
 

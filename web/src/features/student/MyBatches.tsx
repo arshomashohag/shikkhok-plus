@@ -1,34 +1,79 @@
 /**
- * S1 · My batches. The next class, each batch with its last test and this
- * month's fee chip. Paying a fee is in the Android app for this slice; the
- * button is not shown rather than shown disabled.
+ * S1 · My batches [v2]. The next class; what is due, with "Pay ৳X" for
+ * each seat the server lists as payable (opening the pay flow for THAT
+ * seat) or "Nothing due now"; then each batch with its schedule, last
+ * test and this month's fee chip.
+ *
+ * Whether anything is due is the server's payables list, never worked out
+ * from the chips; a payable read that fails says so rather than claiming
+ * nothing is due [TC-9].
  */
 import { Link } from 'react-router'
 import { listMyBatches } from '../../api/endpoints'
 import { familyPaths } from '../family/reader'
-import { formatMark, formatMonth, formatPhone, howSoon, whenLabel } from '../../core/format'
-import { useResource } from '../../core/useResource'
+import { readPayables } from '../family/pay/api'
+import { NotificationsBell } from '../family/Bell'
+import {
+  formatClock,
+  formatMark,
+  formatMonthYear,
+  formatPhone,
+  howSoon,
+  whenLabel,
+} from '../../core/format'
+import { Money } from '../../core/money'
+import { useOnline, useResource } from '../../core/useResource'
 import { useWide } from '../../core/useWide'
 import { useT } from '../../i18n/i18n'
 import { useReadySession } from '../../session/session'
 import { ErrorCard, FeeChip, Loading, StaleBanner, TopBar } from '../../ui/components'
-import { mapStudentBatch } from './mappers'
+import { FAMILY_FEES } from '../../shell/nav'
+import { CopyNumber } from './CopyNumber'
+import { mapStudentBatch, type StudentBatch } from './mappers'
+import '../family/family.css'
+
+/** Server weekday (0 = Monday) → string key, as the teacher's batch list words it. */
+const WEEKDAY_KEYS = [
+  'weekday_mon',
+  'weekday_tue',
+  'weekday_wed',
+  'weekday_thu',
+  'weekday_fri',
+  'weekday_sat',
+  'weekday_sun',
+] as const
+
+function scheduleLine(
+  b: StudentBatch,
+  lang: 'en' | 'bn',
+  t: (key: string) => string,
+): string | null {
+  if (b.schedule.length === 0) return null
+  const days = b.schedule.map((s) => t(WEEKDAY_KEYS[s.weekday] ?? 'weekday_mon')).join(', ')
+  const first = b.schedule[0]
+  return first ? `${days} · ${formatClock(first.startTime, lang)}` : days
+}
 
 export function MyBatches() {
   const { t, lang } = useT()
   const wide = useWide()
+  const online = useOnline()
   const { session } = useReadySession()
   const { resource, reload } = useResource(
     (signal) => listMyBatches(signal).then((r) => r.map(mapStudentBatch)),
     [],
   )
+  const { resource: payables } = useResource((signal) => readPayables('me', '', signal), [])
   const phone = session.me.phone ? formatPhone(session.me.phone) : null
-  const subtitle = [session.me.self_name, phone].filter(Boolean).join(' · ')
+  const bar = (subtitle?: string) => (
+    <TopBar title={t('my_batches_title')} subtitle={subtitle} actions={<NotificationsBell />} />
+  )
+  const name = session.me.self_name ?? phone ?? undefined
 
   if (resource.state === 'loading') {
     return (
       <>
-        <TopBar title={t('my_batches_title')} subtitle={subtitle} />
+        {bar(name)}
         <Loading rows={3} />
       </>
     )
@@ -36,7 +81,7 @@ export function MyBatches() {
   if (resource.state === 'failed') {
     return (
       <>
-        <TopBar title={t('my_batches_title')} subtitle={subtitle} />
+        {bar(name)}
         <ErrorCard title={t('my_batches_title')} error={resource.error} onRetry={reload} />
       </>
     )
@@ -46,35 +91,32 @@ export function MyBatches() {
   if (batches.length === 0) {
     return (
       <>
-        <TopBar title={t('my_batches_title')} subtitle={phone ?? undefined} />
-        <div className="card">
-          <h2 style={{ marginTop: 0, fontSize: '1.125rem' }}>{t('my_batches_empty_title')}</h2>
-          <p className="meta">
-            {phone ? t('my_batches_empty_lead') : t('my_batches_empty_body_no_phone')}
-          </p>
-          {phone ? <div className="hero-amount">{phone}</div> : null}
+        {bar(name)}
+        <div className="empty">
+          <h2>{t('my_batches_empty_title')}</h2>
+          <p>{phone ? t('my_batches_empty_lead') : t('my_batches_empty_body_no_phone')}</p>
+          {phone && session.me.phone ? <CopyNumber shown={phone} raw={session.me.phone} /> : null}
+          <Link className="btn btn-outline" to="/invitations">
+            {t('web_family_check_invitations')}
+          </Link>
         </div>
       </>
     )
   }
 
+  const subtitle = [
+    session.me.self_name,
+    batches.length === 1 ? t('guardian_one_batch') : t('guardian_batch_count', batches.length),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const next = batches.find((b) => b.isNext && b.nextSession) ?? null
+  const due = payables.state === 'loaded' ? (payables.data.payable ?? []) : []
+  const verifying = batches.filter((b) => b.fee?.chip.kind === 'verifying')
+  const canPay = online && resource.error === null && payables.state === 'loaded'
   return (
     <>
-      <TopBar
-        title={t('my_batches_title')}
-        subtitle={subtitle}
-        actions={
-          wide ? (
-            <Link
-              className="btn btn-primary"
-              to={familyPaths.pay('me', (next ?? batches[0])?.enrollmentId ?? '')}
-            >
-              {t('pay_open')}
-            </Link>
-          ) : null
-        }
-      />
+      {bar(subtitle)}
       {resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null}
       {next?.nextSession ? (
         <Link
@@ -89,6 +131,64 @@ export function MyBatches() {
           </div>
         </Link>
       ) : null}
+
+      <section className="card" aria-labelledby="my-fees" style={{ marginTop: 12 }}>
+        <div className="fees-seat-head">
+          <h2 id="my-fees" className="title grow" style={{ margin: 0 }}>
+            {payables.state === 'loaded'
+              ? due.length > 0
+                ? t('web_fees_due_title')
+                : t('payments_nothing_due')
+              : t('nav_fees')}
+          </h2>
+          <Link className="btn btn-text btn-small" to={FAMILY_FEES}>
+            {t('web_family_see_fees')}
+          </Link>
+        </div>
+        {payables.state === 'failed' ? (
+          <p className="meta">{t('guardian_payments_unavailable')}</p>
+        ) : null}
+        {due.length > 0 ? (
+          <ul className="list fees-months">
+            {due.map((p) => (
+              <li key={p.enrollment_id} className="row">
+                <span className="grow">
+                  <span className="title">{p.batch_name}</span>
+                  <span className="meta">
+                    {[
+                      formatMonthYear(p.period, lang),
+                      p.later_periods > 0
+                        ? t(
+                            'guardian_more_owed',
+                            p.later_periods,
+                            Money.fromWire(p.total_due).format(),
+                          )
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </span>
+                {canPay ? (
+                  <Link className="btn btn-primary" to={familyPaths.pay('me', p.enrollment_id)}>
+                    {t('guardian_pay_amount', Money.fromWire(p.total_due).format())}
+                  </Link>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {verifying.map((b) => (
+          <p key={b.enrollmentId} className="meta fees-note-head">
+            <span>
+              {b.batchName} · {b.fee ? formatMonthYear(b.fee.period, lang) : ''} ·{' '}
+              {t('web_family_waiting_check')}
+            </span>
+            <FeeChip chip={{ kind: 'verifying', amount: null }} />
+          </p>
+        ))}
+      </section>
+
       <div className="card-grid" style={{ marginTop: wide ? 24 : 12 }}>
         {batches.map((b) => (
           <Link
@@ -105,7 +205,10 @@ export function MyBatches() {
               <div className="meta">
                 {[
                   b.teacherName,
-                  b.nextSession ? whenLabel(b.nextSession, lang, t) : t('student_no_next_class'),
+                  scheduleLine(b, lang, t) ??
+                    (b.nextSession
+                      ? whenLabel(b.nextSession, lang, t)
+                      : t('student_no_next_class')),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -129,7 +232,7 @@ export function MyBatches() {
               </div>
               <div>
                 <div className="meta">
-                  {b.fee ? t('student_fee_month', formatMonth(b.fee.period, lang)) : null}
+                  {b.fee ? t('student_fee_month', formatMonthYear(b.fee.period, lang)) : null}
                 </div>
                 {b.fee ? <FeeChip chip={b.fee.chip} /> : null}
               </div>
@@ -137,18 +240,6 @@ export function MyBatches() {
           </Link>
         ))}
       </div>
-      {/* S1: one way to pay, at the bottom. It opens on the next class's
-          batch (Android opens the first); every batch is selectable there. */}
-      {wide ? null : (
-        <div className="action-bar">
-          <Link
-            className="btn btn-primary btn-money"
-            to={familyPaths.pay('me', (next ?? batches[0])?.enrollmentId ?? '')}
-          >
-            {t('pay_open')}
-          </Link>
-        </div>
-      )}
     </>
   )
 }

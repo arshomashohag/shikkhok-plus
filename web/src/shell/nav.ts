@@ -55,6 +55,9 @@ export const MONEY_PATHS: readonly string[] = [
   '/seats',
 ]
 
+/** The family Fees tab: every seat's dues, both lenses. */
+export const FAMILY_FEES = '/fees'
+
 export function tabsFor(lens: Lens | null, inCentre = false): Tab[] {
   const more: Tab = { to: '/more', label: 'nav_more', icon: 'more', badge: 'unread' }
   switch (lens) {
@@ -115,10 +118,21 @@ export function tabsFor(lens: Lens | null, inCentre = false): Tab[] {
         { to: '/my-pay', label: 'nav_my_pay', icon: 'wallet' },
         more,
       ]
+    // Family: what is owed is one tap away on its own tab [v2]. The
+    // unread count moves to the bell in each family app bar, so More
+    // carries none.
     case 'student':
-      return [{ to: '/my-batches', label: 'nav_my_batches', icon: 'layers' }, more]
+      return [
+        { to: '/my-batches', label: 'nav_my_batches', icon: 'layers', match: ['/my'] },
+        { to: FAMILY_FEES, label: 'nav_fees', icon: 'wallet' },
+        { ...more, badge: undefined },
+      ]
     case 'guardian':
-      return [{ to: '/children', label: 'nav_children', icon: 'users' }, more]
+      return [
+        { to: '/children', label: 'nav_children', icon: 'users', match: ['/child', '/reviews'] },
+        { to: FAMILY_FEES, label: 'nav_fees', icon: 'wallet' },
+        { ...more, badge: undefined },
+      ]
     case null:
       return [{ to: '/invitations', label: 'nav_invitations', icon: 'mail' }, more]
   }

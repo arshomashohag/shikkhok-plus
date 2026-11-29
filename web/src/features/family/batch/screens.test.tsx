@@ -369,7 +369,49 @@ describe('progress', () => {
     mount('me', '/my/seat1/progress')
     await screen.findByRole('link', { name: 'Weekly test 4' })
     expect(urls().some((u) => u.includes('/summary'))).toBe(false)
-    expect(screen.getByRole('heading', { name: 'Progress' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Your progress' })).toBeInTheDocument()
+  })
+
+  it('draws marks over time with a table of the same figures one tap away', async () => {
+    api()
+    mount('me', '/my/seat1/progress')
+    expect(await screen.findByRole('img', { name: /Line chart of marks/ })).toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: 'Show as a table' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('img', { name: /Line chart of marks/ })).toBeNull()
+    const table = screen.getByRole('table', { name: 'Marks over time' })
+    expect(within(table).getByText('44/50')).toBeInTheDocument()
+    expect(within(table).getByText('36.7')).toBeInTheDocument()
+  })
+
+  it('shows the server’s attendance on the same screen', async () => {
+    api({
+      '/dashboard': () =>
+        json(200, {
+          tiles: {
+            attendance_percent: 92,
+            present: 11,
+            held: 12,
+            exam_average_percent: 88,
+            direction: 'up',
+            owed: '0.00',
+          },
+          attendance_by_month: [],
+          exams: [],
+          fee_months: [],
+        }),
+    })
+    mount('child', '/child/seat1/progress')
+    expect(await screen.findByText('92%')).toBeInTheDocument()
+    expect(screen.getByText('Present at 11 of 12 classes')).toBeInTheDocument()
+  })
+
+  it('opens the old dashboard path on Progress', async () => {
+    api()
+    mount('child', '/child/seat1/dashboard')
+    expect(await screen.findByRole('link', { name: 'Weekly test 4' })).toBeInTheDocument()
   })
 
   it('words a run that held', () => {
