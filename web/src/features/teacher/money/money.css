@@ -214,7 +214,7 @@
   border-radius: 3px 3px 0 0;
 }
 .money-chart-bars .charged {
-  background: var(--outline-variant);
+  background: var(--due-swatch);
 }
 .money-chart-bars .collected {
   background: var(--primary);

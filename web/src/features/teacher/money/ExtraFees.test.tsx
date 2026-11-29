@@ -116,6 +116,7 @@ describe('ExtraFeeDetail', () => {
     expect(await screen.findByText('Tania')).toBeInTheDocument()
     expect(screen.getByText('৳0 paid · ৳500 owed')).toBeInTheDocument()
     // Only a student who still owes can have cash recorded.
-    expect(screen.getAllByRole('button', { name: 'Record payment' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^Record payment/ })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Record payment for Rafi' })).toBeInTheDocument()
   })
 })

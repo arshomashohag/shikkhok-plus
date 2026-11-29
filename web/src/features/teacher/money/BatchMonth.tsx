@@ -7,7 +7,7 @@
 import { useCallback, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { listBatches } from '../../../api/endpoints'
-import { formatMonth } from '../../../core/format'
+import { formatMonthYear } from '../../../core/format'
 import { useResource } from '../../../core/useResource'
 import { useT } from '../../../i18n/i18n'
 import {
@@ -88,7 +88,7 @@ export function BatchMonthScreen() {
           >
             ‹ {t('batch_month_previous')}
           </button>
-          <strong>{formatMonth(month.period, lang)}</strong>
+          <strong>{formatMonthYear(month.period, lang)}</strong>
           {month.period < dhakaPeriod() ? (
             <button
               type="button"

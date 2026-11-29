@@ -51,6 +51,16 @@ export function shiftDay(isoDate: string, by: number): string {
   return new Date(Date.UTC(y, m - 1, d + by)).toISOString().slice(0, 10)
 }
 
+/** "15 Nov 2026": a day with its year, Western digits in both languages. */
+export function formatDayYear(isoDate: string, lang: Lang): string {
+  return new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD-u-nu-latn' : 'en-GB', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(`${isoDate.slice(0, 10)}T00:00:00Z`))
+}
+
 /** Whether a string is a `YYYY-MM` period the API will accept. */
 export function isPeriod(value: string): boolean {
   return /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(value)

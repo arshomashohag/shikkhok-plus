@@ -6,10 +6,10 @@
  * form offers exactly the students the server says a new fee would charge,
  * so it never lists someone the server would refuse.
  */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/errors'
-import { formatShortDate } from '../../../core/format'
+import { dhakaToday, formatDayYear, shiftDay } from './format'
 import { useResource } from '../../../core/useResource'
 import { useT } from '../../../i18n/i18n'
 import {
@@ -71,7 +71,7 @@ function FeeCard({ fee }: { fee: FeeSummary }) {
           <div className="title">{fee.label}</div>
           <div className="meta">
             {fee.kind === 'exam' ? t('extra_fees_kind_exam') : t('extra_fees_kind_other')} ·{' '}
-            {t('extra_fees_due', formatShortDate(fee.dueOn, lang))}
+            {t('extra_fees_due', formatDayYear(fee.dueOn, lang))}
             {fee.examTitle ? ` · ${t('extra_fees_for_exam', fee.examTitle)}` : ''}
           </div>
           <div className="meta">
@@ -134,10 +134,9 @@ export function BatchExtraFees() {
   )
 }
 
+/** A day `days` after today in Dhaka; UTC's today is yesterday before 6 am there. */
 function todayPlus(days: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() + days)
-  return d.toISOString().slice(0, 10)
+  return shiftDay(dhakaToday(), days)
 }
 
 /** `/batches/:batchId/fees/new`: raise an exam or other fee. */
@@ -325,11 +324,24 @@ export function ExtraFeeDetail() {
   )
   const [recording, setRecording] = useState<FeeStudent | null>(null)
   // The raise form hands its "raised" message over on navigation.
-  const raised = (useLocation().state as { snack?: string } | null)?.snack ?? null
+  const location = useLocation()
+  const navigate = useNavigate()
+  const raised = (location.state as { snack?: string } | null)?.snack ?? null
   const [snack, setSnack] = useState<string | null>(raised)
   const dismiss = useCallback(() => setSnack(null), [])
+  // Shown once: cleared from history so a refresh or Back does not repeat it.
+  useEffect(() => {
+    if (raised) navigate(location.pathname, { replace: true, state: null })
+  }, [raised, navigate, location.pathname])
 
-  if (resource.state === 'loading') return <Loading />
+  if (resource.state === 'loading') {
+    return (
+      <>
+        <TopBar title={t('extra_fees_title')} back />
+        <Loading />
+      </>
+    )
+  }
   if (resource.state === 'failed') {
     return (
       <>
@@ -343,7 +355,7 @@ export function ExtraFeeDetail() {
     <>
       <TopBar
         title={fee.label}
-        subtitle={t('extra_fees_due', formatShortDate(fee.dueOn, lang))}
+        subtitle={t('extra_fees_due', formatDayYear(fee.dueOn, lang))}
         back
       />
       {resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null}
@@ -363,10 +375,11 @@ export function ExtraFeeDetail() {
               </div>
             </div>
             <FeeChip chip={chargeChip(s.status, s.owed, fee.dueOn)} />
-            {s.owed.isZero() ? null : (
+            {s.status === 'paid' || s.status === 'waived' ? null : (
               <button
                 type="button"
                 className="btn btn-text btn-small"
+                aria-label={t('web_dues_record_for', s.name)}
                 onClick={() => setRecording(s)}
               >
                 {t('extra_fees_record_payment')}

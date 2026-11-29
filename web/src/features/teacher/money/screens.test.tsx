@@ -316,11 +316,16 @@ describe('PaymentMethods', () => {
       init.method === 'DELETE' ? new Response(null, { status: 204 }) : json(200, [method]),
     )
     at('/payment-methods', '/payment-methods', <PaymentMethods />)
-    expect(await screen.findByText('01711-000001')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
-    const dialog = await screen.findByRole('dialog')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findAllByText('01711-000001')).not.toHaveLength(0)
+    // How families see it, from the same list.
+    expect(screen.getByRole('heading', { name: 'How families see it' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove bKash 01711-000001' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remove this method?' })
+    // The safe choice has the first focus; the destructive one names its verb.
+    expect(within(dialog).getByRole('button', { name: 'Keep it' })).toHaveFocus()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove method' }))
     await waitFor(() => expect(calls('DELETE', '/v1/payment-methods/m1')).toHaveLength(1))
+    expect(await screen.findByText('Removed bKash')).toBeInTheDocument()
   })
 
   it('adds a mobile method with exactly its fields', async () => {
@@ -433,9 +438,9 @@ describe('Collections', () => {
       return json(200, month('2026-10'))
     })
     at('/collections', '/collections', <Collections />)
-    expect(await screen.findByText('Collected in October')).toBeInTheDocument()
+    expect(await screen.findByText('Collected in Oct 2026')).toBeInTheDocument()
     expect(screen.getByText('৳4,800')).toBeInTheDocument()
-    expect(screen.getByText('October by batch')).toBeInTheDocument()
+    expect(screen.getByText('Oct 2026 by batch')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Physics/ })).toHaveAttribute(
       'href',
       '/batches/b1/month/2026-10',
