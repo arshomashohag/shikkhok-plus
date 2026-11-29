@@ -56,14 +56,16 @@ _HUB_PAGES: frozenset[tuple[str, str]] = frozenset(
 #: ``tests/contract/test_public_cacheable.py``.
 PUBLIC_CACHEABLE_ROUTES: frozenset[tuple[str, str]] = _HUB_PAGES
 
-#: Routes reachable with no authentication at all. **Exactly twenty**,
-#: and the count IS asserted: a twenty-first entry is a diff against a
+#: Routes reachable with no authentication at all. **Exactly twenty-three**,
+#: and the count IS asserted: a twenty-fourth entry is a diff against a
 #: stated number rather than a line appended to a growing list. The three
 #: admin sign-in routes moved it from eight, the app sign-in's second
 #: step to twelve [0028], password sign-in and password setup to
 #: fourteen [0032], the public username lookup to fifteen [U1: BR3.5],
-#: the public hub's four pages to nineteen [H2], and the hub's page-view
-#: counting image to twenty [0050].
+#: the public hub's four pages to nineteen [H2], the hub's page-view
+#: counting image to twenty [0050], and reporting a hub page without an
+#: account -- its JSON endpoint and its form's two routes -- to
+#: twenty-three [0055].
 #:
 #: The number read "five" over a six-entry set until 2026-10-22 — the two
 #: deletion routes were added without it, so the stated count and the
@@ -167,6 +169,19 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         # outside the public package, because its table is not the hub
         # reader's to see.
         ("GET", "/hub/v/{kind}/{page_id}.gif"),
+        # Reporting a public hub page without an account [0055] (owner
+        # decision, 2026-11-29), public because a guest has nothing to
+        # authenticate with. Each writes one report that changes nothing
+        # public and holds nothing, whatever its reason; each is bounded
+        # per network by its own ceiling, consumed before the target is
+        # looked up; every unreportable target answers one refusal and an
+        # identical waiting report answers as a new one, so neither tells
+        # a caller anything the public page does not. The form's pair sits
+        # on the app host beside `/account-deletion`, and its POST refuses
+        # a browser's submission from any other origin.
+        ("POST", "/v1/hub/guest-reports"),
+        ("GET", "/report"),
+        ("POST", "/report"),
     }
 )
 

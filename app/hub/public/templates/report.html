@@ -1,0 +1,57 @@
+{#- The report form for a visitor with no account (owner decision,
+    2026-11-29), served on the app host beside the deletion page. No
+    script, no image and no inline style: it works with JavaScript off, and
+    its policy grants it nothing but the hub's stylesheet and posting to
+    itself. It names the kind of thing reported and never anything about
+    it, so the form for an id that names nothing reads the same. -#}
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ m("report_form_title") }} · {{ m("hub_name") }}</title>
+<link rel="stylesheet" href="{{ stylesheet }}">
+</head>
+<body>
+<main id="main">
+<section class="wrap fixed">
+{% if done %}
+<h1>{{ m("report_thanks_title") }}</h1>
+<p>{{ m("report_thanks") }}</p>
+{% else %}
+<h1>{{ m("report_form_title") }}</h1>
+{% if notice %}
+<p class="banner" role="alert">{{ m(notice) }}</p>
+{% endif %}
+{% if kind %}
+<p>{{ m("report_about_" ~ kind) }}</p>
+<p class="muted">{{ m("report_form_lead") }}</p>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="kind" value="{{ kind }}">
+<input type="hidden" name="id" value="{{ target_id }}">
+<input type="hidden" name="lang" value="{{ locale }}">
+<fieldset>
+<legend>{{ m("report_reason_label") }}</legend>
+{% for reason in reasons %}
+<p><label><input type="radio" name="reason" value="{{ reason }}" required{% if values.get("reason") == reason %} checked{% endif %}> {{ m("report_reason_" ~ reason) }}</label></p>
+{% endfor %}
+</fieldset>
+<p><label for="details">{{ m("report_details_label") }}</label></p>
+<p><textarea id="details" name="details" maxlength="500" rows="5" aria-describedby="details-help">{{ values.get("details", "") }}</textarea></p>
+<p id="details-help" class="side-note">{{ m("report_details_help") }}</p>
+<p><label for="contact">{{ m("report_contact_label") }}</label></p>
+<p><input id="contact" name="contact" type="text" maxlength="254" autocomplete="email" value="{{ values.get('contact', '') }}" aria-describedby="contact-help"></p>
+<p id="contact-help" class="side-note">{{ m("report_contact_help") }}</p>
+<p><button class="button" type="submit">{{ m("report_submit") }}</button></p>
+</form>
+{% if signed_in_href %}
+<p class="side-note"><a href="{{ signed_in_href }}">{{ m("report_signed_in") }}</a></p>
+{% endif %}
+{% endif %}
+{% endif %}
+<p><a href="{{ hub_home }}">{{ m("report_back") }}</a></p>
+</section>
+</main>
+</body>
+</html>

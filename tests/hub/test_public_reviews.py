@@ -568,7 +568,8 @@ def test_review_and_reply_report_links(
     for locale in ("en", "bn"):
         body = client.get(f"/hub/{locale}/t/replied/{BATCH}").text
         for review_id in (answered, waiting, plain):
-            href = f"{WEB_APP}/ui/hub-report?kind=review&amp;id={review_id}"
+            # The guest form [0055], in the page's language.
+            href = f"{WEB_APP}/report?kind=review&amp;id={review_id}&amp;lang={locale}"
             assert f'href="{href}"' in body
         assert f"kind=reply&amp;id={answered}" in body
         assert f"kind=reply&amp;id={waiting}" not in body

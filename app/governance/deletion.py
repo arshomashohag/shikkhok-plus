@@ -354,6 +354,16 @@ HARD_DELETE_SCOPES: Final[dict[str, _Target]] = {
             "Complaints about a forgotten review or reply go with it."
         ),
     ),
+    "hub_report_guest_contact": _Target(
+        scope=Scope.PHONE_COLUMN,
+        column="phone",
+        note=(
+            "A guest reporter's contact [0055], keyed on the NUMBER or the "
+            "address like `otp_request`: no account owns a guest's report, "
+            "so no constraint reaches it. The report itself names nobody "
+            "and stays; only the contact goes."
+        ),
+    ),
     "cdn_invalidation": _Target(
         scope=Scope.NOT_PERSONAL,
         column=None,

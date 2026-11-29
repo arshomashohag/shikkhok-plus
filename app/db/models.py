@@ -3632,6 +3632,8 @@ HUB_REPORT_REASON_VALUES: tuple[str, ...] = (
     "fake",
     "misleading",
     "other",
+    # [0055] Appended, as PostgreSQL appends an added label.
+    "spam",
 )
 HUB_REPORT_TARGET_VALUES: tuple[str, ...] = (
     "owner_listing",
@@ -4058,14 +4060,21 @@ class BatchListing(Base):
 class HubReport(Base):
     """One reader's complaint about one hub target [0036].
 
+    A report filed without an account [0055] has no reporter and carries
+    ``guest_key`` instead: exactly one of the two is set.
+
     :ivar id: Surrogate key
     :ivar target_kind: ``owner_listing``, ``batch_listing``, ``media``,
         ``review`` or ``reply``
     :ivar target_id: The target's id
-    :ivar reporter_account_id: Who reported; the row goes with them
+    :ivar reporter_account_id: Who reported; the row goes with them. None
+        for a guest's report
     :ivar reason: A closed reason
     :ivar note: An optional note of up to 500 characters
     :ivar status: ``open``, ``upheld`` or ``dismissed``
+    :ivar guest_key: For a guest's report, the SHA-256 hex of its target,
+        stored reason and folded details, unique among open reports so an
+        identical one stores nothing; None for a signed-in report
     """
 
     __tablename__ = "hub_report"
@@ -4073,14 +4082,14 @@ class HubReport(Base):
     id: Mapped[uuid.UUID] = _uuid_column()
     target_kind: Mapped[str] = mapped_column(_HUB_REPORT_TARGET, nullable=False)
     target_id: Mapped[uuid.UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
-    reporter_account_id: Mapped[uuid.UUID] = mapped_column(
+    reporter_account_id: Mapped[uuid.UUID | None] = mapped_column(
         PgUUID(as_uuid=True),
         ForeignKey(
             "account.id",
             ondelete="CASCADE",
             name=conv("fk_hub_report_reporter_account_id"),
         ),
-        nullable=False,
+        nullable=True,
     )
     reason: Mapped[str] = mapped_column(_HUB_REPORT_REASON, nullable=False)
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -4102,6 +4111,7 @@ class HubReport(Base):
         ),
         nullable=True,
     )
+    guest_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     __table_args__ = (
         UniqueConstraint(
@@ -4112,6 +4122,76 @@ class HubReport(Base):
         ),
         Index("ix_hub_report_status_created_at", "status", "created_at"),
         Index("ix_hub_report_reporter_account_id", "reporter_account_id"),
+        # [0055] A guest's report, and one identical open report at most.
+        CheckConstraint(
+            "(reporter_account_id IS NULL) = (guest_key IS NOT NULL)",
+            name=conv("ck_hub_report_account_or_guest"),
+        ),
+        CheckConstraint(
+            "guest_key IS NULL OR guest_key ~ '^[0-9a-f]{64}$'",
+            name=conv("ck_hub_report_guest_key_shape"),
+        ),
+        CheckConstraint(
+            "reporter_account_id IS NOT NULL OR target_kind <> 'media'",
+            name=conv("ck_hub_report_guest_not_media"),
+        ),
+        Index(
+            "uq_hub_report_guest_open",
+            "guest_key",
+            unique=True,
+            postgresql_where=text("status = 'open' AND guest_key IS NOT NULL"),
+        ),
+    )
+
+
+class HubReportGuestContact(Base):
+    """A guest reporter's optional contact, one per report [0055].
+
+    A phone number or an email address, never both, apart from the report
+    because it is the only personal data a guest report holds and it lives
+    shorter: deleted when the report is decided, after ninety days in any
+    case, and by the deletion of an account with the same number or
+    address. No administrator surface reads it [TC-14].
+
+    :ivar report_id: The guest's report
+    :ivar phone: The number given, as ``+8801XXXXXXXXX``, or None
+    :ivar email: The address given, trimmed and lowercased, or None
+    :ivar created_at: When it was given
+    """
+
+    __tablename__ = "hub_report_guest_contact"
+
+    report_id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey(
+            "hub_report.id",
+            ondelete="CASCADE",
+            name=conv("fk_hub_report_guest_contact_report_id"),
+        ),
+        primary_key=True,
+    )
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "(phone IS NULL) <> (email IS NULL)",
+            name=conv("ck_hub_report_guest_contact_one"),
+        ),
+        Index(
+            "ix_hub_report_guest_contact_phone",
+            "phone",
+            postgresql_where=text("phone IS NOT NULL"),
+        ),
+        Index(
+            "ix_hub_report_guest_contact_email",
+            "email",
+            postgresql_where=text("email IS NOT NULL"),
+        ),
+        Index("ix_hub_report_guest_contact_created_at", "created_at"),
     )
 
 

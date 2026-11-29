@@ -335,6 +335,109 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "reply_heading": {"en": "Reply from the teacher", "bn": "শিক্ষকের উত্তর"},
     "report_review": {"en": "Report this review", "bn": "এই রিভিউটি রিপোর্ট করুন"},
     "report_reply": {"en": "Report this reply", "bn": "এই উত্তরটি রিপোর্ট করুন"},
+    # The report form for a visitor with no account (owner decision,
+    # 2026-11-29). It names the kind of thing reported, never the thing.
+    "report_form_title": {"en": "Report a problem", "bn": "সমস্যা জানান"},
+    "report_about_owner_listing": {
+        "en": "You are reporting a tutor's or coaching centre's page.",
+        "bn": "আপনি একজন শিক্ষক বা কোচিং সেন্টারের পাতা রিপোর্ট করছেন।",
+    },
+    "report_about_batch_listing": {
+        "en": "You are reporting a class page.",
+        "bn": "আপনি একটি ক্লাসের পাতা রিপোর্ট করছেন।",
+    },
+    "report_about_review": {
+        "en": "You are reporting a review.",
+        "bn": "আপনি একটি রিভিউ রিপোর্ট করছেন।",
+    },
+    "report_about_reply": {
+        "en": "You are reporting a reply to a review.",
+        "bn": "আপনি একটি রিভিউয়ের উত্তর রিপোর্ট করছেন।",
+    },
+    "report_form_lead": {
+        "en": "You don't need an account. Your report goes to the "
+        "ShikkhokPlus moderators, not to the tutor or centre.",
+        "bn": "এর জন্য অ্যাকাউন্ট লাগবে না। আপনার রিপোর্ট শিক্ষকপ্লাসের "
+        "মডারেটরদের কাছে যাবে, শিক্ষক বা সেন্টারের কাছে নয়।",
+    },
+    "report_reason_label": {"en": "What is wrong?", "bn": "সমস্যাটি কী?"},
+    "report_reason_child_safety": {
+        "en": "A child's safety or privacy is at risk",
+        "bn": "কোনো শিশুর নিরাপত্তা বা গোপনীয়তা ঝুঁকিতে আছে",
+    },
+    "report_reason_wrong_information": {
+        "en": "The information is wrong",
+        "bn": "তথ্য ভুল",
+    },
+    "report_reason_offensive": {
+        "en": "It is offensive",
+        "bn": "এটি আপত্তিকর",
+    },
+    "report_reason_spam": {"en": "It is spam", "bn": "এটি স্প্যাম"},
+    "report_reason_other": {"en": "Something else", "bn": "অন্য কিছু"},
+    "report_details_label": {
+        "en": "Details (optional)",
+        "bn": "বিস্তারিত (ঐচ্ছিক)",
+    },
+    "report_details_help": {
+        "en": "Up to 500 characters. Please don't put a phone number here.",
+        "bn": "সর্বোচ্চ ৫০০ অক্ষর। এখানে কোনো ফোন নম্বর লিখবেন না।",
+    },
+    "report_contact_label": {
+        "en": "Your phone number or email (optional)",
+        "bn": "আপনার ফোন নম্বর বা ইমেইল (ঐচ্ছিক)",
+    },
+    "report_contact_help": {
+        "en": "It is never shown to the tutor or centre, and it is deleted "
+        "when your report has been dealt with, or after 90 days at most.",
+        "bn": "এটি শিক্ষক বা সেন্টারকে কখনো দেখানো হয় না, এবং আপনার রিপোর্টের "
+        "নিষ্পত্তি হলে, বা সর্বোচ্চ ৯০ দিন পরে, মুছে ফেলা হয়।",
+    },
+    "report_submit": {"en": "Send report", "bn": "রিপোর্ট পাঠান"},
+    "report_signed_in": {
+        "en": "Have a ShikkhokPlus account? Report while signed in",
+        "bn": "শিক্ষকপ্লাস অ্যাকাউন্ট আছে? সাইন ইন করে রিপোর্ট করুন",
+    },
+    "report_back": {"en": "Back to the hub", "bn": "হাবে ফিরে যান"},
+    "report_thanks_title": {"en": "Thank you", "bn": "ধন্যবাদ"},
+    "report_thanks": {
+        "en": "Your report has been sent to the ShikkhokPlus moderators.",
+        "bn": "আপনার রিপোর্ট শিক্ষকপ্লাসের মডারেটরদের কাছে পাঠানো হয়েছে।",
+    },
+    "report_invalid_target": {
+        "en": "This link can't be used to report anything. Go back to the "
+        "page and use its report link.",
+        "bn": "এই লিংক দিয়ে কিছু রিপোর্ট করা যায় না। পাতায় ফিরে গিয়ে সেখানকার "
+        "রিপোর্ট লিংক ব্যবহার করুন।",
+    },
+    "report_not_found": {
+        "en": "This can't be reported. It may already have been taken down.",
+        "bn": "এটি রিপোর্ট করা যায় না। হয়তো এটি আগেই সরিয়ে নেওয়া হয়েছে।",
+    },
+    "report_check_form": {
+        "en": "Please check the form: choose what is wrong, keep the details "
+        "under 500 characters, and give one Bangladeshi mobile number or "
+        "one email address, or leave the contact empty.",
+        "bn": "ফর্মটি একবার দেখে নিন: সমস্যাটি বেছে নিন, বিস্তারিত ৫০০ অক্ষরের "
+        "মধ্যে রাখুন, আর একটি বাংলাদেশি মোবাইল নম্বর বা একটি ইমেইল দিন, অথবা "
+        "যোগাযোগের ঘর খালি রাখুন।",
+    },
+    "report_phone_in_details": {
+        "en": "Please take the phone number out of the details. To leave a "
+        "number, use the contact box.",
+        "bn": "বিস্তারিত থেকে ফোন নম্বরটি সরিয়ে দিন। নম্বর দিতে চাইলে যোগাযোগের "
+        "ঘরটি ব্যবহার করুন।",
+    },
+    "report_too_many": {
+        "en": "Too many reports have been sent from your network. Please try "
+        "again later.",
+        "bn": "আপনার নেটওয়ার্ক থেকে অনেক বেশি রিপোর্ট পাঠানো হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।",
+    },
+    "report_wrong_origin": {
+        "en": "This form must be sent from its own page. Please open the "
+        "report link again.",
+        "bn": "ফর্মটি তার নিজের পাতা থেকেই পাঠাতে হবে। রিপোর্ট লিংকটি আবার খুলুন।",
+    },
     "sort_label": {"en": "Sort by", "bn": "সাজানোর ক্রম"},
     "sort_relevance": {"en": "Best match", "bn": "সবচেয়ে মানানসই"},
     "sort_rating": {"en": "Rating", "bn": "রেটিং"},

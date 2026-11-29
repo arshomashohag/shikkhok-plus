@@ -285,9 +285,10 @@ def test_every_finite_retention_class_has_a_window(
     # 12 since 0041 added `cdn_invalidation`, kept seven days;
     # 13 since 0043 added `media_object_task`, kept seven days once done;
     # 14 since 0047 added `listing_enquiry`, kept 90 days from sending;
-    # 15 since 0050 added `hub_page_view`, kept twelve months by day.
-    assert len(finite) == 15, (
-        f"the manifest now carries {len(finite)} finite windows, not 15."
+    # 15 since 0050 added `hub_page_view`, kept twelve months by day;
+    # 16 since 0055 added `hub_report_guest_contact`, kept 90 days.
+    assert len(finite) == 16, (
+        f"the manifest now carries {len(finite)} finite windows, not 16."
     )
 
 
@@ -486,6 +487,24 @@ def _plant(
                 "WHERE e.id = :enrollment_id"
             ),
             shared | {"account_id": account_id, "enrollment_id": enrollment_id},
+        )
+    elif table == "hub_report_guest_contact":
+        # A guest's report holding the contact, keyed by the planted id;
+        # the report itself is LIFE_OF_ACCOUNT and outlives its contact.
+        session.execute(
+            sa.text(
+                "INSERT INTO hub_report "
+                "(id, target_kind, target_id, reason, guest_key, created_at) "
+                "VALUES (:id, 'owner_listing', :id, 'spam', :key, :at)"
+            ),
+            shared | {"key": row_id.hex * 2},
+        )
+        session.execute(
+            sa.text(
+                "INSERT INTO hub_report_guest_contact "
+                "(report_id, email, created_at) VALUES (:id, 'aged@example.com', :at)"
+            ),
+            shared,
         )
     else:  # pragma: no cover - guarded by the assertion below
         raise AssertionError(
@@ -690,6 +709,14 @@ def _exists(session: Session, table: str, row_id: uuid.UUID) -> bool:
         return (
             session.execute(
                 sa.text("SELECT 1 FROM hub_page_view WHERE page_id = :p"),
+                {"p": row_id},
+            ).first()
+            is not None
+        )
+    if table == "hub_report_guest_contact":
+        return (
+            session.execute(
+                sa.text("SELECT 1 FROM hub_report_guest_contact WHERE report_id = :p"),
                 {"p": row_id},
             ).first()
             is not None

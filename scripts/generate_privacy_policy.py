@@ -159,6 +159,10 @@ _TABLE_DESCRIPTION: Final[dict[str, str]] = {
         "student"
     ),
     "hub_report": "A complaint you filed about something on the public hub",
+    "hub_report_guest_contact": (
+        "The phone number or email address you chose to leave when you "
+        "reported a public hub page without signing in"
+    ),
     "listing_media": (
         "Photos a solo teacher uploaded for their public hub pages, and their "
         "descriptions"

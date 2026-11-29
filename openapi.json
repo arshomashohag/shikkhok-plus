@@ -439,7 +439,7 @@
         "type": "object"
       },
       "AdminHubQueueItem": {
-        "description": "One row of the moderation queue.\n\n:ivar kind: ``report``, ``listing``, ``media`` or ``review``\n:ivar report_id: The report, for a report row\n:ivar target_kind: What was reported or suspended\n:ivar target_id: The target's id; a reply's is its review's\n:ivar owner_id: The owner the listing belongs to, when known\n:ivar title: The target's public name: an owner's public name or a\n    batch's public title\n:ivar fields: Everything the owner, or a review's author, submitted for\n    display on the target\n:ivar reason: The report reason, the suspension reason code, or why a\n    held photo, review or reply was held; None for one waiting for\n    review\n:ivar note: The reporter's note, for a report row\n:ivar reporter_ref: The opaque reporter label, for a report row\n:ivar waited_hours: Whole hours since the report, the suspension, the\n    hold, the upload, or a review's or reply's submit or edit\n:ivar author_ref: For a review or reply, the review author's opaque\n    reference; for a reply, the author of the review it answers\n:ivar author_role: That author's role",
+        "description": "One row of the moderation queue.\n\n:ivar kind: ``report``, ``listing``, ``media`` or ``review``\n:ivar report_id: The report, for a report row\n:ivar target_kind: What was reported or suspended\n:ivar target_id: The target's id; a reply's is its review's\n:ivar owner_id: The owner the listing belongs to, when known\n:ivar title: The target's public name: an owner's public name or a\n    batch's public title\n:ivar fields: Everything the owner, or a review's author, submitted for\n    display on the target\n:ivar reason: The report reason, the suspension reason code, or why a\n    held photo, review or reply was held; None for one waiting for\n    review\n:ivar note: The reporter's note, for a report row\n:ivar reporter_ref: The opaque reporter label, for a report row\n:ivar waited_hours: Whole hours since the report, the suspension, the\n    hold, the upload, or a review's or reply's submit or edit\n:ivar author_ref: For a review or reply, the review author's opaque\n    reference; for a reply, the author of the review it answers\n:ivar author_role: That author's role\n:ivar reporter_kind: For a report row, ``account`` or ``guest`` [0055];\n    None for any other row. A guest's report has no ``reporter_ref``\n:ivar contact_given: For a guest's report, whether they left a way to be\n    reached; None for any other row. The contact itself never appears",
         "properties": {
           "author_ref": {
             "anyOf": [
@@ -462,6 +462,17 @@
               }
             ],
             "title": "Author Role"
+          },
+          "contact_given": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Given"
           },
           "fields": {
             "items": {
@@ -526,6 +537,21 @@
             ],
             "title": "Report Id"
           },
+          "reporter_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "account",
+                  "guest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporter Kind"
+          },
           "reporter_ref": {
             "anyOf": [
               {
@@ -581,7 +607,7 @@
         "type": "object"
       },
       "AdminHubQueueResponse": {
-        "description": "The moderation queue, oldest first.\n\n:ivar kind: Which queue this is\n:ivar items: Its rows",
+        "description": "The moderation queue, oldest first; open reports child safety first.\n\n:ivar kind: Which queue this is\n:ivar items: Its rows",
         "properties": {
           "items": {
             "items": {
@@ -855,7 +881,8 @@
               "fake",
               "misleading",
               "other",
-              "personal_info"
+              "personal_info",
+              "spam"
             ],
             "title": "Reason Code",
             "type": "string"
@@ -6379,6 +6406,81 @@
         "title": "HubFeedbackRequest",
         "type": "object"
       },
+      "HubGuestReportRequest": {
+        "additionalProperties": false,
+        "description": "A report on a public hub page from someone with no account [0055].\n\nThe target is named by the id its public page already carries: an owner\npage's owner id, a batch page's batch id, a review's id for a review or\nfor its reply. A photo is reported from an account. An unknown,\nunpublished or unreportable target answers ``REPORT_TARGET_NOT_FOUND``\n(404), the same for all; an identical report already waiting answers\n202 as a new one does.\n\n:ivar target_kind: ``owner_listing``, ``batch_listing``, ``review`` or\n    ``reply``\n:ivar target_id: The target's public id\n:ivar reason: ``child_safety``, ``wrong_information``, ``offensive``,\n    ``spam`` or ``other``\n:ivar details: Optional details, at most 500 characters; folded to\n    single spaces, and refused with ``HUB_TEXT_CONTAINS_CONTACT`` if\n    they carry a phone number\n:ivar contact_phone: A Bangladeshi mobile number to be reached on, or\n    None; never shown to an administrator\n:ivar contact_email: Or an email address; at most one of the two",
+        "properties": {
+          "contact_email": {
+            "anyOf": [
+              {
+                "description": "An email address, at most 254 characters. It is stored and returned trimmed and lowercased.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "contact_phone": {
+            "anyOf": [
+              {
+                "description": "A Bangladeshi mobile number. Any common spelling is accepted (01711234567, 01711-234567, +8801711234567, Bangla digits); it is stored and returned as +8801XXXXXXXXX.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Phone"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "reason": {
+            "enum": [
+              "child_safety",
+              "offensive",
+              "other",
+              "spam",
+              "wrong_information"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "batch_listing",
+              "owner_listing",
+              "reply",
+              "review"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "target_id",
+          "target_kind"
+        ],
+        "title": "HubGuestReportRequest",
+        "type": "object"
+      },
       "HubReportRequest": {
         "additionalProperties": false,
         "description": "A reader's report about one hub target.\n\n:ivar target_kind: ``owner_listing``, ``batch_listing``, ``media``,\n    ``review`` or ``reply``\n:ivar target_id: The target's id: an owner id for an owner listing, a\n    batch id for a batch listing, a media id for a photo\n:ivar reason: A closed reason\n:ivar note: An optional note; it may not carry a phone number",
@@ -6402,7 +6504,8 @@
               "fake",
               "misleading",
               "other",
-              "personal_info"
+              "personal_info",
+              "spam"
             ],
             "title": "Reason",
             "type": "string"
@@ -15749,6 +15852,228 @@
         "summary": "Hub Batch",
         "tags": [
           "hub-public"
+        ]
+      }
+    },
+    "/report": {
+      "get": {
+        "description": "Serve the report form a public hub page links to.\n\nReads nothing: the target is checked for its shape only, so the form\nsays nothing about whether it exists. A link naming no reportable kind\ngets the page saying so, with no form.\n\n:param kind: ``owner_listing``, ``batch_listing``, ``review`` or ``reply``\n:param target: The target's public id\n:param lang: ``en`` or ``bn``\n:return: The form",
+        "operationId": "guest_report_form_report_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, or the thank-you page"
+          },
+          "400": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form again, saying what to fix"
+          },
+          "403": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Not sent from this form's own page"
+          },
+          "404": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, saying the target cannot be reported"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request could not be parsed"
+          },
+          "429": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, saying the network has sent enough for now"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure; not retryable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A transient failure; retryable"
+          }
+        },
+        "summary": "Guest Report Form",
+        "tags": [
+          "hub-guest-reports"
+        ]
+      },
+      "post": {
+        "description": "File the form's report and say thank you, or say what to fix.\n\n:param form: The form's fields, or None when the body is not this form\n:param request: The incoming request\n:param session: The request-scoped session\n:return: The thank-you page, or the form with a notice",
+        "operationId": "guest_report_submit_report_post",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, or the thank-you page"
+          },
+          "400": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form again, saying what to fix"
+          },
+          "403": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Not sent from this form's own page"
+          },
+          "404": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, saying the target cannot be reported"
+          },
+          "429": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, saying the network has sent enough for now"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure; not retryable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A transient failure; retryable"
+          }
+        },
+        "summary": "Guest Report Submit",
+        "tags": [
+          "hub-guest-reports"
         ]
       }
     },
@@ -26244,6 +26569,91 @@
         "summary": "Answer Feedback",
         "tags": [
           "hub"
+        ]
+      }
+    },
+    "/v1/hub/guest-reports": {
+      "post": {
+        "description": "Report a public hub page, batch, review or reply, with no account.\n\nIt joins the administrator's queue, marked as a guest's. It takes\nnothing down, whatever the reason; ``child_safety`` reports are queued\nfirst. An identical report already waiting answers 202 too, and stores\nnothing. A contact, if given, is never shown to anyone.\n\n:param body: The target, the reason, optional details and contact\n:param request: The incoming request\n:param session: The request-scoped session\n:return: An empty 202",
+        "operationId": "file_guest_report_v1_hub_guest_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HubGuestReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The details carry a phone number, or the contact is not a phone number or an email address. Fix and resubmit."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not reportable: the same answer for every such target."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This network has sent this hour's reports. Try later."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request could not be parsed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure; not retryable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A transient failure; retryable"
+          }
+        },
+        "summary": "File Guest Report",
+        "tags": [
+          "hub-guest-reports"
         ]
       }
     },

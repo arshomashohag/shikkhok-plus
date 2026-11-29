@@ -23,11 +23,33 @@ or missing listing, and a target kind R1 has not built, all raise the same
 refusal, so a report cannot be used to learn which ids exist or what state
 they are in. The per-account daily ceiling is consumed before the lookup, which
 also bounds how many probes one account gets.
+
+**Anyone may report a public page without an account** (owner decision,
+2026-11-29; :func:`file_guest`). The report joins the same table and queue,
+marked as a guest's and naming nobody. Three things differ, each for the
+same reason -- a guest is nobody the product can hold to account, so a
+guest's report may draw an administrator's attention and do nothing else:
+
+* **it holds nothing**, whatever its reason. A signed-in child-safety
+  report on a review takes the review down at once; an anonymous one,
+  limited only per network, would let anyone take down any review, so it
+  is queued -- child safety first -- for an administrator to act on;
+* **an identical open report stores nothing**: the same target, reason
+  and details make the same ``guest_key``, unique while open [0055], and
+  the second filing answers exactly as the first did;
+* **its optional contact is never shown**: the queue says only whether
+  one was given, because the administrator boundary forbids a reporter's
+  phone number beside a report [TC-14]. It is deleted when the report is
+  decided.
+
+**Child safety first.** The open-report queue lists ``child_safety``
+reports before every other reason, oldest first within each.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import uuid
 from dataclasses import dataclass
 from typing import Final, Literal
@@ -42,6 +64,7 @@ from app.db.models import (
     BatchListing,
     HubModerationEvent,
     HubReport,
+    HubReportGuestContact,
     OwnerListing,
 )
 from app.errors import ConflictError, ValidationError
@@ -50,15 +73,23 @@ from app.hub.listings.shared import refuse_phone_in
 from app.hub.media.storage import MediaStore
 from app.moderation import media, reviews
 from app.moderation.refusals import admin_not_found, not_found
-from app.moderation.vocab import HOLD_REASONS, REASONS
+from app.moderation.vocab import (
+    GUEST_REASON_STORED,
+    GUEST_TARGET_KINDS,
+    HOLD_REASONS,
+    REASONS,
+)
 
 __all__ = [
     "BATCH_FIELDS",
     "OWNER_FIELDS",
+    "GuestContact",
     "QueueItem",
     "admin_not_found",
     "decide",
     "file",
+    "file_guest",
+    "guest_key",
     "not_found",
     "queue",
 ]
@@ -125,6 +156,10 @@ class QueueItem:
     :ivar author_ref: For a review or reply, the opaque reference of the
         review's author; for a reply, of the review it answers
     :ivar author_role: That author's role
+    :ivar reporter_kind: For a report row, ``account`` or ``guest`` [0055];
+        a guest's report has no :attr:`reporter_ref`
+    :ivar contact_given: For a guest's report, whether they left a contact;
+        never the contact itself [TC-14]
     """
 
     kind: Literal["report", "listing", "media", "review"]
@@ -140,6 +175,23 @@ class QueueItem:
     waited_hours: int
     author_ref: str | None = None
     author_role: str | None = None
+    reporter_kind: Literal["account", "guest"] | None = None
+    contact_given: bool | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class GuestContact:
+    """How a guest reporter may be reached, if they chose to say.
+
+    At most one of the two; both None when they left none. Already in its
+    canonical form: the schema's phone and email types made it so.
+
+    :ivar phone: A number, ``+8801XXXXXXXXX``
+    :ivar email: An address, trimmed and lowercased
+    """
+
+    phone: str | None = None
+    email: str | None = None
 
 
 def _reportable(session: Session, target_kind: str, target_id: uuid.UUID) -> bool:
@@ -275,6 +327,151 @@ def file(
             correlation_id=correlation_id,
         )
     session.commit()
+
+
+#: Domain-separates the guest key from any other hash of the same fields.
+_GUEST_KEY_PREFIX: Final = "shikkhokplus/hub-guest-report/v1"
+
+
+def _folded(details: str | None) -> str | None:
+    """Fold a guest's details to single spaces, or None when blank.
+
+    :param details: The details as typed, or None
+    :return: The folded text, or None
+    """
+    if details is None:
+        return None
+    return " ".join(details.split()) or None
+
+
+def guest_key(
+    target_kind: str, target_id: uuid.UUID, stored_reason: str, details: str | None
+) -> str:
+    """Name what makes two guest reports the same report [0055].
+
+    The target, the reason as stored and the details as folded: the same
+    complaint retyped with other spacing is the same complaint. The contact
+    is not part of it, so leaving a different number does not make a copy
+    a new report; nor is anything about the network, which is not stored.
+
+    :param target_kind: The target's kind
+    :param target_id: The target's id
+    :param stored_reason: The reason as stored, from
+        :data:`~app.moderation.vocab.GUEST_REASON_STORED`
+    :param details: The folded details, or None
+    :return: 64 lower-case hex characters
+    """
+    text = "\n".join(
+        (_GUEST_KEY_PREFIX, target_kind, str(target_id), stored_reason, details or "")
+    )
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def file_guest(
+    session: Session,
+    target_kind: str,
+    target_id: uuid.UUID,
+    reason: str,
+    details: str | None,
+    contact: GuestContact,
+    *,
+    ip_prefix: str,
+    coarse_prefix: str,
+    now: dt.datetime,
+    correlation_id: str = "internal",
+) -> bool:
+    """File one report from someone with no account; change nothing public.
+
+    Into the same table and queue as :func:`file`, with no reporter, and
+    **holding nothing** whatever the reason (see this module's docstring).
+    In order: the reason and the details are checked, the network's ceiling
+    is consumed, a review or reply is locked, the target must be public,
+    and then the report is stored unless an identical one is already open.
+
+    :param session: The session
+    :param target_kind: ``owner_listing``, ``batch_listing``, ``review`` or
+        ``reply``
+    :param target_id: The target, by the id its public page carries
+    :param reason: One of :data:`~app.moderation.vocab.GUEST_REASONS`
+    :param details: Optional details of up to 500 characters; folded to
+        single spaces, and refused if they carry a phone number
+    :param contact: How the guest may be reached, if they said
+    :param ip_prefix: The caller's /64 (IPv4: /24)
+    :param coarse_prefix: The caller's /48 (IPv4: /24)
+    :param now: The moment of filing
+    :param correlation_id: The request that caused it
+    :return: True when a report was stored; False when an identical one
+        was already open, which the caller answers exactly as a new one
+    :raises ValidationError: The reason is unknown, the details carry a
+        phone number, or both a phone number and an email address were given
+    :raises CeilingBreach: The network has filed this hour's allowance
+    :raises AuthorizationError: The target is not a public listing, review
+        or reply, or is a kind a guest may not report; one refusal for all
+    """
+    stored = GUEST_REASON_STORED.get(reason)
+    if stored is None:
+        raise ValidationError(
+            code="REPORT_REASON_INVALID", message_key="hub.report_reason_invalid"
+        )
+    note = _folded(details)
+    refuse_phone_in([("note", note)])
+    if contact.phone is not None and contact.email is not None:
+        # The request schemas refuse this first; the backstop answers as a
+        # malformed request does, rather than publishing a key no screen
+        # can reach.
+        raise ValidationError(code="REQUEST_INVALID", message_key="error.unexpected")
+    CeilingChecker(session).check_and_consume_hub_guest_report(
+        ip_prefix, coarse_prefix, now
+    )
+    if target_kind not in GUEST_TARGET_KINDS:
+        raise not_found()
+    if target_kind in reviews.REVIEW_TARGETS:
+        # The content row before any report row [T4-c, T5-d].
+        reviews.lock(session, target_kind, target_id)
+    if not _reportable(session, target_kind, target_id):
+        session.rollback()
+        raise not_found()
+    report = HubReport(
+        target_kind=target_kind,
+        target_id=target_id,
+        reporter_account_id=None,
+        guest_key=guest_key(target_kind, target_id, stored, note),
+        reason=stored,
+        note=note,
+        created_at=now,
+    )
+    try:
+        with session.begin_nested():
+            session.add(report)
+            session.flush()
+    except IntegrityError as exc:
+        if "uq_hub_report_guest_open" not in str(exc.orig):
+            session.rollback()
+            raise
+        # An identical complaint is already waiting: nothing to add.
+        session.rollback()
+        return False
+    if contact.phone is not None or contact.email is not None:
+        session.add(
+            HubReportGuestContact(
+                report_id=report.id,
+                phone=contact.phone,
+                email=contact.email,
+                created_at=now,
+            )
+        )
+    session.add(
+        HubModerationEvent(
+            event="report_filed",
+            target_kind=target_kind,
+            target_id=target_id,
+            decision_code=stored,
+            correlation_id=correlation_id,
+            at=now,
+        )
+    )
+    session.commit()
+    return True
 
 
 def _hours(since: dt.datetime, now: dt.datetime) -> int:
@@ -474,16 +671,18 @@ def queue(
 ) -> list[QueueItem]:
     """List what an administrator should look at, oldest first.
 
-    ``report`` lists open reports; ``listing`` lists suspended owner
-    listings; ``media`` lists photos waiting for review or held after a
-    report; ``review`` lists reviews and replies waiting for review or held
-    after a report. None carries a reporter's or an author's phone, name or
-    account id.
+    ``report`` lists open reports, ``child_safety`` ones first, then the
+    rest; signed-in and guest reports together, each marked which it is.
+    ``listing`` lists suspended owner listings; ``media`` lists photos
+    waiting for review or held after a report; ``review`` lists reviews and
+    replies waiting for review or held after a report. None carries a
+    reporter's or an author's phone, email, name or account id, and a
+    guest's contact appears only as whether one was given.
 
     :param session: The session
     :param kind: Which queue
     :param now: The moment waits are measured to, or None for the clock
-    :return: The items, oldest first
+    :return: The items, oldest first (open reports: child safety first)
     """
     moment = now or dt.datetime.now(tz=dt.UTC)
     if kind == "media":
@@ -519,13 +718,28 @@ def queue(
         session.scalars(
             sa.select(HubReport)
             .where(HubReport.status == "open")
-            .order_by(HubReport.created_at, HubReport.id)
+            # Child safety first, then oldest first within each group.
+            .order_by(
+                sa.case((HubReport.reason == "child_safety", 0), else_=1),
+                HubReport.created_at,
+                HubReport.id,
+            )
         )
     )
     targets = _targets(session, open_reports)
+    contacted = set(
+        session.scalars(
+            sa.select(HubReportGuestContact.report_id).where(
+                HubReportGuestContact.report_id.in_(
+                    [r.id for r in open_reports if r.reporter_account_id is None]
+                )
+            )
+        )
+    )
     items = []
     for report in open_reports:
         target = targets.get((report.target_kind, report.target_id), _GONE)
+        account = report.reporter_account_id
         items.append(
             QueueItem(
                 kind="report",
@@ -537,10 +751,12 @@ def queue(
                 fields=target.fields,
                 reason=report.reason,
                 note=report.note,
-                reporter_ref=requester_ref(report.reporter_account_id),
+                reporter_ref=None if account is None else requester_ref(account),
                 waited_hours=_hours(report.created_at, moment),
                 author_ref=target.author_ref,
                 author_role=target.author_role,
+                reporter_kind="account" if account is not None else "guest",
+                contact_given=None if account is not None else report.id in contacted,
             )
         )
     return items
@@ -604,6 +820,12 @@ def decide(
     report.status = decision
     report.decided_at = now
     report.decided_by_account_id = admin.account_id
+    # A guest's contact was for this report alone, and it is decided [0055].
+    session.execute(
+        sa.delete(HubReportGuestContact).where(
+            HubReportGuestContact.report_id == report.id
+        )
+    )
     session.add(
         HubModerationEvent(
             event="report_upheld" if decision == "upheld" else "report_dismissed",

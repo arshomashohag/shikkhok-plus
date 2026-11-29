@@ -75,11 +75,12 @@ VERSIONS: Final[pathlib.Path] = (
 #: an owner's place as a grid cell and its view -- again, and ``0052`` --
 #: "Now covering" and its view -- once more, and ``0053`` -- the seat-open
 #: notice on an interest -- again, and ``0054`` -- the sign-up address
-#: made optional -- once more.
-EXPECTED_REVISIONS: Final[int] = 54
+#: made optional -- once more, and ``0055`` -- a report from someone with
+#: no account -- again.
+EXPECTED_REVISIONS: Final[int] = 55
 
-#: The head ``0054`` leaves behind.
-EXPECTED_HEAD: Final[str] = "0054"
+#: The head ``0055`` leaves behind.
+EXPECTED_HEAD: Final[str] = "0055"
 
 
 def _revision_files() -> list[pathlib.Path]:

@@ -148,6 +148,9 @@ _RUNS_BATCH: Final = sa.text(
 
 #: Whether an open holding report, other than one being decided, by someone
 #: who does not run the batch, still names a review or reply [T7-c, F10].
+#: A guest's report [0055] holds nothing when filed, so it keeps nothing
+#: held either: without the account test, its NULL reporter runs no batch
+#: and the ``NOT`` below would count it.
 _STILL_HELD: Final = sa.text(
     f"""
     SELECT EXISTS (
@@ -158,6 +161,7 @@ _STILL_HELD: Final = sa.text(
           AND h.target_id = :target_id
           AND h.status = 'open'
           AND h.reason::text = ANY(:reasons)
+          AND h.reporter_account_id IS NOT NULL
           AND (CAST(:report_id AS uuid) IS NULL
                OR h.id <> CAST(:report_id AS uuid))
           AND NOT {runs_batch_sql("r.batch_id", "h.reporter_account_id")})

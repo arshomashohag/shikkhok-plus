@@ -124,6 +124,8 @@ __all__ = [
     "DEL_PER_NUMBER_HOURLY",
     "GLOBAL_DAILY",
     "HUB_ENQUIRY_ACCOUNT_DAILY",
+    "HUB_GUEST_REPORT_COARSE_IP_HOURLY",
+    "HUB_GUEST_REPORT_IP_HOURLY",
     "HUB_INTEREST_ACCOUNT_DAILY",
     "HUB_LISTING_OWNER_DAILY",
     "HUB_MEDIA_OWNER_DAILY",
@@ -412,6 +414,19 @@ HUB_MEDIA_OWNER_DAILY: Final = 30
 #: the moderation queue, and the cap also bounds target-existence probing.
 HUB_REPORT_ACCOUNT_DAILY: Final = 10
 
+#: Reports one network, its /64 (IPv4: /24), may file without an account in
+#: an hour (owner decision, 2026-11-29). A guest has no account to count,
+#: so the network is the unit. Hourly rather than daily because one IPv4
+#: /24 is often a carrier's NAT shared by many families: a day's allowance
+#: spent by one would silence the rest until tomorrow, an hour's only until
+#: the hour turns. Consumed before the target is looked up, so it also
+#: bounds how many ids one network can probe.
+HUB_GUEST_REPORT_IP_HOURLY: Final = 5
+
+#: The same per /48, higher because many subscribers of one carrier share
+#: a /48 [C-05]; it bounds one caller spreading across the /64s it holds.
+HUB_GUEST_REPORT_COARSE_IP_HOURLY: Final = 20
+
 #: Review writes one account may make in a day [H4]. Only a write that
 #: changes something counts, so an identical resubmit is free; five is a
 #: review and four second thoughts, across every batch the account reviews.
@@ -516,6 +531,10 @@ class ScopeKind(enum.Enum):
     HUB_OWNER_DAILY = "hub_owner_day"
     # The public hub's reports, one counter per reporting account.
     HUB_REPORT_DAILY = "hub_report_day"
+    # Reports filed without an account [0055], per network: the /64, then
+    # the /48. Sixteen characters each, inside `String(16)`.
+    HUB_GUEST_REPORT_IP_HOURLY = "hub_guest_ip_hr"
+    HUB_GUEST_REPORT_IP48_HOURLY = "hub_guest_ip48hr"
     # The public hub's anonymous page reads, one counter per network per
     # minute. Its refusal is never shown as an error envelope: the page
     # routes answer it with their own 429 page.
@@ -779,7 +798,13 @@ class CeilingBreach(ConflictError):
                 code="HUB_WRITE_CEILING",
                 message_key="hub.write_ceiling",
             )
-        elif scope is ScopeKind.HUB_REPORT_DAILY:
+        elif scope in (
+            ScopeKind.HUB_REPORT_DAILY,
+            ScopeKind.HUB_GUEST_REPORT_IP_HOURLY,
+            ScopeKind.HUB_GUEST_REPORT_IP48_HOURLY,
+        ):
+            # A guest's report form answers in the signed-in form's words:
+            # the reader's next step is the same, to come back later.
             super().__init__(
                 code="HUB_REPORT_CEILING",
                 message_key="hub.report_ceiling",
@@ -1541,6 +1566,50 @@ class CeilingChecker:
         """
         scope = _Scope(ScopeKind.HUB_REPORT_DAILY, HUB_REPORT_ACCOUNT_DAILY, _DAY)
         self._consume([(scope, str(account_id))], now)
+
+    def check_and_consume_hub_guest_report(
+        self,
+        ip_prefix: str,
+        coarse_prefix: str,
+        now: dt.datetime | None = None,
+    ) -> None:
+        """Consume one report filed without an account, narrowest scope first.
+
+        A cascade of its own, never the signed-in one's: it counts networks,
+        not accounts, so a guest flood cannot spend any account's allowance
+        and an account's reports never spend a network's. Committed by
+        :meth:`_consume` before the target is looked up, so the count stands
+        whatever the report turns out to be -- a duplicate or an unknown id
+        included.
+
+        :param ip_prefix: The caller's /64 (IPv4: /24)
+        :param coarse_prefix: The caller's /48 (IPv4: /24)
+        :param now: The moment to count against, or None for the clock
+        :return: None
+        :raises CeilingBreach: The network has filed this hour's allowance;
+            its code is ``HUB_REPORT_CEILING``
+        """
+        self._consume(
+            [
+                (
+                    _Scope(
+                        ScopeKind.HUB_GUEST_REPORT_IP_HOURLY,
+                        HUB_GUEST_REPORT_IP_HOURLY,
+                        _HOUR,
+                    ),
+                    ip_prefix,
+                ),
+                (
+                    _Scope(
+                        ScopeKind.HUB_GUEST_REPORT_IP48_HOURLY,
+                        HUB_GUEST_REPORT_COARSE_IP_HOURLY,
+                        _HOUR,
+                    ),
+                    coarse_prefix,
+                ),
+            ],
+            now,
+        )
 
     def consume_hub_media(
         self, owner_id: uuid.UUID, now: dt.datetime | None = None

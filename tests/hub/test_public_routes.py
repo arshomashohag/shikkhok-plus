@@ -494,7 +494,8 @@ def test_hreflang_pairs_and_canonical(
                 "bn": f"{SITE}/hub/bn{path}",
                 "x-default": f"{SITE}/hub/en{path}",
             }
-            report = f"{WEB_APP}/ui/hub-report?kind={kind}&id={report_id}"
+            # The guest form [0055], in the page's language.
+            report = f"{WEB_APP}/report?kind={kind}&id={report_id}&lang={locale}"
             assert page.find("a", href=report), (locale, path)
             assert page.find("meta", name="robots") == []
 
