@@ -35,7 +35,7 @@ interface Props {
   /** Every accepted edit; the caller feeds the checker from it. */
   onChange: (value: string) => void
   availability: Availability
-  /** Shown under the field while the hint has nothing to say. */
+  /** The rule line, in sight whatever the hint says. */
   help?: string
   error?: string | null
   disabled?: boolean
@@ -81,12 +81,19 @@ export function UsernameField({
         onChange={onInput}
         onCompositionEnd={onCompositionEnd}
         aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, true, Boolean(error))}
+        aria-describedby={[`${id}-status`, describedBy(id, Boolean(help), Boolean(error))]
+          .filter(Boolean)
+          .join(' ')}
       />
-      <AvailabilityHint id={`${id}-help`} state={availability} help={help} />
+      <AvailabilityHint id={`${id}-status`} state={availability} />
       {error ? (
         <span id={`${id}-error`} className="field-error" role="alert">
           {error}
+        </span>
+      ) : null}
+      {help ? (
+        <span id={`${id}-help`} className="help">
+          {help}
         </span>
       ) : null}
     </div>

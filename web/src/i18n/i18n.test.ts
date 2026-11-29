@@ -108,7 +108,7 @@ describe('web-only strings swept for usernames and contacts [FR11.2]', () => {
   const REWORDED: Record<string, string> = {
     web_auth_signin_body: 'With your username, mobile number or email address, and your password.',
     web_auth_point_login:
-      'Log in with your username, mobile number or email address and a password.',
+      'Sign in with your username, mobile number or email address and a password.',
     web_password_set_body:
       "From now on you'll log in with your username, mobile number or email address and this password.",
     web_auth_signup_phone_help:

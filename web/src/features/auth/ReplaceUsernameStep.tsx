@@ -49,9 +49,12 @@ export function ReplaceUsernameStep({
   name,
   submit,
   onBack,
+  backLabel,
 }: {
   /** The username typed at sign-up, or null in the code flow. */
   name: string | null
+  /** The way back's words; the code flow has no form to go back to [audit A5]. */
+  backLabel?: string
   /** Retries the verify with the held code and this replacement. */
   submit: (username: string) => Promise<void>
   onBack: () => void
@@ -112,7 +115,7 @@ export function ReplaceUsernameStep({
   return (
     <form onSubmit={onSubmit} noValidate data-testid="replace-username">
       <h1>{t('auth_replace_username_title')}</h1>
-      <p className="meta" data-testid="replace-username-body">
+      <p className="auth2-lead" data-testid="replace-username-body">
         {name === null
           ? t('web_auth_replace_username_body_plain')
           : t('auth_replace_username_body', name)}
@@ -121,7 +124,7 @@ export function ReplaceUsernameStep({
         id="replace-username"
         inputRef={fieldRef}
         label={t('signup_username_label')}
-        help={t('signup_username_help')}
+        help={t('web_auth_username_rule')}
         value={username}
         onChange={onUsernameChange}
         availability={availability.state}
@@ -129,7 +132,7 @@ export function ReplaceUsernameStep({
         disabled={busy}
       />
       {problem && !problem.field ? (
-        <div className="banner error" role="alert" style={{ marginTop: 16 }}>
+        <div className="auth2-note error" role="alert">
           <span>{problem.text}</span>
           {problem.retry && sent.current !== null ? (
             <button
@@ -142,12 +145,12 @@ export function ReplaceUsernameStep({
           ) : null}
         </div>
       ) : null}
-      <div className="button-row">
-        <button type="submit" className="btn btn-primary btn-money" disabled={busy}>
+      <div className="auth2-actions">
+        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
           {t('auth_replace_username_continue')}
         </button>
-        <button type="button" className="btn btn-text" disabled={busy} onClick={onBack}>
-          {t('web_auth_signup_back')}
+        <button type="button" className="btn btn-text btn-block" disabled={busy} onClick={onBack}>
+          {backLabel ?? t('web_auth_signup_back')}
         </button>
       </div>
     </form>

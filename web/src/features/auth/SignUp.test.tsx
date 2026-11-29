@@ -1,14 +1,17 @@
 /**
- * Creating an account against a mocked API: the form with a password,
- * the code, then the password set with the token the code bought.
+ * Creating an account against a mocked API, in steps: who it's for, name
+ * and number, username and password, the code, then the password set
+ * with the token the code bought [Auth-SignUp-*].
  */
-import { screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearTokens, readTokens } from '../../api/tokens'
-import { translate, translateMessage } from '../../i18n/i18n'
+import { I18nProvider, translate, translateMessage } from '../../i18n/i18n'
+import { SessionProvider } from '../../session/session'
 import { json, renderScreen } from '../../test/render'
-import { alreadyAddedFrom, isUsernameKey, SignUp } from './SignUp'
+import { isUsernameKey, SignUp } from './SignUp'
 
 const en = (key: string, ...args: string[]) => translate('en', key, ...args)
 
@@ -38,75 +41,242 @@ const SETUP = {
   mfa_required: false,
   password_setup_token: 'SETUP-1',
   password_setup_expires_in: 600,
+  existing_account: false,
 }
 const TOKENS = { access_token: 'A', refresh_token: 'R', expires_in: 900 }
 const PASSWORD = 'my first password'
 
-function serve(setup: (body: Record<string, unknown>) => Response = () => json(200, TOKENS)) {
+function serve(
+  setup: (body: Record<string, unknown>) => Response = () => json(200, TOKENS),
+  verify: () => Response = () => json(200, SETUP),
+) {
   fetchMock.mockImplementation(async (url: string, init: RequestInit = {}) => {
     const body = init.body ? JSON.parse(init.body as string) : {}
     if (url.endsWith('/v1/accounts'))
       return json(201, { account_id: 'acc-1', code_sent_to: body.phone ?? body.email })
     if (url.endsWith('/v1/auth/otp')) return json(200, { status: 'requested' })
-    if (url.endsWith('/v1/auth/verify')) return json(200, SETUP)
+    if (url.endsWith('/v1/auth/verify')) return verify()
     if (url.endsWith('/v1/auth/password/setup')) return setup(body)
     return json(200, { lenses: [] })
   })
 }
 
 const USERNAME = 'Rahim.Uddin'
+const ADDRESS_DUE = 'sp.signup.address'
 
-async function fillForm({
-  email,
-  username = USERNAME,
-  password = PASSWORD,
-  confirm = password,
-}: { email?: string; username?: string; password?: string; confirm?: string } = {}) {
-  await userEvent.type(screen.getByLabelText('Full name'), 'Rina Akter')
+const continueButton = () => screen.getByRole('button', { name: 'Continue' })
+const sendCode = () => screen.getByRole('button', { name: /^Send code/ })
+
+/** Step 1: who the account is for. */
+async function pickRole(name = 'Teacher') {
+  await userEvent.click(screen.getByRole('radio', { name: new RegExp(`^${name}`) }))
+  await userEvent.click(continueButton())
+}
+
+/** Step 2: name and number. */
+async function fillDetails({ email }: { email?: string } = {}) {
+  await userEvent.type(await screen.findByLabelText('Full name'), 'Rina Akter')
   if (email) {
     await userEvent.click(screen.getByRole('button', { name: 'Email' }))
     await userEvent.type(screen.getByLabelText('Email address'), email)
   } else {
     await userEvent.type(screen.getByLabelText('Mobile number'), '01711234567')
   }
-  await userEvent.type(screen.getByLabelText('House or flat'), '12')
-  await userEvent.type(screen.getByLabelText('Road and area'), 'Road 4, Dhanmondi')
-  await userEvent.type(screen.getByLabelText('City or district'), 'Dhaka')
-  await userEvent.type(screen.getByLabelText('Postcode'), '1205')
-  if (username) await userEvent.type(screen.getByLabelText(en('signup_username_label')), username)
-  await userEvent.type(screen.getByLabelText('Password'), password)
-  await userEvent.type(screen.getByLabelText('Type the password again'), confirm)
-  await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  await userEvent.click(continueButton())
 }
+
+/** Step 3: username and password, then Send code. */
+async function fillAccount({
+  username = USERNAME,
+  password = PASSWORD,
+  confirm = password,
+}: { username?: string; password?: string; confirm?: string } = {}) {
+  const field = await screen.findByLabelText(en('signup_username_label'))
+  if (username) await userEvent.type(field, username)
+  if (password) await userEvent.type(screen.getByLabelText('Password'), password)
+  if (confirm) await userEvent.type(screen.getByLabelText('Type the password again'), confirm)
+  await userEvent.click(sendCode())
+}
+
+async function fillForm(
+  options: {
+    email?: string
+    username?: string
+    password?: string
+    confirm?: string
+    role?: string
+  } = {},
+) {
+  await pickRole(options.role)
+  await fillDetails(options)
+  await fillAccount(options)
+}
+
+/** The screen in a router whose history Back can be pressed on. */
+function renderWithHistory() {
+  function Probe() {
+    const navigate = useNavigate()
+    const { search } = useLocation()
+    return (
+      <>
+        <span data-testid="search">{search}</span>
+        <button type="button" onClick={() => void navigate(-1)}>
+          browser-back
+        </button>
+      </>
+    )
+  }
+  return render(
+    <I18nProvider lang="en">
+      <SessionProvider>
+        <MemoryRouter initialEntries={['/signup']}>
+          <SignUp />
+          <Probe />
+        </MemoryRouter>
+      </SessionProvider>
+    </I18nProvider>,
+  )
+}
+
+// ------------------------------------------------------------ the steps
+
+describe('the steps', () => {
+  it('starts with no role chosen, and Continue says why it waits', async () => {
+    renderScreen(<SignUp />)
+    const group = screen.getByRole('radiogroup', { name: 'Who is this account for?' })
+    const roles = within(group).getAllByRole('radio')
+    expect(roles).toHaveLength(4)
+    for (const r of roles) expect(r).toHaveAttribute('aria-checked', 'false')
+    expect(continueButton()).toBeDisabled()
+    expect(continueButton()).toHaveAccessibleDescription(
+      'Choose who the account is for to continue.',
+    )
+    await userEvent.click(within(group).getByRole('radio', { name: /^Coaching centre/ }))
+    expect(within(group).getByRole('radio', { name: /^Coaching centre/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    expect(continueButton()).toBeEnabled()
+  })
+
+  it('moves the role with the arrow keys, as a radio group does', async () => {
+    renderScreen(<SignUp />)
+    await userEvent.click(screen.getByRole('radio', { name: /^Teacher/ }))
+    await userEvent.keyboard('{ArrowDown}')
+    const centre = screen.getByRole('radio', { name: /^Coaching centre/ })
+    expect(centre).toHaveAttribute('aria-checked', 'true')
+    expect(centre).toHaveFocus()
+  })
+
+  it('names the chosen role on the next step, with a way to change it', async () => {
+    renderScreen(<SignUp />)
+    await pickRole('Guardian')
+    expect(await screen.findByText('Guardian account')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect(screen.getByRole('radio', { name: /^Guardian/ })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('moves focus to the first field a check refused', async () => {
+    renderScreen(<SignUp />)
+    await pickRole('Coaching centre')
+    await userEvent.click(continueButton())
+    const centre = screen.getByLabelText('Coaching centre name')
+    expect(centre).toHaveFocus()
+    expect(centre).toHaveAttribute('aria-invalid', 'true')
+    expect(centre).toHaveAccessibleDescription(en('signup_centre_name_required'))
+    expect(screen.getByLabelText('Full name')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('keeps each step in the address, so Back goes back one step and keeps what was typed', async () => {
+    serve()
+    renderWithHistory()
+    const search = () => screen.getByTestId('search').textContent
+    expect(search()).toBe('')
+    await pickRole('Student')
+    expect(search()).toBe('?step=details')
+    await fillDetails()
+    expect(search()).toBe('?step=account')
+    // Only the step's name is in the address, never what was typed.
+    expect(search()).not.toContain('0171')
+    await userEvent.click(screen.getByRole('button', { name: 'browser-back' }))
+    expect(await screen.findByLabelText('Full name')).toHaveValue('Rina Akter')
+    expect(screen.getByLabelText('Mobile number')).toHaveValue('01711234567')
+    await userEvent.click(screen.getByRole('button', { name: 'browser-back' }))
+    expect(screen.getByRole('radio', { name: /^Student/ })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('a step named in the address that cannot be shown yet falls back to the first', () => {
+    render(
+      <I18nProvider lang="en">
+        <SessionProvider>
+          <MemoryRouter initialEntries={['/signup?step=code']}>
+            <SignUp />
+          </MemoryRouter>
+        </SessionProvider>
+      </I18nProvider>,
+    )
+    expect(screen.getByRole('radiogroup')).toBeInTheDocument()
+    expect(screen.queryByLabelText('6-digit code')).toBeNull()
+  })
+
+  it('never asks, before the code, whether a number already has an account', async () => {
+    serve()
+    renderScreen(<SignUp />)
+    await fillForm()
+    await screen.findByLabelText('6-digit code')
+    expect(
+      fetchMock.mock.calls.filter(([u]) => (u as string).includes('/already-added')),
+    ).toHaveLength(0)
+    expect(document.body).not.toHaveTextContent(/already/i)
+  })
+})
+
+// --------------------------------------------------------- the account
 
 it('creates the account, spends the code and sets the password in one go', async () => {
   serve()
   renderScreen(<SignUp />)
+  await pickRole()
+  await fillDetails()
   const password = screen.getByLabelText('Password')
   expect(password).toHaveAttribute('type', 'password')
   expect(password).toHaveAttribute('autocomplete', 'new-password')
+  expect(sendCode()).toHaveTextContent('Send code to 01711-234567')
 
-  await fillForm()
+  await fillAccount()
   const sent = await screen.findByText(/We sent a 6-digit code by SMS to/)
   expect(sent).toHaveTextContent('01711-234567')
-  // The password is not sent with the account, and not kept anywhere.
+  // The password is not sent with the account, nor the address, which
+  // is its own step once the account exists.
   expect(bodyOf('/v1/accounts')).toEqual({
     role: 'teacher',
     self_name: 'Rina Akter',
     username: USERNAME,
     phone: '01711234567',
-    address_house: '12',
-    address_road: 'Road 4, Dhanmondi',
-    address_city: 'Dhaka',
-    address_postcode: '1205',
   })
   expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(PASSWORD)
 
-  await userEvent.type(screen.getByLabelText('Enter the code'), '123456')
+  const code = screen.getByLabelText('6-digit code')
+  expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+  expect(code).toHaveAttribute('inputmode', 'numeric')
+  await userEvent.type(code, '123456')
   await waitFor(() => expect(readTokens()?.access).toBe('A'))
   expect(bodyOf('/v1/auth/verify')).toEqual({ phone: '01711234567', code: '123456' })
   expect(bodyOf('/v1/auth/password/setup')).toEqual({ token: 'SETUP-1', password: PASSWORD })
   expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(PASSWORD)
+  // A new account: its optional address step is due next.
+  expect(sessionStorage.getItem(ADDRESS_DUE)).toBe('1')
+})
+
+it('sends a coaching centre’s name with the account', async () => {
+  serve()
+  renderScreen(<SignUp />)
+  await pickRole('Coaching centre')
+  await userEvent.type(screen.getByLabelText('Coaching centre name'), 'Udoy Coaching')
+  await fillDetails()
+  await fillAccount()
+  await screen.findByLabelText('6-digit code')
+  expect(bodyOf('/v1/accounts')).toMatchObject({ role: 'coaching', centre_name: 'Udoy Coaching' })
 })
 
 it('signs up with an email address instead of a phone', async () => {
@@ -116,10 +286,11 @@ it('signs up with an email address instead of a phone', async () => {
   expect(await screen.findByText(/We sent a 6-digit code by email to/)).toHaveTextContent(
     'rina@example.com',
   )
+  expect(screen.getByRole('heading', { name: 'Confirm your email' })).toBeInTheDocument()
   const created = bodyOf('/v1/accounts')
   expect(created.email).toBe('rina@example.com')
   expect(created).not.toHaveProperty('phone')
-  await userEvent.type(screen.getByLabelText('Enter the code'), '123456')
+  await userEvent.type(screen.getByLabelText('6-digit code'), '123456')
   await waitFor(() => expect(readTokens()?.access).toBe('A'))
   expect(bodyOf('/v1/auth/verify')).toEqual({ email: 'rina@example.com', code: '123456' })
 })
@@ -129,13 +300,34 @@ it('refuses a short or mismatched password before creating anything', async () =
   renderScreen(<SignUp />)
   await fillForm({ password: 'short' })
   expect(screen.getByText('Use at least 8 characters.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Password')).toHaveFocus()
   await userEvent.clear(screen.getByLabelText('Password'))
   await userEvent.clear(screen.getByLabelText('Type the password again'))
   await userEvent.type(screen.getByLabelText('Password'), PASSWORD)
   await userEvent.type(screen.getByLabelText('Type the password again'), 'something else')
-  await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
-  expect(screen.getByText('The two passwords are not the same.')).toBeInTheDocument()
+  await userEvent.click(sendCode())
+  // The mismatch is shown where it is: under the copy.
+  const confirm = screen.getByLabelText('Type the password again')
+  expect(confirm).toHaveAttribute('aria-invalid', 'true')
+  expect(confirm).toHaveFocus()
+  expect(screen.getByText(/The two passwords are not the same/)).toHaveAttribute(
+    'id',
+    'su-confirm-error',
+  )
   expect(called('/v1/accounts')).toHaveLength(0)
+})
+
+it('one Show reveals the password and its copy together', async () => {
+  renderScreen(<SignUp />)
+  await pickRole()
+  await fillDetails()
+  await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+  expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text')
+  expect(screen.getByLabelText('Type the password again')).toHaveAttribute('type', 'text')
+  expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute(
+    'aria-controls',
+    'su-password su-confirm',
+  )
 })
 
 it('a password the server refuses is chosen again on the password step', async () => {
@@ -146,25 +338,26 @@ it('a password the server refuses is chosen again on the password step', async (
   )
   renderScreen(<SignUp />)
   await fillForm()
-  await userEvent.type(await screen.findByLabelText('Enter the code'), '123456')
+  await userEvent.type(await screen.findByLabelText('6-digit code'), '123456')
   expect(await screen.findByRole('alert')).toHaveTextContent('That password is too common')
   expect(readTokens()).toBeNull()
 
   await userEvent.type(screen.getByLabelText('New password'), 'a better passphrase')
   await userEvent.type(screen.getByLabelText('Type the password again'), 'a better passphrase')
-  await userEvent.click(screen.getByRole('button', { name: 'Save password and log in' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save password and sign in' }))
   await waitFor(() => expect(readTokens()?.access).toBe('A'))
   expect(bodyOf('/v1/auth/password/setup', 1)).toEqual({
     token: 'SETUP-1',
     password: 'a better passphrase',
   })
+  expect(sessionStorage.getItem(ADDRESS_DUE)).toBe('1')
 })
 
 it('files the password under the chosen username on the password step [W9, § 7]', async () => {
   serve(() => refusal(400, 'auth.password.too_common', 'VALIDATION'))
   renderScreen(<SignUp />)
   await fillForm()
-  await userEvent.type(await screen.findByLabelText('Enter the code'), '123456')
+  await userEvent.type(await screen.findByLabelText('6-digit code'), '123456')
   await screen.findByLabelText('New password')
   const hidden = document.querySelector<HTMLInputElement>('input[name="username"][hidden]')
   expect(hidden?.value).toBe(USERNAME)
@@ -175,11 +368,11 @@ it('an expired setup token asks for a new code, and stores nothing', async () =>
   serve(() => refusal(401, 'auth.password.setup_expired', 'UNAUTHENTICATED'))
   renderScreen(<SignUp />)
   await fillForm()
-  await userEvent.type(await screen.findByLabelText('Enter the code'), '123456')
-  expect(await screen.findByRole('status')).toHaveTextContent(
-    'That took too long. Send a new code to finish creating your account.',
-  )
-  expect(screen.getByLabelText('Enter the code')).toHaveValue('')
+  await userEvent.type(await screen.findByLabelText('6-digit code'), '123456')
+  expect(
+    await screen.findByText('That took too long. Send a new code to finish creating your account.'),
+  ).toHaveAttribute('role', 'status')
+  expect(screen.getByLabelText('6-digit code')).toHaveValue('')
   expect(called('/v1/auth/refresh')).toHaveLength(0)
   expect(readTokens()).toBeNull()
 })
@@ -191,218 +384,82 @@ it('shows the server’s refusal of the account itself', async () => {
   renderScreen(<SignUp />)
   await fillForm()
   expect(await screen.findByRole('alert')).toHaveTextContent('temporarily unavailable')
-  expect(screen.queryByLabelText('Enter the code')).toBeNull()
+  expect(screen.queryByLabelText('6-digit code')).toBeNull()
 })
 
-// ------------------------------------------------ already added [PO-6]
+it('a wrong code is tied to the field, cleared, and the step stays', async () => {
+  serve(undefined, () => refusal(400, 'auth.otp.not_valid', 'OTP_NOT_VALID'))
+  renderScreen(<SignUp />)
+  await fillForm()
+  const code = await screen.findByLabelText('6-digit code')
+  await userEvent.type(code, '111111')
+  const error = await screen.findByText(translateMessage('en', 'auth.otp.not_valid'))
+  expect(error).toHaveAttribute('id', 'code-error')
+  expect(code).toHaveAttribute('aria-describedby', 'code-help code-error')
+  expect(code).toHaveValue('')
+  expect(readTokens()).toBeNull()
+})
 
-const lookups = () =>
-  fetchMock.mock.calls
-    .map(([u]) => new URL(u as string, 'http://x'))
-    .filter((u) => u.pathname === '/v1/accounts/already-added')
-    .map((u) => u.searchParams.get('phone'))
-const emailLookups = () =>
-  fetchMock.mock.calls
-    .map(([u]) => new URL(u as string, 'http://x'))
-    .filter((u) => u.pathname === '/v1/accounts/already-added' && u.searchParams.has('email'))
-    .map((u) => u.searchParams.get('email'))
-
-/** Serve the lookup with `answer`, and everything else as `serve()` does. */
-function serveLookup(answer: () => Response | Promise<Response>) {
-  serve()
-  const rest = fetchMock.getMockImplementation()!
-  fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
-    new URL(url, 'http://x').pathname === '/v1/accounts/already-added' ? answer() : rest(url, init),
-  )
-}
-
-/** The already-added notice's live region (the username hint is another). */
-const notice = () => screen.getByTestId('signup-already-added')
-
-const ADDED = { already_added: true, display_name: '', role: 'student' }
-const NOT_ADDED = { already_added: false, display_name: null, role: null }
-
-async function typeNumberAndLeave(number: string) {
-  const phone = screen.getByLabelText('Mobile number')
-  await userEvent.clear(phone)
-  await userEvent.type(phone, number)
-  await userEvent.tab()
-}
-
-describe('already-added notice', () => {
-  it('shows the notice, naming no one, and locks the role to the seat’s', async () => {
-    serveLookup(() => json(200, ADDED))
-    renderScreen(<SignUp />)
-    await typeNumberAndLeave('০১৭১১-২৩৪৫৬৭')
-
-    const status = notice()
-    await waitFor(() => expect(status).toHaveTextContent("You've been added already"))
-    expect(status).toHaveTextContent('A teacher has already added this number.')
-    expect(lookups()).toEqual(['01711234567'])
-    // Nothing is pre-filled: the response carries no name [C-06].
-    expect(screen.getByLabelText('Full name')).toHaveValue('')
-
-    expect(screen.getByRole('button', { name: 'Student' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Teacher' })).toBeDisabled()
-    expect(screen.getByText('Your role was set when you were added.')).toBeInTheDocument()
+it('no connection keeps the code, with Try again', async () => {
+  let first = true
+  serve(undefined, () => {
+    if (first) {
+      first = false
+      throw new TypeError('Failed to fetch')
+    }
+    return json(200, SETUP)
   })
+  renderScreen(<SignUp />)
+  await fillForm()
+  const code = await screen.findByLabelText('6-digit code')
+  await userEvent.type(code, '123456')
+  await userEvent.click(await screen.findByRole('button', { name: en('auth_retry') }))
+  await waitFor(() => expect(readTokens()?.access).toBe('A'))
+  expect(called('/v1/auth/verify').map((c) => JSON.parse(c[1].body as string))).toEqual([
+    { phone: '01711234567', code: '123456' },
+    { phone: '01711234567', code: '123456' },
+  ])
+})
 
-  it('shows nothing for a number nobody added', async () => {
-    serveLookup(() => json(200, NOT_ADDED))
-    renderScreen(<SignUp />)
-    await typeNumberAndLeave('01711234567')
-    await waitFor(() => expect(lookups()).toHaveLength(1))
-    expect(notice()).toBeEmptyDOMElement()
-    expect(screen.getByRole('button', { name: 'Teacher' })).toBeEnabled()
-  })
+// ------------------------------------- already in use, after the code
 
-  it('shows nothing when the lookup is refused, and sign-up still goes through', async () => {
-    serveLookup(() =>
-      json(429, { error: { code: 'CEILING', message_key: 'error.unexpected', retryable: true } }),
+describe('a number that already has an account', () => {
+  it('says so only after the code, and goes on to that account’s password', async () => {
+    serve(undefined, () =>
+      json(200, { ...SETUP, password_setup_token: 'SETUP-OLD', existing_account: true }),
     )
     renderScreen(<SignUp />)
     await fillForm()
-    expect(await screen.findByText(/We sent a 6-digit code by SMS to/)).toBeInTheDocument()
-    expect(lookups()).toEqual(['01711234567'])
-    expect(called('/v1/accounts')).toHaveLength(1)
+    const code = await screen.findByLabelText('6-digit code')
+    expect(document.body).not.toHaveTextContent('already has an account')
+    await userEvent.type(code, '123456')
+
+    expect(
+      await screen.findByText(/This number already has an account. You've confirmed it's yours/),
+    ).toHaveAttribute('role', 'status')
+    // The password chosen for the new account is not set on this one.
+    expect(called('/v1/auth/password/setup')).toHaveLength(0)
+    const hidden = document.querySelector<HTMLInputElement>('input[name="username"][hidden]')
+    expect(hidden?.value).toBe('01711234567')
+
+    await userEvent.type(screen.getByLabelText('New password'), 'the old account pass')
+    await userEvent.type(screen.getByLabelText('Type the password again'), 'the old account pass')
+    await userEvent.click(screen.getByRole('button', { name: 'Save password and sign in' }))
+    await waitFor(() => expect(readTokens()?.access).toBe('A'))
+    expect(bodyOf('/v1/auth/password/setup')).toEqual({
+      token: 'SETUP-OLD',
+      password: 'the old account pass',
+    })
+    // No new-account steps: the address step is not due.
+    expect(sessionStorage.getItem(ADDRESS_DUE)).toBeNull()
   })
 
-  it('shows nothing when the server is unreachable', async () => {
-    serveLookup(() => Promise.reject(new TypeError('Failed to fetch')))
-    renderScreen(<SignUp />)
-    await typeNumberAndLeave('01711234567')
-    await waitFor(() => expect(lookups()).toHaveLength(1))
-    expect(notice()).toBeEmptyDOMElement()
-    expect(screen.queryByRole('alert')).toBeNull()
-  })
-})
-
-describe('lookup discipline', () => {
-  it('never asks while the number is being typed, or about a malformed number', async () => {
-    serveLookup(() => json(200, ADDED))
-    renderScreen(<SignUp />)
-    await userEvent.type(screen.getByLabelText('Mobile number'), '01711234567')
-    expect(lookups()).toHaveLength(0)
-    await typeNumberAndLeave('0171123')
-    expect(lookups()).toHaveLength(0)
-  })
-
-  it('asks once per number, and again only for a different one', async () => {
-    serveLookup(() => json(200, NOT_ADDED))
-    renderScreen(<SignUp />)
-    await typeNumberAndLeave('01711234567')
-    await waitFor(() => expect(lookups()).toHaveLength(1))
-    await userEvent.click(screen.getByLabelText('Mobile number'))
-    await userEvent.tab()
-    await typeNumberAndLeave('+8801711234567')
-    await typeNumberAndLeave('01811234567')
-    await waitFor(() => expect(lookups()).toEqual(['01711234567', '01811234567']))
-  })
-
-  // Rewritten from W9 (was "never looks up an email address"): teachers
-  // now record students by email, so an address is looked up as a number is.
-  it('looks up a well-formed email once per value, and locks the role on a seat [FR6.7]', async () => {
-    serveLookup(() => json(200, ADDED))
-    renderScreen(<SignUp />)
-    await userEvent.click(screen.getByRole('button', { name: 'Email' }))
-    const email = screen.getByLabelText('Email address')
-    await userEvent.type(email, 'Rina@Example.com')
-    await userEvent.tab()
-    await waitFor(() => expect(notice()).toHaveTextContent("You've been added already"))
-    expect(emailLookups()).toEqual(['rina@example.com'])
-    expect(lookups()).toEqual([null])
-    expect(screen.getByRole('button', { name: 'Student' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Teacher' })).toBeDisabled()
-    // Leaving the same value again asks nothing more.
-    await userEvent.click(email)
-    await userEvent.tab()
-    expect(emailLookups()).toHaveLength(1)
-  })
-
-  it('never looks up a malformed email address', async () => {
-    serveLookup(() => json(200, ADDED))
-    renderScreen(<SignUp />)
-    await userEvent.click(screen.getByRole('button', { name: 'Email' }))
-    await userEvent.type(screen.getByLabelText('Email address'), 'rina@example')
-    await userEvent.tab()
-    expect(emailLookups()).toHaveLength(0)
-    expect(notice()).toBeEmptyDOMElement()
-  })
-
-  it('an email lookup that fails shows nothing and never blocks Send code', async () => {
-    serveLookup(() => Promise.reject(new TypeError('Failed to fetch')))
+  it('says it of an email address too', async () => {
+    serve(undefined, () => json(200, { ...SETUP, existing_account: true }))
     renderScreen(<SignUp />)
     await fillForm({ email: 'rina@example.com' })
-    expect(await screen.findByText(/We sent a 6-digit code by email to/)).toBeInTheDocument()
-    expect(emailLookups()).toEqual(['rina@example.com'])
-    expect(screen.queryByText("You've been added already")).toBeNull()
-  })
-
-  it('drops a late answer about an address the person has since changed', async () => {
-    let release: (r: Response) => void = () => undefined
-    serveLookup(
-      () =>
-        new Promise<Response>((resolve) => {
-          release = resolve
-        }),
-    )
-    renderScreen(<SignUp />)
-    await userEvent.click(screen.getByRole('button', { name: 'Email' }))
-    const email = screen.getByLabelText('Email address')
-    await userEvent.type(email, 'rina@example.com')
-    await userEvent.tab()
-    await userEvent.type(email, 'x')
-    release(json(200, ADDED))
-    await waitFor(() => expect(emailLookups()).toHaveLength(1))
-    expect(notice()).toBeEmptyDOMElement()
-    expect(screen.getByRole('button', { name: 'Teacher' })).toBeEnabled()
-  })
-
-  it('restores the person’s own pick when the lock no longer applies', async () => {
-    // The first number was added as a student; the second was not.
-    let asked = 0
-    serveLookup(() => json(200, asked++ === 0 ? ADDED : NOT_ADDED))
-    renderScreen(<SignUp />)
-    await userEvent.click(screen.getByRole('button', { name: 'Teacher' }))
-    await typeNumberAndLeave('01711234567')
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Student' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      ),
-    )
-
-    await typeNumberAndLeave('01811234567')
-    await waitFor(() => expect(lookups()).toHaveLength(2))
-    expect(screen.getByRole('button', { name: 'Teacher' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Student' })).toHaveAttribute('aria-pressed', 'false')
-
-    await userEvent.type(screen.getByLabelText('Full name'), 'Rina Akter')
-    await userEvent.type(screen.getByLabelText('House or flat'), '12')
-    await userEvent.type(screen.getByLabelText('Road and area'), 'Road 4, Dhanmondi')
-    await userEvent.type(screen.getByLabelText('City or district'), 'Dhaka')
-    await userEvent.type(screen.getByLabelText('Postcode'), '1205')
-    await userEvent.type(screen.getByLabelText(en('signup_username_label')), USERNAME)
-    await userEvent.type(screen.getByLabelText('Password'), PASSWORD)
-    await userEvent.type(screen.getByLabelText('Type the password again'), PASSWORD)
-    await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
-    await waitFor(() => expect(called('/v1/accounts')).toHaveLength(1))
-    expect(bodyOf('/v1/accounts')).toMatchObject({ role: 'teacher', phone: '01811234567' })
-  })
-
-  it('drops the notice when the number is edited or email is chosen', async () => {
-    serveLookup(() => json(200, ADDED))
-    renderScreen(<SignUp />)
-    await typeNumberAndLeave('01711234567')
-    await waitFor(() => expect(notice()).not.toBeEmptyDOMElement())
-    await userEvent.type(screen.getByLabelText('Mobile number'), '8')
-    expect(notice()).toBeEmptyDOMElement()
-    expect(screen.getByRole('button', { name: 'Teacher' })).toBeEnabled()
-
-    await typeNumberAndLeave('01711234567')
-    await waitFor(() => expect(notice()).not.toBeEmptyDOMElement())
-    await userEvent.click(screen.getByRole('button', { name: 'Email' }))
-    expect(notice()).toBeEmptyDOMElement()
+    await userEvent.type(await screen.findByLabelText('6-digit code'), '123456')
+    expect(await screen.findByText(/This email already has an account/)).toBeInTheDocument()
   })
 })
 
@@ -423,6 +480,7 @@ describe('the username field', () => {
     await fillForm({ username: '' })
     const field = screen.getByLabelText(en('signup_username_label'))
     expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveFocus()
     expect(screen.getByText(en('signup_username_required'))).toHaveAttribute('role', 'alert')
     expect(called('/v1/accounts')).toHaveLength(0)
   })
@@ -433,6 +491,16 @@ describe('the username field', () => {
     await fillForm({ username: '   ' })
     expect(screen.getByText(en('signup_username_required'))).toBeInTheDocument()
     expect(called('/v1/accounts')).toHaveLength(0)
+  })
+
+  it('keeps its rule in sight while the hint speaks', async () => {
+    renderScreen(<SignUp />)
+    await pickRole()
+    await fillDetails()
+    const field = screen.getByLabelText(en('signup_username_label'))
+    expect(field).toHaveAccessibleDescription(
+      /English letters, numbers, _ and \. · starts with a letter/,
+    )
   })
 
   it.each([
@@ -452,11 +520,12 @@ describe('the username field', () => {
     expect(alert).toHaveAttribute('role', 'alert')
     expect(alert?.textContent).toBe(translateMessage('en', key))
     // Not in the banner, and every other field keeps its value.
-    expect(document.querySelector('.banner.error')).toBeNull()
+    expect(document.querySelector('.auth2-note.error')).toBeNull()
     expect(field).toHaveValue(USERNAME)
+    expect(screen.getByLabelText('Password')).toHaveValue(PASSWORD)
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(screen.getByLabelText('Full name')).toHaveValue('Rina Akter')
     expect(screen.getByLabelText('Mobile number')).toHaveValue('01711234567')
-    expect(screen.getByLabelText('Postcode')).toHaveValue('1205')
   })
 
   it('any other refusal stays in the banner', async () => {
@@ -471,18 +540,21 @@ describe('the username field', () => {
 
   it('puts the password manager on the username field, not on the contact', async () => {
     renderScreen(<SignUp />)
-    const username = screen.getByLabelText(en('signup_username_label'))
-    expect(username).toHaveAttribute('autocomplete', 'username')
-    expect(username).toHaveAttribute('name', 'username')
-    expect(username).toHaveAttribute('autocapitalize', 'none')
-    expect(username).toHaveAttribute('spellcheck', 'false')
-    const phone = screen.getByLabelText('Mobile number')
+    await pickRole()
+    const phone = await screen.findByLabelText('Mobile number')
     expect(phone).toHaveAttribute('autocomplete', 'tel-national')
     expect(phone).not.toHaveAttribute('name', 'username')
     await userEvent.click(screen.getByRole('button', { name: 'Email' }))
     const email = screen.getByLabelText('Email address')
     expect(email).toHaveAttribute('autocomplete', 'email')
     expect(email).not.toHaveAttribute('name', 'username')
+    await userEvent.click(screen.getByRole('button', { name: 'Mobile number' }))
+    await fillDetails()
+    const username = screen.getByLabelText(en('signup_username_label'))
+    expect(username).toHaveAttribute('autocomplete', 'username')
+    expect(username).toHaveAttribute('name', 'username')
+    expect(username).toHaveAttribute('autocapitalize', 'none')
+    expect(username).toHaveAttribute('spellcheck', 'false')
   })
 
   it.each([
@@ -497,12 +569,14 @@ describe('the username field', () => {
         url.endsWith('/v1/accounts/username-availability') ? lookup() : rest(url, init),
       )
       renderScreen(<SignUp />)
+      await pickRole()
+      await fillDetails()
       await userEvent.type(screen.getByLabelText(en('signup_username_label')), USERNAME)
       expect(await screen.findByText(en(hintKey), {}, { timeout: 2000 })).toHaveAttribute(
         'role',
         'status',
       )
-      await fillForm({ username: '' })
+      await fillAccount({ username: '' })
       await waitFor(() => expect(called('/v1/accounts')).toHaveLength(1))
       expect(bodyOf('/v1/accounts').username).toBe(USERNAME)
       // The name goes in the lookup's body, never its URL [NFR3.1].
@@ -561,7 +635,7 @@ describe('the Replace step', () => {
   async function toReplace(code = '123456') {
     renderScreen(<SignUp />)
     await fillForm()
-    await userEvent.type(await screen.findByLabelText('Enter the code'), code)
+    await userEvent.type(await screen.findByLabelText('6-digit code'), code)
     return screen.findByTestId('replace-username')
   }
 
@@ -582,7 +656,7 @@ describe('the Replace step', () => {
     serveVerify(taken, setup)
     const step = await toReplace()
     expect(step).toBeInTheDocument()
-    expect(screen.queryByLabelText('Enter the code')).toBeNull()
+    expect(screen.queryByLabelText('6-digit code')).toBeNull()
     expect(screen.queryByText(translateMessage('en', 'account.username.unavailable'))).toBeNull()
     expect(document.activeElement).toBe(replaceField())
   })
@@ -656,17 +730,18 @@ describe('the Replace step', () => {
       await toReplace()
       vi.setSystemTime(sentAt + secondsAgo * 1000)
       await replaceWith('rahim_math')
-      const code = await screen.findByLabelText('Enter the code')
+      const code = await screen.findByLabelText('6-digit code')
       expect(screen.getByRole('alert')).toHaveTextContent(
         translateMessage('en', 'auth.otp.expired'),
       )
       expect(code).toHaveValue('')
       expect(screen.queryByTestId('replace-username')).toBeNull()
+      const resend = screen.getByRole('button', { name: en('auth_resend') })
       if (open) {
-        expect(screen.getByRole('button', { name: en('auth_resend') })).toBeEnabled()
+        expect(resend).toBeEnabled()
       } else {
-        const resend = screen.getByRole('button', { name: en('auth_resend_in', countdown) })
         expect(resend).toBeDisabled()
+        expect(screen.getByText(en('auth_resend_in', countdown))).toBeInTheDocument()
       }
     },
   )
@@ -677,7 +752,7 @@ describe('the Replace step', () => {
       serveVerify(taken, otp(key), setup)
       await toReplace('123456')
       await replaceWith('rahim_math')
-      await userEvent.type(await screen.findByLabelText('Enter the code'), '654321')
+      await userEvent.type(await screen.findByLabelText('6-digit code'), '654321')
       await waitFor(() => expect(readTokens()?.access).toBe('A'))
       const bodies = verifyBodies()
       expect(bodies[2]).toEqual({ phone: '01711234567', code: '654321' })
@@ -690,10 +765,11 @@ describe('the Replace step', () => {
     await toReplace('111111')
     await userEvent.click(screen.getByRole('button', { name: en('web_auth_signup_back') }))
     // Back to the form: the held code and the held password are forgotten.
+    expect(screen.getByLabelText('Password')).toHaveValue('')
     await userEvent.type(screen.getByLabelText('Password'), PASSWORD)
     await userEvent.type(screen.getByLabelText('Type the password again'), PASSWORD)
-    await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
-    await userEvent.type(await screen.findByLabelText('Enter the code'), '222222')
+    await userEvent.click(sendCode())
+    await userEvent.type(await screen.findByLabelText('6-digit code'), '222222')
     await screen.findByTestId('replace-username')
     await replaceWith('rahim_math')
     await waitFor(() => expect(verifyBodies()).toHaveLength(3))
@@ -703,12 +779,4 @@ describe('the Replace step', () => {
       username: 'rahim_math',
     })
   })
-})
-
-it('alreadyAddedFrom locks only on a yes that carries a role', () => {
-  expect(alreadyAddedFrom({ already_added: true, display_name: '', role: 'guardian' })).toBe(
-    'guardian',
-  )
-  expect(alreadyAddedFrom({ already_added: false })).toBeNull()
-  expect(alreadyAddedFrom({ already_added: true, display_name: '', role: null })).toBeNull()
 })

@@ -1,14 +1,40 @@
 /**
- * Create an account, with a username, a mobile number or an email
- * address, and a password. The server sends a code to the number or
- * address; the code buys a setup token, and the password chosen on the
- * form is set with it (`/v1/auth/password/setup`), which signs the
- * person in.
+ * Create an account, in steps [Auth-SignUp-Role-M, -Details-M, -Code-M,
+ * Auth-Username-M, -Address-M, Auth-SignUp-D]:
  *
- * **The username** [FR2.1] [functional-spec W1] is sent trimmed; blank is
- * the only rule the client holds. Its hint asks the server, after a
- * pause, whether the name could be had; it is guidance only and never
- * stands between the person and Send code [FR3.2].
+ * 1. **Who it's for** — Teacher, Coaching centre, Student or Guardian,
+ *    with **no default**: a student who does not notice the choice must
+ *    not get a teacher account [audit A4].
+ * 2. **Name and number** — the name, and a mobile number or an email.
+ * 3. **Username and password.**
+ * 4. **The code** sent to the number or address.
+ * 5. **Address, optional**, with "Skip for now" (`SignUpAddress.tsx`,
+ *    shown by `App` once the account exists and is signed in).
+ *
+ * The board draws the username after the code. The sign-up route takes
+ * the username with the form, before any code is sent (`SignupRequest`
+ * requires it), so here it is asked for just before the code. Everything
+ * else is in the board's order.
+ *
+ * Each step is in the address (`?step=details`, …; `stepUrl.ts`), so the
+ * browser's Back goes back one step. Only the step's name is: nothing
+ * typed ever enters the URL or route state.
+ *
+ * **Already in use, after the code only** (owner decision 2026-11-29).
+ * The sign-up route answers every number alike [C-07]; only once the
+ * person has typed back the code sent to it does verify say
+ * `existing_account: true`. Then the form was discarded, the code signed
+ * in to that account, and this screen says so calmly and carries on to
+ * the code flow's password step for it. The new-account steps (the held
+ * password, the address) do not run. Nothing before the code reveals
+ * whether a number has an account, so the earlier "already added"
+ * lookup, which told anyone typing a number whether a teacher recorded
+ * it, is gone (Decisions #2).
+ *
+ * **The username** [FR2.1] [W1] is sent trimmed; blank is the only rule
+ * the client holds. Its hint asks the server, after a pause, whether the
+ * name could be had; it is guidance only and never stands between the
+ * person and Send code [FR3.2].
  *
  * **Replace** [FR2.2] [W2]. If the name is taken while the code is being
  * confirmed, verify answers `409 account.username.unavailable`. This
@@ -17,53 +43,35 @@
  * new name. A spent or expired code brings the code step back with its
  * message and the original send's Resend pacing.
  *
- * **The password is held in memory only**, in a ref, between the form and
+ * **The password is held in memory only**, in a ref, between its step and
  * the setup call: never in storage, never in the URL or route state, and
  * dropped as soon as it has been sent (or the person goes back). If the
  * server refuses it then — too common, say — the person chooses another
  * on the code flow's password step with the same token.
  *
  * Validation here is **format only** — a name present, a number's or an
- * address's shape, a 4-digit postcode, a password's length and that the
- * two copies match. Whether the account may sign up is the server's
- * decision, shown through its `message_key`.
- *
- * **Already added** [BR2.3, BR4.5, AC1.12.2] [FR6.7]. When the phone or
- * email field is left holding a well-formed number or address, the form
- * asks the server once whether a teacher already recorded it — the same
- * moment Android asks (`SignupScreen` `onPhoneLeft`). A yes shows the
- * notice and locks the role to the seat's. The notice names neither the
- * teacher nor the batch, nor the person [C-06]: the response carries
- * none of them, so there is nothing here that could show one. An email
- * address is looked up too, since teachers record students by email.
- *
- * The lookup is advisory. Its failure, or a yes without a role to lock,
- * shows nothing and never stands between the person and Send code.
+ * address's shape, a password's length and that the two copies match.
+ * Whether the account may sign up is the server's decision, shown
+ * through its `message_key`. A failed check moves focus to the first
+ * field it names.
  */
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type InputHTMLAttributes,
-} from 'react'
-import { Link } from 'react-router'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
 import {
   checkUsername,
   issueCode,
-  lookupAlreadyAdded,
   setUpPassword,
   signUp,
   verifyCode,
   type Identifier,
-  type Schemas,
   type VerifyResponse,
 } from '../../api/endpoints'
 import { ApiError } from '../../api/errors'
-import { toLatinDigits } from '../../core/money'
+import { useT } from '../../i18n/i18n'
+import { markAddressStepDue } from '../../session/onboarding'
 import { useSession } from '../../session/session'
-import { AuthFrame } from './AuthFrame'
+import { BuildingIcon, GraduationIcon, TeacherIcon, UsersIcon } from '../../ui/icons'
+import { AuthFrame, StepHead } from './AuthFrame'
 import { ChoosePassword, setupFrom, setupLapsed, type PasswordSetup } from './ChoosePassword'
 import {
   invalidKey,
@@ -83,14 +91,21 @@ import {
   useFailureText,
 } from './parts'
 import { isCodeSpent, isNameTakenMeanwhile, ReplaceUsernameStep } from './ReplaceUsernameStep'
-import { GraduationIcon, LayersIcon, TeacherIcon, UsersIcon } from '../../ui/icons'
+import { useStepInUrl } from './stepUrl'
 import { UsernameField } from './username/UsernameField'
 import { useUsernameAvailability } from './username/useUsernameAvailability'
-import { useT } from '../../i18n/i18n'
 
-type Role = 'teacher' | 'coaching' | 'student' | 'guardian'
-type FieldName =
-  'centre' | 'name' | 'identifier' | 'username' | 'house' | 'road' | 'city' | 'postcode'
+export type Role = 'teacher' | 'coaching' | 'student' | 'guardian'
+type FieldName = 'centre' | 'name' | 'identifier' | 'username'
+
+/** The steps, as the address names them. Replace belongs to the code step. */
+type UrlStep = 'role' | 'details' | 'account' | 'code' | 'password'
+const ORDER: readonly UrlStep[] = ['role', 'details', 'account', 'code', 'password']
+
+/** Every sign-up step, the address step included. */
+export const SIGNUP_STEPS = 5
+
+const ROLES: readonly Role[] = ['teacher', 'coaching', 'student', 'guardian']
 
 /**
  * Whether a server refusal of the account belongs under Username: every
@@ -101,7 +116,9 @@ export function isUsernameKey(messageKey: string): boolean {
 }
 
 type Step =
-  | { step: 'form' }
+  | { step: 'role' }
+  | { step: 'details' }
+  | { step: 'account' }
   | {
       step: 'code'
       identifier: Identifier
@@ -119,70 +136,78 @@ type Step =
       identifier: Identifier
       sentTo: string
       sentAt: number
-      /** The username typed in the form, which the body names. */
+      /** The username typed on its step, which the body names. */
       name: string
     }
   | {
       step: 'choose'
       identifier: Identifier
       sentTo: string
+      sentAt: number
       setup: PasswordSetup
       error: string | null
+      /** The number already had an account: no address step follows. */
+      existing: boolean
     }
 
-/** The role a teacher's seat fixed for a number already added. */
-export type AddedRole = 'teacher' | 'student' | 'guardian'
-
-/**
- * Map the lookup's answer to the role to lock, or to no notice.
- *
- * `display_name` is deprecated and never a name [C-06], so it is not
- * read. A yes without a role is treated as no answer: locking the role
- * to a guess is worse than not locking it [BR4.5], and the lookup must
- * never block sign-up.
- */
-export function alreadyAddedFrom(dto: Schemas['AlreadyAddedResponse']): AddedRole | null {
-  return dto.already_added && dto.role ? dto.role : null
-}
-
-/** One key per number or address, so a phone and an email never share an answer. */
-function lookupKey(identifier: Identifier | null): string | null {
-  if (!identifier) return null
-  return 'phone' in identifier ? `phone:${identifier.phone}` : `email:${identifier.email}`
+function urlStepOf(step: Step): UrlStep {
+  if (step.step === 'replace') return 'code'
+  if (step.step === 'choose') return 'password'
+  return step.step
 }
 
 const ROLE_ICONS = {
   teacher: TeacherIcon,
-  coaching: LayersIcon,
+  coaching: BuildingIcon,
   student: GraduationIcon,
   guardian: UsersIcon,
 } as const
+
+/** A role's name, as the cards and the badge show it. */
+function roleNameKey(role: Role): string {
+  return role === 'coaching' ? 'web_auth_role_coaching' : `signup_role_${role}`
+}
+
+/** The first field, in screen order, that a check refused. */
+const FIELD_ORDER: readonly FieldName[] = ['centre', 'name', 'identifier', 'username']
+
+function focusFirst(errors: Partial<Record<string, string>>, ids: Record<string, string>) {
+  const first = [...FIELD_ORDER, 'password', 'confirm'].find((f) => errors[f])
+  if (first) document.getElementById(ids[first] ?? '')?.focus()
+}
+
+const FIELD_IDS: Record<string, string> = {
+  centre: 'su-centre',
+  name: 'su-name',
+  identifier: 'su-identifier',
+  username: 'su-username',
+  password: 'su-password',
+  confirm: 'su-confirm',
+}
 
 export function SignUp() {
   const { t } = useT()
   const failure = useFailureText()
   const { signIn } = useSession()
-  const [step, setStep] = useState<Step>({ step: 'form' })
-  /** The person's own pick, kept apart from any lock so clearing the lock restores it. */
-  const [chosenRole, setChosenRole] = useState<Role>('teacher')
+  const navigate = useNavigate()
+  const [step, setStep] = useState<Step>({ step: 'role' })
+  const [role, setRole] = useState<Role | null>(null)
   const [kind, setKind] = useState<IdentifierKind>('phone')
   const [values, setValues] = useState<Record<FieldName, string>>({
     centre: '',
     name: '',
     identifier: '',
     username: '',
-    house: '',
-    road: '',
-    city: '',
-    postcode: '',
   })
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [shown, setShown] = useState(false)
   const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  /** The chosen password, from submitting the form until it is sent. Memory only. */
+  /** The chosen password, from its step until it is sent. Memory only. */
   const held = useRef<string | null>(null)
   /**
    * The code verify accepted before saying the name was taken, held for
@@ -191,18 +216,8 @@ export function SignUp() {
   const heldCode = useRef<string | null>(null)
   /** The username the account is being created with, for the password manager. */
   const chosenName = useRef<string>('')
-  /** The role a teacher's seat fixed for the number typed, while it applies. */
-  const [added, setAdded] = useState<AddedRole | null>(null)
-  // Each complete number is asked about once; the answer (or `null` for
-  // no notice, including a failed lookup) is remembered for the visit.
-  const answers = useRef(new Map<string, AddedRole | null>())
-  // The number the field holds now, so a late answer about a number the
-  // person has since changed is dropped rather than shown beside it.
-  const current = useRef<string | null>(null)
-  // The seat's role while the notice applies, else the person's own pick
-  // (as Android's `prefilled?.lockedRole ?: chosenRole`).
-  const role: Role = added ?? chosenRole
   const availability = useUsernameAvailability(checkUsername)
+  const roleRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   useEffect(() => {
     document.title = `${t('signup_title')} · ShikkhokPlus`
@@ -217,8 +232,10 @@ export function SignUp() {
     [],
   )
 
-  const set = (name: FieldName) => (e: { target: { value: string } }) =>
+  const set = (name: FieldName) => (e: { target: { value: string } }) => {
     setValues((v) => ({ ...v, [name]: e.target.value }))
+    setErrors((x) => ({ ...x, [name]: undefined }))
+  }
 
   /** A username edit: the old refusal stops applying, and the hint re-checks. */
   function onUsernameChange(value: string) {
@@ -227,76 +244,93 @@ export function SignUp() {
     availability.edited(value)
   }
 
-  /** A new number or address: an answer about the previous one stops applying. */
-  function onIdentifierChange(e: { target: { value: string } }) {
-    set('identifier')(e)
-    current.current = lookupKey(readIdentifier(kind, e.target.value))
-    setAdded(null)
+  /** Back to a step before the code: forget the held password and code [W2 step 7]. */
+  const backTo = useCallback((to: 'role' | 'details' | 'account') => {
+    held.current = null
+    heldCode.current = null
+    setFormError(null)
+    setStep({ step: to })
+  }, [])
+
+  // The browser's Back: one step back. From the password step, back to a
+  // fresh code field (the code is spent; Resend is there).
+  useStepInUrl(urlStepOf(step), ORDER, (to) => {
+    if (to === 'role' || to === 'details' || to === 'account') backTo(to)
+    else if (to === 'code' && step.step === 'choose')
+      setStep({
+        step: 'code',
+        identifier: step.identifier,
+        sentTo: step.sentTo,
+        notice: null,
+        round: Date.now(),
+        sentAt: step.sentAt,
+        error: null,
+      })
+  })
+
+  // A step that needs what an earlier one holds is never shown without it.
+  useEffect(() => {
+    if (step.step !== 'role' && role === null) setStep({ step: 'role' })
+  }, [step.step, role])
+
+  function onRoleKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const delta =
+      e.key === 'ArrowDown' || e.key === 'ArrowRight'
+        ? 1
+        : e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+          ? -1
+          : 0
+    if (!delta) return
+    e.preventDefault()
+    const next = (index + delta + ROLES.length) % ROLES.length
+    setRole(ROLES[next] ?? null)
+    roleRefs.current[next]?.focus()
   }
 
-  /** Leaving the field: ask about a well-formed number or address, once. */
-  async function onIdentifierLeft() {
-    const identifier = readIdentifier(kind, values.identifier)
-    const key = lookupKey(identifier)
-    current.current = key
-    if (!identifier || !key) return
-    if (answers.current.has(key)) {
-      setAdded(answers.current.get(key) ?? null)
-      return
-    }
-    // Reserved before the request, so a second blur while it is in
-    // flight does not ask again.
-    answers.current.set(key, null)
-    let answer: AddedRole | null = null
-    try {
-      answer = alreadyAddedFrom(await lookupAlreadyAdded(identifier))
-    } catch {
-      // Advisory only: a refused or unreachable lookup shows no notice
-      // and leaves the form as it was. Sign-up itself reports its own
-      // failures when the person submits.
-      answer = null
-    }
-    answers.current.set(key, answer)
-    if (current.current === key) setAdded(answer)
-  }
-
-  function validate(): { identifier: Identifier; postcode: string } | null {
+  function onDetails(e: FormEvent) {
+    e.preventDefault()
     const next: Partial<Record<FieldName, string>> = {}
     if (role === 'coaching' && !values.centre.trim()) next.centre = t('signup_centre_name_required')
     if (!values.name.trim()) next.name = t('signup_name_required')
-    const identifier = readIdentifier(kind, values.identifier)
-    if (!identifier) next.identifier = t(invalidKey(kind))
-    // Non-blank is the only username rule the client holds [FR11.3].
-    if (!values.username.trim()) next.username = t('signup_username_required')
-    for (const f of ['house', 'road', 'city'] as const) {
-      if (!values[f].trim()) next[f] = t('address_required')
-    }
-    const postcode = toLatinDigits(values.postcode.trim())
-    if (!/^[0-9]{4}$/.test(postcode)) next.postcode = t('address_postcode_invalid')
-    const problem = newPasswordProblem(password, confirm)
-    setPasswordError(problem ? t(problem) : null)
+    if (!readIdentifier(kind, values.identifier)) next.identifier = t(invalidKey(kind))
     setErrors(next)
-    return Object.keys(next).length === 0 && !problem && identifier
-      ? { identifier, postcode }
-      : null
+    if (Object.keys(next).length) {
+      focusFirst(next, FIELD_IDS)
+      return
+    }
+    setStep({ step: 'account' })
   }
 
-  async function onSubmit(e: FormEvent) {
+  async function onAccount(e: FormEvent) {
     e.preventDefault()
     setFormError(null)
-    const ok = validate()
-    if (!ok) return
+    const identifier = readIdentifier(kind, values.identifier)
+    if (!identifier || role === null) {
+      setStep({ step: role === null ? 'role' : 'details' })
+      return
+    }
+    const next: Partial<Record<string, string>> = {}
+    // Non-blank is the only username rule the client holds [FR11.3].
+    if (!values.username.trim()) next.username = t('signup_username_required')
+    const problem = newPasswordProblem(password, confirm)
+    if (problem === 'web_auth_password_mismatch')
+      next.confirm = t('web_auth_password_mismatch_show')
+    else if (problem) next.password = t(problem)
+    setErrors({ username: next.username })
+    setPasswordError(next.password ?? null)
+    setConfirmError(next.confirm ?? null)
+    if (Object.keys(next).length) {
+      focusFirst(next, FIELD_IDS)
+      return
+    }
     setBusy(true)
     try {
+      // The address is asked for once the account exists (step 5).
       const created = await signUp({
         role,
         self_name: values.name.trim(),
         username: values.username.trim(),
-        ...ok.identifier,
-        address_house: values.house.trim(),
-        address_road: values.road.trim(),
-        address_city: values.city.trim(),
-        address_postcode: ok.postcode,
+        ...identifier,
         ...(role === 'coaching' ? { centre_name: values.centre.trim() } : {}),
       })
       // From here the password lives only in the ref, until it is sent.
@@ -306,8 +340,8 @@ export function SignUp() {
       setConfirm('')
       setStep({
         step: 'code',
-        identifier: ok.identifier,
-        sentTo: created.code_sent_to || shownIdentifier(ok.identifier),
+        identifier,
+        sentTo: created.code_sent_to || shownIdentifier(identifier),
         notice: null,
         round: 0,
         sentAt: Date.now(),
@@ -315,9 +349,10 @@ export function SignUp() {
       })
     } catch (err) {
       // A username refusal lands under the field; everything typed stays.
-      if (err instanceof ApiError && isUsernameKey(err.messageKey))
-        setErrors((e) => ({ ...e, username: failure(err) }))
-      else setFormError(failure(err))
+      if (err instanceof ApiError && isUsernameKey(err.messageKey)) {
+        setErrors((x) => ({ ...x, username: failure(err) }))
+        document.getElementById(FIELD_IDS.username ?? '')?.focus()
+      } else setFormError(failure(err))
     } finally {
       setBusy(false)
     }
@@ -338,7 +373,7 @@ export function SignUp() {
       setStep({ step: 'replace', identifier, sentTo, sentAt, name: values.username.trim() })
       return
     }
-    await finish(identifier, sentTo, answer)
+    await finish(identifier, sentTo, sentAt, answer)
   }
 
   /**
@@ -373,22 +408,55 @@ export function SignUp() {
     }
     heldCode.current = null
     chosenName.current = username
-    await finish(identifier, sentTo, answer)
+    await finish(identifier, sentTo, sentAt, answer)
   }
 
-  /** Set the held password with the token the code bought. */
-  async function finish(identifier: Identifier, sentTo: string, answer: VerifyResponse) {
+  /** A brand-new account is signed in; its address step comes next. */
+  const signInNew = useCallback(
+    (tokens: Parameters<typeof signIn>[0]) => {
+      markAddressStepDue()
+      signIn(tokens)
+    },
+    [signIn],
+  )
+
+  /**
+   * After the code: an account that already existed goes to its password
+   * step, with the calm notice; a new one has the held password set with
+   * the token the code bought.
+   */
+  async function finish(
+    identifier: Identifier,
+    sentTo: string,
+    sentAt: number,
+    answer: VerifyResponse,
+  ) {
+    if (answer.existing_account) {
+      // The form was discarded; the password chosen for it is not this
+      // account's to set without the person choosing it for this account.
+      held.current = null
+      setStep({
+        step: 'choose',
+        identifier,
+        sentTo,
+        sentAt,
+        setup: setupFrom(answer, identifier),
+        error: null,
+        existing: true,
+      })
+      return
+    }
     const setup = setupFrom(answer, identifier, chosenName.current || undefined)
     const chosen = held.current
     if (setup.mfaRequired || chosen === null) {
       held.current = null
-      setStep({ step: 'choose', identifier, sentTo, setup, error: null })
+      setStep({ step: 'choose', identifier, sentTo, sentAt, setup, error: null, existing: false })
       return
     }
     try {
       const tokens = await setUpPassword({ token: setup.token, password: chosen })
       held.current = null
-      signIn(tokens)
+      signInNew(tokens)
     } catch (err) {
       held.current = null
       if (setupLapsed(err)) {
@@ -405,17 +473,17 @@ export function SignUp() {
         return
       }
       // Refused on policy (too common, say): choose another with the same token.
-      setStep({ step: 'choose', identifier, sentTo, setup, error: failure(err) })
+      setStep({
+        step: 'choose',
+        identifier,
+        sentTo,
+        sentAt,
+        setup,
+        error: failure(err),
+        existing: false,
+      })
     }
   }
-
-  // Back forgets the held password and the held code [W2 step 7].
-  const backToForm = useCallback(() => {
-    held.current = null
-    heldCode.current = null
-    setStep({ step: 'form' })
-    setFormError(null)
-  }, [])
 
   // The setup token lapsed on the password step: a new code buys a new one.
   const restart = useCallback(
@@ -437,27 +505,54 @@ export function SignUp() {
     [t],
   )
 
-  if (step.step === 'choose')
+  const head = (n: number) => (
+    <StepHead step={n} of={SIGNUP_STEPS} label={t('web_auth_signup_step', n, SIGNUP_STEPS)} />
+  )
+  const roleBadge = role ? (
+    <div className="auth2-chip">
+      <span className="auth2-badge">{t('web_auth_role_badge', t(roleNameKey(role)))}</span>
+      <button type="button" className="btn btn-text btn-small" onClick={() => backTo('role')}>
+        {t('auth_change')}
+      </button>
+    </div>
+  ) : null
+  const footer = (
+    <p className="auth2-foot">
+      {t('signup_have_account')} <Link to="/signin">{t('web_auth_sign_in_link')}</Link>
+    </p>
+  )
+
+  if (step.step === 'choose') {
+    const { setup, error, existing, identifier, sentTo } = step
+    const phone = 'phone' in identifier
     return (
       <AuthFrame>
         <ChoosePassword
-          key={step.setup.token}
-          setup={step.setup}
-          initialError={step.error}
-          onDone={signIn}
+          key={setup.token}
+          setup={setup}
+          who={phone ? shownIdentifier(identifier) : sentTo}
+          initialError={error}
+          notice={
+            existing
+              ? t(phone ? 'web_auth_signup_existing_phone' : 'web_auth_signup_existing_email')
+              : null
+          }
+          onDone={existing ? signIn : signInNew}
           onRestart={restart}
         />
       </AuthFrame>
     )
+  }
 
   if (step.step === 'replace') {
     const { identifier, sentTo, sentAt, name } = step
     return (
-      <AuthFrame>
+      <AuthFrame back={{ label: t('web_auth_back'), onClick: () => backTo('account') }}>
+        {head(4)}
         <ReplaceUsernameStep
           name={name}
           submit={(username) => verifyWithReplacement(identifier, sentTo, sentAt, username)}
-          onBack={backToForm}
+          onBack={() => backTo('account')}
         />
       </AuthFrame>
     )
@@ -465,159 +560,87 @@ export function SignUp() {
 
   if (step.step === 'code') {
     const { identifier, sentTo, notice, round, sentAt, error } = step
+    const phone = 'phone' in identifier
     return (
-      <AuthFrame>
-        <div>
-          <h1>{t('auth_code_label')}</h1>
-          <p className="meta">
-            {t('phone' in identifier ? 'web_auth_signup_sent_phone' : 'web_auth_signup_sent_email')}{' '}
-            <strong>{'phone' in identifier ? shownIdentifier(identifier) : sentTo}</strong>
-          </p>
-          {notice ? (
-            <div className="banner info" role="status" style={{ marginTop: 16 }}>
-              {notice}
-            </div>
-          ) : null}
-          <CodeEntry
-            key={round}
-            initialError={error}
-            resendAvailableAt={sentAt + RESEND_AFTER_S * 1000}
-            verify={(code) => verify(identifier, sentTo, sentAt, code)}
-            resend={async () => {
-              await issueCode(identifier)
-              // A new code: Replace, if it comes, paces from this one.
-              setStep((s) => (s.step === 'code' ? { ...s, sentAt: Date.now() } : s))
-            }}
+      <AuthFrame back={{ label: t('web_auth_back'), onClick: () => backTo('account') }}>
+        {head(4)}
+        <h1>{t(phone ? 'web_auth_signup_confirm_phone' : 'web_auth_signup_confirm_email')}</h1>
+        <p className="auth2-lead">
+          {t(phone ? 'web_auth_signup_sent_phone' : 'web_auth_signup_sent_email')}{' '}
+          <strong>{phone ? shownIdentifier(identifier) : sentTo}</strong>.{' '}
+          <button
+            type="button"
+            className="btn btn-text btn-small"
+            onClick={() => backTo('details')}
           >
-            <button type="button" className="btn btn-text" onClick={backToForm}>
-              {t('web_auth_signup_back')}
-            </button>
-          </CodeEntry>
-        </div>
+            {t(phone ? 'web_auth_change_number' : 'web_auth_change_email')}
+          </button>
+        </p>
+        {notice ? (
+          <div className="auth2-note" role="status">
+            {notice}
+          </div>
+        ) : null}
+        <CodeEntry
+          key={round}
+          label={t('web_auth_code_field')}
+          channel={phone ? 'phone' : 'email'}
+          initialError={error}
+          resendAvailableAt={sentAt + RESEND_AFTER_S * 1000}
+          verify={(code) => verify(identifier, sentTo, sentAt, code)}
+          resend={async () => {
+            await issueCode(identifier)
+            // A new code: Replace, if it comes, paces from this one.
+            setStep((s) => (s.step === 'code' ? { ...s, sentAt: Date.now() } : s))
+          }}
+        />
       </AuthFrame>
     )
   }
 
-  const field = (
+  const input = (
     name: FieldName,
     label: string,
-    props: InputHTMLAttributes<HTMLInputElement> = {},
+    props: Record<string, unknown> = {},
+    help?: string,
   ) => (
-    <div className="field">
-      <label htmlFor={`su-${name}`}>{label}</label>
+    <Field id={FIELD_IDS[name] ?? name} label={label} help={help} error={errors[name]}>
       <input
-        id={`su-${name}`}
+        id={FIELD_IDS[name]}
         value={values[name]}
-        onChange={name === 'identifier' ? onIdentifierChange : set(name)}
-        onBlur={name === 'identifier' ? () => void onIdentifierLeft() : undefined}
+        onChange={set(name)}
+        disabled={busy}
         aria-invalid={errors[name] ? true : undefined}
-        aria-describedby={errors[name] ? `su-${name}-error` : undefined}
+        aria-describedby={describedBy(
+          FIELD_IDS[name] ?? name,
+          Boolean(help),
+          Boolean(errors[name]),
+        )}
         {...props}
       />
-      {errors[name] ? (
-        <span id={`su-${name}-error`} className="field-error">
-          {errors[name]}
-        </span>
-      ) : null}
-    </div>
+    </Field>
   )
 
-  return (
-    <AuthFrame wide>
-      <form onSubmit={onSubmit} noValidate>
-        <h1>{t('signup_title')}</h1>
-        <p className="meta">{t('web_auth_signup_subhead')}</p>
-
-        <fieldset className="field">
-          <legend>{t('signup_role_label')}</legend>
-          <div className="role-tiles" role="group">
-            {(['teacher', 'coaching', 'student', 'guardian'] as const).map((r) => {
-              const Icon = ROLE_ICONS[r]
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  className="role-tile"
-                  aria-pressed={role === r}
-                  disabled={added !== null && added !== r}
-                  onClick={() => setChosenRole(r)}
-                >
-                  <Icon size={28} />
-                  {t(`signup_role_${r}`)}
-                </button>
-              )
-            })}
-          </div>
-          <span className="help">{t(`signup_role_help_${role}`)}</span>
-          {added ? <span className="help">{t('signup_role_locked_note')}</span> : null}
-        </fieldset>
-
-        {role === 'coaching' ? field('centre', t('signup_centre_name_label')) : null}
-
-        {/* Always in the page, so the notice is announced when it fills. */}
-        <div role="status" data-testid="signup-already-added">
-          {added ? (
-            <div className="banner" style={{ marginTop: 16 }}>
-              <div>
-                <strong>{t('signup_already_added_title')}</strong>
-                <div>{t('signup_already_added_body')}</div>
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="form-2">
-          <div>
-            {field('name', t('signup_name_label'), { autoComplete: 'name' })}
-            <span className="help">{t('signup_name_help')}</span>
-          </div>
-          <div>
-            <KindToggle
-              kind={kind}
-              onKind={(k) => {
-                setKind(k)
-                setValues((v) => ({ ...v, identifier: '' }))
-                current.current = null
-                setAdded(null)
-                setErrors((e) => ({ ...e, identifier: undefined }))
-              }}
-            />
-            {field(
-              'identifier',
-              t(kind === 'phone' ? 'signup_phone_label' : 'web_auth_email_label'),
-              {
-                // The username field below is what a password manager files
-                // the account under; this is a contact being confirmed.
-                ...identifierInputProps(kind, 'contact'),
-                ...(kind === 'phone' ? { placeholder: t('auth_phone_hint') } : {}),
-              },
-            )}
-            <span className="help">
-              {t(kind === 'phone' ? 'web_auth_signup_phone_help' : 'web_auth_signup_email_help')}
-            </span>
-          </div>
-          {field('house', t('address_house_label'), { autoComplete: 'address-line1' })}
-          {field('road', t('address_road_label'), { autoComplete: 'address-line2' })}
-          {field('city', t('address_city_label'), { autoComplete: 'address-level2' })}
-          {field('postcode', t('address_postcode_label'), {
-            inputMode: 'numeric',
-            autoComplete: 'postal-code',
-            maxLength: 4,
-          })}
-        </div>
-
-        {/* The hint is guidance; Send code is never gated on it [FR3.2]. */}
-        <UsernameField
-          id="su-username"
-          label={t('signup_username_label')}
-          help={t('signup_username_help')}
-          value={values.username}
-          onChange={onUsernameChange}
-          availability={availability.state}
-          error={errors.username}
-        />
-
-        <div className="form-2">
+  if (step.step === 'account' && role) {
+    const identifier = readIdentifier(kind, values.identifier)
+    const shownId = identifier ? shownIdentifier(identifier) : values.identifier.trim()
+    return (
+      <AuthFrame back={{ label: t('web_auth_back'), onClick: () => backTo('details') }}>
+        <form onSubmit={onAccount} noValidate>
+          {head(3)}
+          <h1>{t('web_auth_signup_account_title')}</h1>
+          <p className="auth2-lead">{t('web_auth_signup_account_body', shownId)}</p>
+          {/* The hint is guidance; Send code is never gated on it [FR3.2]. */}
+          <UsernameField
+            id="su-username"
+            label={t('signup_username_label')}
+            help={t('web_auth_username_rule')}
+            value={values.username}
+            onChange={onUsernameChange}
+            availability={availability.state}
+            error={errors.username}
+            disabled={busy}
+          />
           <Field
             id="su-password"
             label={t('web_auth_password_label')}
@@ -627,37 +650,171 @@ export function SignUp() {
             <PasswordInput
               id="su-password"
               value={password}
-              onChange={setPassword}
+              onChange={(v) => {
+                setPassword(v)
+                setPasswordError(null)
+              }}
               autoComplete="new-password"
               invalid={Boolean(passwordError)}
               describedBy={describedBy('su-password', true, Boolean(passwordError))}
+              disabled={busy}
+              shown={shown}
+              onToggleShown={() => setShown((s) => !s)}
+              controls="su-password su-confirm"
             />
           </Field>
-          <Field id="su-confirm" label={t('web_auth_confirm_password')}>
+          <Field
+            id="su-confirm"
+            label={t('web_auth_confirm_password')}
+            help={t('web_auth_confirm_help')}
+            error={confirmError}
+          >
             <PasswordInput
               id="su-confirm"
               value={confirm}
-              onChange={setConfirm}
+              onChange={(v) => {
+                setConfirm(v)
+                setConfirmError(null)
+              }}
               autoComplete="new-password"
+              invalid={Boolean(confirmError)}
+              describedBy={describedBy('su-confirm', true, Boolean(confirmError))}
+              disabled={busy}
+              shown={shown}
             />
           </Field>
-        </div>
-
-        {formError ? (
-          <div className="banner error" role="alert" style={{ marginTop: 16 }}>
-            {formError}
+          {formError ? (
+            <div className="auth2-note error" role="alert">
+              {formError}
+            </div>
+          ) : null}
+          <div className="auth2-actions">
+            <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+              {busy
+                ? t('signup_submitting')
+                : identifier && 'phone' in identifier
+                  ? t('web_auth_send_code_to', shownIdentifier(identifier))
+                  : t('web_auth_send_code_email')}
+            </button>
           </div>
-        ) : null}
+          {footer}
+        </form>
+      </AuthFrame>
+    )
+  }
 
-        <div className="button-row">
-          <button type="submit" className="btn btn-primary btn-money" disabled={busy}>
-            {busy ? t('signup_submitting') : t('signup_submit_generic')}
-          </button>
-        </div>
-        <p className="meta" style={{ marginTop: 24 }}>
-          {t('signup_have_account')} <Link to="/signin">{t('signup_log_in')}</Link>
-        </p>
-      </form>
+  if (step.step === 'details' && role) {
+    const family = role === 'student' || role === 'guardian'
+    return (
+      <AuthFrame wide back={{ label: t('web_auth_back'), onClick: () => backTo('role') }}>
+        <form onSubmit={onDetails} noValidate>
+          {head(2)}
+          <h1>
+            {t(
+              role === 'coaching'
+                ? 'web_auth_signup_details_title_centre'
+                : 'web_auth_signup_details_title',
+            )}
+          </h1>
+          {roleBadge}
+          {role === 'coaching'
+            ? input('centre', t('signup_centre_name_label'), { autoComplete: 'organization' })
+            : null}
+          {input(
+            'name',
+            t('signup_name_label'),
+            { autoComplete: 'name' },
+            t(family ? 'signup_name_help' : 'web_auth_name_help_teacher'),
+          )}
+          <KindToggle
+            kind={kind}
+            disabled={busy}
+            onKind={(k) => {
+              setKind(k)
+              setValues((v) => ({ ...v, identifier: '' }))
+              setErrors((e) => ({ ...e, identifier: undefined }))
+            }}
+          />
+          {input(
+            'identifier',
+            t(kind === 'phone' ? 'signup_phone_label' : 'web_auth_email_label'),
+            {
+              // The username, on the next step, is what a password manager
+              // files the account under; this is a contact being confirmed.
+              ...identifierInputProps(kind, 'contact'),
+              ...(kind === 'phone' ? { placeholder: t('auth_phone_hint') } : {}),
+            },
+            t(kind === 'phone' ? 'web_auth_signup_login_phone' : 'web_auth_signup_login_email'),
+          )}
+          {family ? <div className="auth2-note">{t('web_auth_signup_family_note')}</div> : null}
+          <div className="auth2-actions">
+            <button type="submit" className="btn btn-primary btn-block">
+              {t('web_auth_continue')}
+            </button>
+          </div>
+          <p className="auth2-small auth2-center">{t('web_auth_signup_next')}</p>
+          {footer}
+        </form>
+      </AuthFrame>
+    )
+  }
+
+  return (
+    <AuthFrame
+      wide
+      back={{ label: t('web_auth_back_to_signin'), onClick: () => void navigate('/signin') }}
+    >
+      {head(1)}
+      <h1 id="role-h">{t('web_auth_signup_role_title')}</h1>
+      <p className="auth2-lead">{t('web_auth_signup_role_body')}</p>
+      <div className="auth2-roles" role="radiogroup" aria-labelledby="role-h">
+        {ROLES.map((r, i) => {
+          const Icon = ROLE_ICONS[r]
+          const checked = role === r
+          return (
+            <button
+              key={r}
+              ref={(el) => {
+                roleRefs.current[i] = el
+              }}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              tabIndex={checked || (role === null && i === 0) ? 0 : -1}
+              className="auth2-role"
+              onClick={() => setRole(r)}
+              onKeyDown={(e) => onRoleKey(e, i)}
+            >
+              <span className="ic">
+                <Icon size={24} />
+              </span>
+              <span className="txt">
+                <span className="name">{t(roleNameKey(r))}</span>
+                <span className="sub">{t(`signup_role_help_${r}`)}</span>
+              </span>
+              <span className="auth2-radio" aria-hidden="true" />
+            </button>
+          )
+        })}
+      </div>
+      <p className="auth2-small">{t('web_auth_signup_role_added')}</p>
+      <div className="auth2-actions">
+        <button
+          type="button"
+          className="btn btn-primary btn-block"
+          disabled={role === null}
+          aria-describedby={role === null ? 'role-why' : undefined}
+          onClick={() => setStep({ step: 'details' })}
+        >
+          {t('web_auth_continue')}
+        </button>
+        {role === null ? (
+          <p id="role-why" className="auth2-small auth2-center">
+            {t('web_auth_signup_role_why')}
+          </p>
+        ) : null}
+      </div>
+      {footer}
     </AuthFrame>
   )
 }

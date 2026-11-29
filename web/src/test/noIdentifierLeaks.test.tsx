@@ -18,8 +18,9 @@
  * reached the request bodies, and after the first navigation
  * `history.state` holds the router's entry (a numeric `idx`).
  *
- * The one URL exception is U2's already-added lookup (`?phone=`,
- * `?email=`), a request URL, not the page's; this test checks the page.
+ * Sign-up's steps are in the page URL (`?step=details`, …): the step's
+ * name only, which this test checks holds no sentinel. Sign-up no longer
+ * calls the already-added lookup before the code (Decisions #2).
  */
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -216,7 +217,7 @@ describe('no identifier leaks [NFR3.2–3.4] [NFR3.6]', () => {
     assertNoLeak('sign-in refused')
 
     // ------------------------------------------------ on to the code flow
-    await user.click(screen.getByRole('link', { name: 'Forgot password?' }))
+    await user.click(screen.getByRole('link', { name: 'Get a code instead' }))
     await screen.findByRole('heading', { name: 'Get a code' })
     // The router writes its entry to the real history: the snapshot above
     // is of the place route state would be kept, not of nothing.
@@ -225,26 +226,25 @@ describe('no identifier leaks [NFR3.2–3.4] [NFR3.6]', () => {
     await user.click(screen.getByRole('button', { name: 'Email' }))
     await user.type(screen.getByLabelText('Email address'), SENTINEL.email)
     await user.click(screen.getByRole('button', { name: 'Send code' }))
-    await screen.findByLabelText('Enter the code')
+    await screen.findByLabelText('6-digit code')
     assertNoLeak('code flow sent')
 
     // ------------------------------------------------ sign-up, 409, Replace
     await user.click(screen.getByRole('button', { name: 'Change' }))
-    await user.click(await screen.findByRole('link', { name: 'Back to log in' }))
+    await user.click(await screen.findByRole('link', { name: 'Back to sign in' }))
     await user.click(await screen.findByRole('link', { name: 'Create account' }))
+    await user.click(await screen.findByRole('radio', { name: /Student/ }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     await user.type(await screen.findByLabelText('Full name'), 'Rina Akter')
     await user.type(screen.getByLabelText('Mobile number'), SENTINEL.phone)
-    await user.tab()
-    await user.type(screen.getByLabelText('House or flat'), '12')
-    await user.type(screen.getByLabelText('Road and area'), 'Road 4')
-    await user.type(screen.getByLabelText('City or district'), 'Dhaka')
-    await user.type(screen.getByLabelText('Postcode'), '1205')
-    await user.type(screen.getByLabelText(en('signup_username_label')), SENTINEL.username)
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    assertNoLeak('sign-up details')
+    await user.type(await screen.findByLabelText(en('signup_username_label')), SENTINEL.username)
     await user.type(screen.getByLabelText('Password'), SENTINEL.password)
     await user.type(screen.getByLabelText('Type the password again'), SENTINEL.password)
     assertNoLeak('sign-up typed')
-    await user.click(screen.getByRole('button', { name: 'Send code' }))
-    await user.type(await screen.findByLabelText('Enter the code'), SENTINEL.code)
+    await user.click(screen.getByRole('button', { name: /^Send code/ }))
+    await user.type(await screen.findByLabelText('6-digit code'), SENTINEL.code)
     await screen.findByTestId('replace-username')
     assertNoLeak('Replace opened, code held')
     await user.type(screen.getByLabelText(en('signup_username_label')), `${SENTINEL.username}b`)
@@ -258,6 +258,10 @@ describe('no identifier leaks [NFR3.2–3.4] [NFR3.6]', () => {
     await user.click(screen.getByRole('button', { name: en('choose_username_continue') }))
     await waitFor(() => expect(screen.queryByTestId('choose-username-gate')).toBeNull())
     assertNoLeak('gate lifted')
+
+    // ------------------------------------------------ sign-up's address step
+    await user.click(await screen.findByRole('button', { name: 'Skip for now' }))
+    assertNoLeak('address skipped')
 
     // ------------------------------------------------ rename
     act(() => {

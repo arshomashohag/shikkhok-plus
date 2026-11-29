@@ -1,0 +1,619 @@
+/*
+ * Sign-in, sign-up and the screens around them, redesign v2
+ * (Auth-SignIn-M/D, Auth-SignUp-*, Auth-Code-M, Auth-LensPicker-M/D,
+ * Auth-Gates-M, Auth-States-M). Scoped under .auth2 so nothing here
+ * reaches another screen.
+ */
+
+.auth2 {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--on-surface);
+}
+
+/* The brand panel: only on a wide window. */
+.auth2-brand {
+  display: none;
+}
+
+.auth2-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The top bar: the mark or Back on the left, language and Help on the right. */
+.auth2-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 60px;
+  padding: 0 var(--s2) 0 var(--s4);
+}
+.auth2-top .grow {
+  flex: 1;
+}
+.auth2-top-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.auth2-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--on-surface);
+  text-decoration: none;
+}
+.auth2-back {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -8px;
+  border-radius: 50%;
+  color: var(--on-surface);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.auth2-back svg {
+  transform: none;
+}
+
+/* EN | বাংলা */
+.auth2-lang {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: var(--surface-container-high);
+}
+.auth2-lang button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--on-surface);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auth2-lang button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+
+.auth2-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-field);
+  background: transparent;
+  color: var(--on-surface);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.auth2-ghost:hover {
+  background: var(--surface-container);
+}
+
+.auth2-body {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: var(--s2) 20px var(--s6);
+}
+.auth2-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+}
+.auth2-card.wide {
+  max-width: 520px;
+}
+.auth2-card h1 {
+  margin: 0;
+  font-size: 1.625rem;
+  line-height: 1.3;
+}
+.auth2-lead {
+  margin: 6px 0 0;
+  color: var(--on-surface-variant);
+  line-height: 1.55;
+}
+.auth2-over {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+:lang(bn) .auth2-over {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8125rem;
+}
+
+/* The step bar: one segment per step, done and current in blue. */
+.auth2-steps {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}
+.auth2-steps li {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--outline-variant);
+}
+.auth2-steps li.on {
+  background: var(--primary);
+}
+
+/* Notes inside the flow: calm tints, never the solid blue banner. */
+.auth2-note {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  margin-top: var(--s4);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-card);
+  background: var(--info-container);
+  color: var(--on-surface);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.auth2-note.ok {
+  background: var(--paid-container);
+  color: var(--on-paid-container);
+}
+.auth2-note.warn {
+  background: var(--due-container);
+  color: var(--on-due-container);
+}
+.auth2-note.error {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+.auth2-note strong {
+  display: block;
+}
+.auth2-small {
+  margin: var(--s3) 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--on-surface-variant);
+}
+.auth2-center {
+  text-align: center;
+}
+
+/* "or", between two ways in. */
+.auth2-or {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: var(--s6) 0 var(--s4);
+  color: var(--on-surface-variant);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.auth2-or::before,
+.auth2-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--outline-variant);
+}
+
+.auth2-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s6);
+}
+.auth2-actions.split {
+  flex-direction: row;
+}
+.auth2-actions.split > * {
+  flex: 1;
+}
+.auth2-foot {
+  margin-top: var(--s8);
+  text-align: center;
+}
+.auth2 .btn-block {
+  width: 100%;
+  min-height: var(--money-touch);
+}
+
+/* A password with its Show | Hide button inside the field. */
+.auth2-reveal {
+  position: relative;
+  display: flex;
+}
+.auth2-reveal input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 88px !important;
+}
+.auth2-reveal button {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+}
+
+/* The six code boxes: a real one-time-code input laid over six cells. */
+.auth2-otp {
+  position: relative;
+}
+.auth2-otp-cells {
+  display: flex;
+  gap: var(--s2);
+}
+.auth2-otp-cells span {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  height: 56px;
+  border: 1px solid var(--outline);
+  border-radius: var(--r-field);
+  background: var(--surface);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.auth2-otp-cells span.on {
+  border: 2px solid var(--primary);
+}
+.auth2-otp.bad .auth2-otp-cells span {
+  border-color: var(--error);
+}
+.auth2-otp.off .auth2-otp-cells span {
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+}
+.field .auth2-otp input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: text;
+}
+.auth2-otp:focus-within .auth2-otp-cells span.on {
+  box-shadow: 0 0 0 3px var(--info-container);
+}
+
+.auth2-resend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Who the account is for: four full-width cards, none chosen at first. */
+.auth2-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: var(--s4);
+}
+.auth2-role {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 16px;
+  border: 1px solid var(--outline);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--on-surface);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.auth2-role[aria-checked='true'] {
+  padding: 11px 15px;
+  border: 2px solid var(--primary);
+  background: var(--primary-container);
+}
+.auth2-role .ic,
+.auth2-lens .ic {
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-card);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+}
+.auth2-role[aria-checked='true'] .ic {
+  background: var(--surface);
+  color: var(--primary);
+}
+.auth2-role .txt,
+.auth2-lens .txt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.auth2-role .name,
+.auth2-lens .name {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.auth2-role .sub,
+.auth2-lens .sub {
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+}
+.auth2-radio {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--outline);
+  border-radius: 50%;
+}
+.auth2-role[aria-checked='true'] .auth2-radio {
+  border: 6px solid var(--primary);
+}
+
+.auth2-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+.auth2-badge {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--info-container);
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.auth2-timer {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--due-container);
+  color: var(--on-due-container);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Signing in as …" on the two-step page. */
+.auth2-who {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s4);
+  padding: 10px 12px;
+  border-radius: var(--r-card);
+  background: var(--surface-container);
+}
+.auth2-who .grow {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.auth2-who .lbl {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--on-surface-variant);
+}
+
+/* "Continue as": one card per lens. */
+.auth2-lenses {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: var(--s6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.auth2-lens {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 80px;
+  padding: 12px 12px 12px 16px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--on-surface);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.auth2-lens:hover {
+  border-color: var(--primary);
+}
+.auth2-lens .ic {
+  flex-basis: 48px;
+  width: 48px;
+  height: 48px;
+  background: var(--primary-container);
+  color: var(--primary);
+}
+
+/* Help, as a list in the sheet. */
+.auth2-help-list {
+  margin: var(--s3) 0 var(--s4);
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.auth2-help-list li + li {
+  border-top: 1px solid var(--outline-variant);
+}
+.auth2-help-list a {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 64px;
+  padding: 10px var(--s4);
+  color: var(--on-surface);
+  text-decoration: none;
+}
+.auth2-help-list .ic {
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primary-container);
+  color: var(--primary);
+}
+.auth2-help-list .txt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.auth2-help-list .t {
+  font-weight: 600;
+}
+.auth2-help-list .s {
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+}
+
+.auth2 details.auth2-why {
+  margin-top: var(--s4);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--r-card);
+}
+.auth2 details.auth2-why summary {
+  min-height: 28px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auth2 details.auth2-why p {
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+}
+.auth2-opt {
+  font-weight: 500;
+  color: var(--on-surface-variant);
+}
+
+/* A field's label that names a group rather than one input. */
+.field > .label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .auth2.split {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+  .auth2.split .auth2-brand {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s8);
+    padding: 40px 48px;
+    background: var(--primary-container);
+    color: var(--on-surface);
+  }
+  .auth2-brand .auth2-mark {
+    font-size: 1.1875rem;
+  }
+  .auth2-display {
+    margin: 0;
+    max-width: 440px;
+    font-size: 2rem;
+    line-height: 1.25;
+    font-weight: 700;
+  }
+  .auth2-brand-sub {
+    margin: 10px 0 0;
+    color: var(--on-surface-variant);
+  }
+  .auth2-points {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    max-width: 440px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .auth2-points li {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .auth2-points .ic {
+    flex: 0 0 40px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--primary);
+  }
+  .auth2-points p {
+    margin: 0;
+  }
+  .auth2-points .t {
+    font-weight: 600;
+  }
+  .auth2-points .s {
+    font-size: 0.875rem;
+    color: var(--on-surface-variant);
+  }
+  .auth2.split .auth2-top .auth2-mark {
+    visibility: hidden;
+  }
+  .auth2-top {
+    min-height: 72px;
+    padding: 0 var(--s8);
+  }
+  .auth2-body {
+    padding: 48px var(--s8);
+  }
+  .auth2-card h1 {
+    font-size: 1.75rem;
+  }
+}

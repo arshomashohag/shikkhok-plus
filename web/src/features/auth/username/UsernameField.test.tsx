@@ -84,12 +84,19 @@ describe('UsernameField', () => {
     expect([...input().value]).toHaveLength(64)
   })
 
-  it('the hint is a status region present from Idle, showing the help line', () => {
+  it('the hint is a status region present from Idle, beside a rule line that stays', () => {
     render(<Harness />)
     const hint = screen.getByRole('status')
-    expect(hint).toHaveTextContent(en('signup_username_help'))
-    expect(input()).toHaveAttribute('aria-describedby', 'u-help')
-    expect(hint).toHaveAttribute('id', 'u-help')
+    expect(hint).toHaveAttribute('id', 'u-status')
+    expect(hint).toBeEmptyDOMElement()
+    expect(input()).toHaveAttribute('aria-describedby', 'u-status u-help')
+    expect(document.getElementById('u-help')).toHaveTextContent(en('signup_username_help'))
+  })
+
+  it('keeps the rule line in sight while the hint speaks [audit A6]', () => {
+    render(<Harness availability={{ kind: 'answered', status: 'available', messageKey: null }} />)
+    expect(screen.getByRole('status')).toHaveTextContent(en('username_available'))
+    expect(document.getElementById('u-help')).toHaveTextContent(en('signup_username_help'))
   })
 
   it('its text becomes username_available after an available answer', () => {
