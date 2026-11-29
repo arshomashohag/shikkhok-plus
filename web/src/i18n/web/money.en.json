@@ -10,7 +10,6 @@
   "web_money_waive_amount_months": "Waive {1} — the shortfall in every unpaid month ({2})",
   "web_money_waive_months": "Waive the shortfall in every unpaid month ({1})",
   "web_money_waive_body": "Each month's shortfall is forgiven on that month, and the month closes as paid.",
-
   "web_verify_queue": "Payments to verify",
   "web_verify_keys_hint": "J K move · A approve · R reject — when the queue has focus. On a flagged payment, A asks first.",
   "web_verify_card_label": "{1}, {2}, {3}",
@@ -66,5 +65,17 @@
   "web_verify_toast_approved": "Approved {1} for {2} · {3}",
   "web_verify_toast_rejected": "Rejected {1}'s {2}",
   "web_verify_decided_count": "Decided today ({1})",
-  "web_verify_status_rejected": "Rejected"
+  "web_verify_status_rejected": "Rejected",
+  "web_dues_see_month": "See this month's collections",
+  "web_dues_filters": "Filter dues",
+  "web_dues_batch_filter": "Batch",
+  "web_dues_search": "Search by name",
+  "web_dues_totals_note": "Group totals are for everyone in the group, not only the rows this filter shows.",
+  "web_dues_remind_where": "Reminders appear in the app, with what they owe. Never by SMS.",
+  "web_dues_remind_reach": "Who it reaches",
+  "web_dues_remind_channel": "They'll see it in Notifications, and on their phone if notifications are on. Never an SMS.",
+  "web_dues_not_now": "Not now",
+  "web_dues_group_total": "{1} · {2} in total",
+  "web_dues_col_actions": "Actions",
+  "web_dues_record_for": "Record payment for {1}"
 }

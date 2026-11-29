@@ -10,7 +10,6 @@
   "web_money_waive_amount_months": "{1} মওকুফ করুন — প্রতিটি অপরিশোধিত মাসের ঘাটতি ({2})",
   "web_money_waive_months": "প্রতিটি অপরিশোধিত মাসের ঘাটতি মওকুফ করুন ({1})",
   "web_money_waive_body": "প্রতিটি মাসের ঘাটতি সেই মাসেই মওকুফ হবে, আর মাসটি পরিশোধিত হিসেবে বন্ধ হবে।",
-
   "web_verify_queue": "যাচাইয়ের অপেক্ষায় পেমেন্ট",
   "web_verify_keys_hint": "J K দিয়ে সরান · A অনুমোদন · R প্রত্যাখ্যান — তালিকায় ফোকাস থাকলে। সন্দেহজনক পেমেন্টে A আগে জিজ্ঞেস করে।",
   "web_verify_card_label": "{1}, {2}, {3}",
@@ -66,5 +65,17 @@
   "web_verify_toast_approved": "{2}-এর {1} অনুমোদিত · {3}",
   "web_verify_toast_rejected": "{1}-এর {2} প্রত্যাখ্যাত",
   "web_verify_decided_count": "আজকের সিদ্ধান্ত ({1})",
-  "web_verify_status_rejected": "প্রত্যাখ্যাত"
+  "web_verify_status_rejected": "প্রত্যাখ্যাত",
+  "web_dues_see_month": "এই মাসের আদায় দেখুন",
+  "web_dues_filters": "বকেয়া ছাঁকুন",
+  "web_dues_batch_filter": "ব্যাচ",
+  "web_dues_search": "নাম দিয়ে খুঁজুন",
+  "web_dues_totals_note": "দলের মোট হিসাব দলের সবার, শুধু এই ফিল্টারে দেখানো সারির নয়।",
+  "web_dues_remind_where": "রিমাইন্ডার অ্যাপে দেখা যায়, কত বকেয়া সহ। কখনও SMS-এ নয়।",
+  "web_dues_remind_reach": "কারা পাবে",
+  "web_dues_remind_channel": "তারা নোটিফিকেশনে দেখবে, আর নোটিফিকেশন চালু থাকলে ফোনেও। কখনও SMS নয়।",
+  "web_dues_not_now": "এখন নয়",
+  "web_dues_group_total": "{1} · মোট {2}",
+  "web_dues_col_actions": "কাজ",
+  "web_dues_record_for": "{1}-এর পেমেন্ট লিখুন"
 }

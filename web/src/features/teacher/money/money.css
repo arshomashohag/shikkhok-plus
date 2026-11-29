@@ -377,3 +377,35 @@
 .decided-toggle {
   justify-content: space-between;
 }
+
+/* ------------------------------------------------------------- v2: dues */
+.dues-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  flex: 1 1 auto;
+}
+.dues-batch {
+  appearance: auto;
+  font: inherit;
+  font-weight: 600;
+}
+.dues-note {
+  margin: 0;
+  padding: var(--s3) 20px var(--s4);
+}
+.dues-note:empty {
+  display: none;
+}
+.dues-empty {
+  text-align: center;
+}
+.dues-empty h2 {
+  margin: 0 0 var(--s2);
+}
+.dues-reach {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--s3);
+}
