@@ -46,7 +46,7 @@ export function FamilyFees({ reader }: { reader: Reader }) {
     [seat],
   )
   const progress = (
-    <Link className="btn btn-text btn-small" to={familyPaths.dashboard(reader, seat)}>
+    <Link className="btn btn-text btn-small" to={familyPaths.progress(reader, seat)}>
       {t('dashboard_open_progress')}
     </Link>
   )

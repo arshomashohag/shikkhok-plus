@@ -30,7 +30,7 @@ const seat = (id: string, name: string, fee: Record<string, unknown> | null) => 
 
 function show(seats: unknown[], payable: unknown[] = []) {
   mockSignedIn(
-    (method, url) => {
+    (_method, url) => {
       if (url.endsWith('/v1/me/enrollments')) return json(200, seats)
       if (url.endsWith('/v1/me/payables')) return json(200, { payable, waiting: [] })
       return undefined

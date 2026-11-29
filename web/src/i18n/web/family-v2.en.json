@@ -86,5 +86,13 @@
   "web_family_see_fees": "See fees",
   "web_family_next": "next: {1}",
   "web_family_copy_number": "Copy number {1}",
-  "web_family_waiting_check": "waiting for your teacher to check"
+  "web_family_waiting_check": "waiting for your teacher to check",
+  "web_progress_yours": "Your progress",
+  "web_progress_summary": "Summary",
+  "web_progress_you": "You",
+  "web_progress_marks_over_time": "Marks over time",
+  "web_progress_show_table": "Show as a table",
+  "web_progress_average": "Batch average",
+  "web_progress_chart_label": "Line chart of marks and the batch average over {1} tests, oldest first. Show as a table lists the same figures.",
+  "web_progress_present_of": "Present at {1} of {2} classes"
 }

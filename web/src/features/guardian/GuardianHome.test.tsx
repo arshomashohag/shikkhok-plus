@@ -58,7 +58,7 @@ const home = {
 
 function show() {
   mockSignedIn(
-    (method, url) => {
+    (_method, url) => {
       if (url.endsWith('/v1/guardian/home')) return json(200, home)
       if (url.includes('/v1/me/hub/reviews')) return json(200, { batches: [] })
       return undefined
