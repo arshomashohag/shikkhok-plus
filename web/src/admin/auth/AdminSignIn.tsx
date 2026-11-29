@@ -1,6 +1,8 @@
 /**
- * Admin log-in: a mobile number or an email address, the code, then the
- * authenticator.
+ * Admin sign-in: a mobile number or an email address, the code, then the
+ * authenticator, under a labelled step indicator (phone → code →
+ * authenticator or recovery code, and the recovery codes at a first
+ * sign-in).
  *
  *  1. **Number or address.** The server answers everyone the same way and
  *     sends a code -- by SMS to a number, by email to an address -- only
@@ -34,6 +36,7 @@ import {
   type CopyLabels,
 } from '../../ui/authenticator'
 import { sixDigits } from '../../core/codes'
+import { CheckIcon } from '../../ui/icons'
 
 const RESEND_AFTER_S = 60
 
@@ -70,6 +73,7 @@ export function AdminSignIn() {
   const { t, message } = useT()
   const [step, setStep] = useState<Step>({ step: 'phone' })
   const [notice, setNotice] = useState<Notice>(initialNotice)
+  const [recoveryMode, setRecoveryMode] = useState(false)
 
   useEffect(() => {
     document.title = `${t('web_admin_title')} · ShikkhokPlus`
@@ -82,6 +86,7 @@ export function AdminSignIn() {
     const timer = window.setTimeout(
       () => {
         setNotice('challenge-expired')
+        setRecoveryMode(false)
         setStep({ step: 'phone' })
       },
       Math.max(0, challenge.expiresAt - Date.now()),
@@ -91,6 +96,7 @@ export function AdminSignIn() {
 
   function restart(why: Notice) {
     setNotice(why)
+    setRecoveryMode(false)
     setStep({ step: 'phone' })
   }
 
@@ -137,7 +143,10 @@ export function AdminSignIn() {
       body = (
         <SmsStep
           identifier={step.identifier}
-          onVerified={(r) => setStep(challengeFrom(r))}
+          onVerified={(r) => {
+            setRecoveryMode(false)
+            setStep(challengeFrom(r))
+          }}
           onChangeNumber={() => restart(null)}
           failure={commonFailure}
         />
@@ -149,6 +158,8 @@ export function AdminSignIn() {
         <MfaStep
           key={step.challenge.token}
           step={step}
+          recoveryMode={recoveryMode}
+          onRecoveryMode={setRecoveryMode}
           onDone={signedIn}
           onRestart={(why) => restart(why)}
           failure={commonFailure}
@@ -160,7 +171,64 @@ export function AdminSignIn() {
       break
   }
 
-  return <AdminAuthFrame>{body}</AdminAuthFrame>
+  return (
+    <AdminAuthFrame>
+      <Steps
+        at={step.step === 'enroll' || step.step === 'verify' ? 'mfa' : step.step}
+        first={step.step === 'enroll' || step.step === 'codes'}
+        recovery={step.step === 'verify' && recoveryMode}
+      />
+      {body}
+    </AdminAuthFrame>
+  )
+}
+
+// ------------------------------------------------------------------ steps
+
+type StepAt = 'phone' | 'sms' | 'mfa' | 'codes'
+const ORDER: readonly StepAt[] = ['phone', 'sms', 'mfa', 'codes']
+
+/**
+ * Where the administrator is: each step named, the finished ones ticked
+ * and said to be done, the current one marked as the current step. The
+ * recovery-codes step shows only at a first sign-in, the one time they
+ * are given out.
+ */
+function Steps({ at, first, recovery }: { at: StepAt; first: boolean; recovery: boolean }) {
+  const { t } = useT()
+  const steps: { id: StepAt; label: string }[] = [
+    { id: 'phone', label: t('web_admin_step_phone') },
+    { id: 'sms', label: t('web_admin_step_code') },
+    { id: 'mfa', label: t(recovery ? 'web_admin_step_recovery' : 'web_admin_step_app') },
+  ]
+  if (first) steps.push({ id: 'codes', label: t('web_admin_step_codes') })
+  const now = ORDER.indexOf(at)
+  return (
+    <div className="admin-steps-wrap">
+      <ol className="admin-steps" aria-label={t('web_admin_steps')}>
+        {steps.map((s, i) => {
+          const done = ORDER.indexOf(s.id) < now
+          const current = s.id === at
+          return (
+            <li
+              key={s.id}
+              className={done ? 'done' : current ? 'current' : undefined}
+              aria-current={current ? 'step' : undefined}
+            >
+              <span className="admin-step-n" aria-hidden="true">
+                {done ? <CheckIcon size={14} /> : i + 1}
+              </span>
+              {s.label}
+              {done ? <span className="visually-hidden">{t('web_admin_step_done')}</span> : null}
+            </li>
+          )
+        })}
+      </ol>
+      <p className="admin-step-of">
+        {at === 'codes' ? t('web_admin_step_last') : t('web_admin_step_of', now + 1, 3)}
+      </p>
+    </div>
+  )
 }
 
 // ------------------------------------------------------------------ phone
@@ -354,18 +422,21 @@ function SmsStep({
 
 function MfaStep({
   step,
+  recoveryMode,
+  onRecoveryMode: setRecoveryMode,
   onDone,
   onRestart,
   failure,
 }: {
   step: Extract<Step, { step: 'enroll' | 'verify' }>
+  recoveryMode: boolean
+  onRecoveryMode: (next: boolean) => void
   onDone: (r: Schemas['AdminSessionResponse']) => void
   onRestart: (why: Notice) => void
   failure: (e: unknown) => string
 }) {
   const { t } = useT()
   const enrolling = step.step === 'enroll'
-  const [recoveryMode, setRecoveryMode] = useState(false)
   const [code, setCode] = useState('')
   const [recovery, setRecovery] = useState('')
   const [busy, setBusy] = useState(false)
@@ -517,7 +588,7 @@ function MfaStep({
             className="btn btn-text"
             disabled={busy}
             onClick={() => {
-              setRecoveryMode((r) => !r)
+              setRecoveryMode(!recoveryMode)
               setError(null)
             }}
           >

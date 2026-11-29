@@ -38,7 +38,26 @@ export const ADMIN_STATUS_KEY: Record<HelpStatus, string> = {
   closed: 'web_admin_status_closed',
 }
 
+/**
+ * Each status's badge: open is blue, waiting on the person is outlined,
+ * closed is neutral. Not the payment states' colours, which mean money.
+ */
+export const ADMIN_STATUS_CLASS: Record<HelpStatus, string> = {
+  open: 'open',
+  answered: 'waiting',
+  closed: 'closed',
+}
+
 const STATUSES: readonly HelpStatus[] = ['open', 'answered', 'closed']
+
+/**
+ * Where a ticket's Back goes: the list it was opened from, by its
+ * `?status=` and `?ref=` only, else every ticket.
+ */
+export function ticketsBack(from: unknown): { status: HelpStatus | null; ref: string | null } {
+  const q = new URLSearchParams(typeof from === 'string' ? from : '')
+  return { status: statusParam(q.get('status')), ref: q.get('ref') || null }
+}
 
 /** A `?status=` value, or null for anything else. */
 export function statusParam(raw: string | null): HelpStatus | null {

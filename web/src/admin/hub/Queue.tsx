@@ -1,293 +1,430 @@
 /**
- * Public-hub moderation: open reports, suspended listings, and photos and
- * reviews waiting for a decision, oldest first as the server sends them.
+ * Public-hub moderation: open reports, photos, reviews and replies waiting
+ * for a decision, and suspended listings, in the order the server sends
+ * them (oldest first; open reports child safety first).
  *
- * Every act (uphold, dismiss, suspend, lift, approve, reject) asks for an
- * in-page confirmation first and sends nothing until it is confirmed. What
- * may be seen is the server's decision: a reporter or a review's author is
- * an opaque reference, a photo names only its page, and nothing else about
- * a student or guardian is in the queue [TC-14] [D-6].
+ * A split pane on a desktop window: the queue on the left, the selected
+ * item on the right. On a phone, one item at a time with Previous and
+ * Next. The four queues are real tabs, each with its count.
+ *
+ * **Deciding is fast and never silent.** Approve is one click; Reject and
+ * Suspend open a dialog whose reason is required and never preselected.
+ * After a decision the item leaves the list here, without re-reading the
+ * others, the next one is selected and focus moves to it, and the toast
+ * names what the server recorded. There is no Undo: the server cannot
+ * reverse a decision. A failed decision changes nothing, keeps the item
+ * selected and moves focus to the error.
+ *
+ * **Shortcuts work only while the queue has focus**: J or K (and the
+ * arrow keys) move, A approves, R opens the rejection. They never fire
+ * from anywhere else on the page.
+ *
+ * What may be seen is the server's decision: a reporter or a review's
+ * author is an opaque reference, a guest reporter is "a guest", a photo
+ * names only its page, and nothing else about a student or guardian is in
+ * the queue [TC-14] [D-6].
  */
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useResource } from '../../core/useResource'
+import { useWide } from '../../core/useWide'
 import { useT } from '../../i18n/i18n'
-import { EmptyState, Loading, Snackbar, StaleBanner } from '../../ui/components'
-import { decideHubReport, readHubQueue, setHubSuspension } from '../screens/api'
-import { AdminFailure, AdminFrame } from '../screens/AdminFrame'
-import { ApiError } from '../../api/errors'
-import type { Schemas } from '../../api/endpoints'
-import { MediaRow } from './MediaRow'
-import { ReviewRow } from './ReviewRow'
+import { Loading, Snackbar, StaleBanner } from '../../ui/components'
+import { BackIcon, ChevronIcon, CheckCircleIcon, WarningIcon } from '../../ui/icons'
+import { useQueueCounts } from '../counts'
+import { readHubQueue } from '../screens/api'
+import { AdminFrame, NotAdmin, Unavailable } from '../screens/AdminFrame'
+import { isNotAdmin, isUnavailable } from '../errors'
+import { MediaDetail } from './MediaDetail'
+import { ListingDetail, ReportDetail } from './ReportDetail'
+import { ReviewDetail } from './ReviewDetail'
 import {
-  ConfirmBanner,
-  REASONS,
-  isReason,
+  WaitBadge,
   reasonLabel,
-  useConfirmFocus,
-  type Reason,
+  rowKey,
+  type Decided,
+  type DetailActions,
+  type Item,
+  type Tab,
 } from './shared'
 
-type Item = Schemas['AdminHubQueueItem']
-type Tab = Schemas['AdminHubQueueResponse']['kind']
-
-const EMPTY: Record<Tab, string> = {
-  report: 'web_admin_hub_reports_empty',
-  listing: 'web_admin_hub_suspended_empty',
-  media: 'web_admin_hub_media_empty',
-  review: 'web_admin_hub_reviews_empty',
+interface QueueTab {
+  id: Tab
+  label: string
+  empty: string
 }
 
-const TABS: readonly Tab[] = ['report', 'listing', 'media', 'review']
+const TABS: readonly [QueueTab, ...QueueTab[]] = [
+  { id: 'report', label: 'web_admin_hub_tab_reports', empty: 'web_admin_hub_reports_empty' },
+  { id: 'media', label: 'web_admin_hub_tab_media', empty: 'web_admin_hub_media_empty' },
+  { id: 'review', label: 'web_admin_hub_tab_reviews', empty: 'web_admin_hub_reviews_empty' },
+  { id: 'listing', label: 'web_admin_hub_tab_suspended', empty: 'web_admin_hub_suspended_empty' },
+]
 
-type Act = { kind: 'uphold' | 'dismiss' } | { kind: 'suspend'; reason: Reason } | { kind: 'lift' }
+/** Queues whose items are approved or rejected, and so take A and R. */
+const DECIDES = (tab: Tab) => tab === 'media' || tab === 'review'
 
-/** The fields the server also sends as the row's `title`. */
-const TITLE_KEYS: ReadonlySet<string> = new Set(['public_name', 'public_title'])
-
-const rowKey = (i: Item) => i.report_id ?? `${i.target_kind}:${i.target_id}`
-
-function QueueRow({ item, onDone }: { item: Item; onDone: (text: string) => void }) {
-  const { t, message } = useT()
-  const [act, setAct] = useState<Act | null>(null)
-  const [reason, setReason] = useState<Reason>('other')
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
-  const { confirmButton, row, opener } = useConfirmFocus(act?.kind ?? null)
-
-  function open(next: Act) {
-    opener.current = next.kind
-    setAct(next)
-  }
-
-  async function confirm() {
-    if (!act) return
-    setBusy(true)
-    setFailure(null)
-    try {
-      if (act.kind === 'uphold' || act.kind === 'dismiss') {
-        if (!item.report_id) return
-        await decideHubReport(item.report_id, act.kind === 'uphold' ? 'upheld' : 'dismissed')
-      } else if (item.owner_id) {
-        await setHubSuspension(item.owner_id, {
-          suspended: act.kind === 'suspend',
-          reason_code:
-            act.kind === 'suspend' ? act.reason : isReason(item.reason) ? item.reason : 'other',
-        })
-      }
-      setAct(null)
-      onDone(t('web_admin_hub_done'))
-    } catch (e) {
-      setFailure(
-        e instanceof ApiError && !e.offline ? message(e.messageKey) : t('web_offline_shell'),
-      )
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  // Owner and batch listings are distinct kinds, so the heading says which.
-  const heading = t(`web_admin_hub_kind_${item.target_kind}`)
-  // The public name or title is already the row's title; the rest is listed.
-  const fields = item.fields.filter((f) => !(TITLE_KEYS.has(f.key) && f.value === item.title))
-  // A review or reply is what a family or the owner wrote, not the owner's
-  // listing, so its report row offers no suspension.
-  const aboutReview = item.target_kind === 'review' || item.target_kind === 'reply'
-
-  return (
-    <li ref={row}>
-      <div className="row" style={{ alignItems: 'flex-start' }}>
-        <span className="grow" style={{ minWidth: 0 }}>
-          <span className="meta">{heading}</span>
-          <br />
-          {/* Long titles and text wrap; they are never truncated. */}
-          <span className="title" style={{ overflowWrap: 'anywhere' }}>
-            {item.title ?? ''}
-          </span>
-          {/* Everything the owner submitted for display, each under its label. */}
-          {fields.length > 0 ? (
-            <dl style={{ margin: '4px 0' }}>
-              {fields.map((f) => (
-                <div key={f.key}>
-                  <dt className="meta">{t(`web_admin_hub_field_${f.key}`)}</dt>
-                  <dd style={{ margin: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
-                    {f.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-          <br />
-          <span className="meta">{t('web_admin_hub_reason', reasonLabel(t, item.reason))}</span>
-          {item.note ? (
-            <>
-              <br />
-              <span className="meta" style={{ overflowWrap: 'anywhere' }}>
-                {item.note}
-              </span>
-            </>
-          ) : null}
-          <br />
-          <span className="meta">
-            {[
-              item.author_ref && item.author_role
-                ? t(
-                    'web_admin_hub_review_author',
-                    item.author_ref,
-                    t(`web_admin_hub_review_role_${item.author_role}`),
-                  )
-                : null,
-              item.reporter_ref ? t('web_admin_hub_reporter', item.reporter_ref) : null,
-              t('web_admin_hub_waited', item.waited_hours),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        </span>
-      </div>
-
-      {act ? (
-        <ConfirmBanner
-          question={t(`web_admin_hub_confirm_${act.kind}`)}
-          failure={failure}
-          busy={busy}
-          confirmButton={confirmButton}
-          onConfirm={() => void confirm()}
-          onCancel={() => setAct(null)}
-        />
-      ) : (
-        <div className="button-row" style={{ padding: '0 16px 12px' }}>
-          {item.kind === 'report' ? (
-            <>
-              <button
-                type="button"
-                className="btn btn-outline btn-small"
-                data-act="uphold"
-                onClick={() => open({ kind: 'uphold' })}
-              >
-                {t('web_admin_hub_uphold')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline btn-small"
-                data-act="dismiss"
-                onClick={() => open({ kind: 'dismiss' })}
-              >
-                {t('web_admin_hub_dismiss')}
-              </button>
-              {item.owner_id && !aboutReview ? (
-                <>
-                  <label className="visually-hidden" htmlFor={`reason-${rowKey(item)}`}>
-                    {t('web_admin_hub_reason_label')}
-                  </label>
-                  <select
-                    id={`reason-${rowKey(item)}`}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value as Reason)}
-                  >
-                    {REASONS.map((r) => (
-                      <option key={r} value={r}>
-                        {t(`web_admin_hub_reason_${r}`)}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className="btn btn-text btn-small"
-                    data-act="suspend"
-                    onClick={() => open({ kind: 'suspend', reason })}
-                  >
-                    {t('web_admin_hub_suspend')}
-                  </button>
-                </>
-              ) : null}
-            </>
-          ) : item.owner_id ? (
-            <button
-              type="button"
-              className="btn btn-outline btn-small"
-              data-act="lift"
-              onClick={() => open({ kind: 'lift' })}
-            >
-              {t('web_admin_hub_lift')}
-            </button>
-          ) : null}
-        </div>
-      )}
-    </li>
-  )
+/** The line above an item's title: what it is. */
+function kindLabel(item: Item, t: (k: string, ...a: (string | number)[]) => string): string {
+  const what = t(`web_admin_hub_kind_${item.target_kind}`)
+  if (item.kind === 'report') return t('web_admin_hub_report_on', what)
+  if (item.kind === 'listing') return t('web_admin_hub_kind_suspended')
+  return what
 }
+
+/** The list's second line: the reason, or where it is from. */
+function subLine(item: Item, t: (k: string, ...a: (string | number)[]) => string): string {
+  if (item.kind === 'report') {
+    const who = item.reporter_kind === 'guest' ? t('web_admin_hub_guest_report') : null
+    return [reasonLabel(t, item.reason), who].filter(Boolean).join(' · ')
+  }
+  if (item.kind === 'listing') return reasonLabel(t, item.reason)
+  return t(`web_admin_hub_kind_${item.target_kind}`)
+}
+
+const NONE: ReadonlySet<string> = new Set()
 
 export function AdminHubQueue() {
   const { t } = useT()
+  const wide = useWide()
   const [params, setParams] = useSearchParams()
   const asked = params.get('tab')
-  const tab: Tab = TABS.find((x) => x !== 'report' && x === asked) ?? 'report'
+  const tab: Tab = TABS.find((x) => x.id === asked)?.id ?? 'report'
   const { resource, reload } = useResource(() => readHubQueue(tab), [tab])
-  const [snack, setSnack] = useState<string | null>(null)
+  const { counts, setCount } = useQueueCounts()
 
-  if (resource.state === 'failed')
-    return (
-      <AdminFailure
-        tab="hub"
-        title={t('web_admin_hub_title')}
-        error={resource.error}
-        onRetry={reload}
-      />
-    )
+  // The items on screen: the server's list, less what was decided here
+  // since that read. A new read starts again from the server's list.
+  const loadedAt = resource.state === 'loaded' ? resource.loadedAt : null
+  const [edits, setEdits] = useState<{ at: Date | null; removed: ReadonlySet<string> }>({
+    at: null,
+    removed: new Set(),
+  })
+  const removed = edits.at === loadedAt ? edits.removed : NONE
+  const items =
+    resource.state === 'loaded' ? resource.data.items.filter((i) => !removed.has(rowKey(i))) : []
+  const [chosen, setSelected] = useState<string | null>(null)
+  // The chosen item while it is still in the list, else the first.
+  const selected =
+    chosen && items.some((i) => rowKey(i) === chosen) ? chosen : items[0] ? rowKey(items[0]) : null
+  const [toast, setToast] = useState<string | null>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const detailHeading = useRef<HTMLHeadingElement>(null)
+  const emptyHeading = useRef<HTMLHeadingElement>(null)
+  const shortcuts = useRef<DetailActions>({})
+  /** Where focus goes after the next render: an item, the detail, or the empty state. */
+  const pendingFocus = useRef<'item' | 'detail' | 'empty' | null>(null)
 
-  let body: React.ReactNode
-  if (resource.state === 'loading') body = <Loading rows={3} />
-  else if (resource.data.items.length === 0)
-    body = (
-      <div className="card">
-        <EmptyState title={t(EMPTY[tab])} />
+  const shown = loadedAt ? items.length : null
+  useEffect(() => {
+    if (shown !== null) setCount(tab, shown)
+  }, [shown, tab, setCount])
+
+  useLayoutEffect(() => {
+    const where = pendingFocus.current
+    if (!where) return
+    pendingFocus.current = null
+    if (where === 'empty') emptyHeading.current?.focus()
+    else if (where === 'detail') detailHeading.current?.focus()
+    else
+      listRef.current
+        ?.querySelector<HTMLElement>(`[data-key="${CSS.escape(selected ?? '')}"]`)
+        ?.focus()
+  })
+
+  const index = items.findIndex((i) => rowKey(i) === selected)
+  const current = index >= 0 ? items[index] : undefined
+
+  function choose(next: Tab) {
+    setToast(null)
+    setSelected(null)
+    setParams(next === 'report' ? {} : { tab: next }, { replace: true })
+  }
+
+  function select(i: number, focus: boolean) {
+    const item = items[i]
+    if (!item) return
+    setSelected(rowKey(item))
+    if (focus) pendingFocus.current = wide ? 'item' : 'detail'
+  }
+
+  function decided(item: Item, d: Decided) {
+    if (!d.leaves) {
+      setToast(d.text)
+      return
+    }
+    const at = items.findIndex((i) => rowKey(i) === rowKey(item))
+    const rest = items.filter((i) => rowKey(i) !== rowKey(item))
+    const next = rest[Math.min(Math.max(at, 0), rest.length - 1)]
+    setEdits({ at: loadedAt, removed: new Set([...removed, rowKey(item)]) })
+    setSelected(next ? rowKey(next) : null)
+    pendingFocus.current = next ? (wide ? 'item' : 'detail') : 'empty'
+    setToast(t(next ? 'web_admin_hub_toast_next' : 'web_admin_hub_toast_clear', d.text))
+  }
+
+  function onListKey(e: React.KeyboardEvent<HTMLUListElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    const key = e.key.toLowerCase()
+    if (key === 'j' || e.key === 'ArrowDown') select(Math.min(index + 1, items.length - 1), true)
+    else if (key === 'k' || e.key === 'ArrowUp') select(Math.max(index - 1, 0), true)
+    else if (e.key === 'Home') select(0, true)
+    else if (e.key === 'End') select(items.length - 1, true)
+    else if (key === 'a' && DECIDES(tab)) shortcuts.current.approve?.()
+    else if (key === 'r' && DECIDES(tab)) shortcuts.current.reject?.()
+    else return
+    e.preventDefault()
+  }
+
+  const tabOf = (id: Tab) => TABS.find((x) => x.id === id) ?? TABS[0]
+  const tabLabel = (id: Tab) => t(tabOf(id).label)
+
+  if (resource.state === 'failed' && isNotAdmin(resource.error)) return <NotAdmin />
+  if (resource.state === 'failed' && isUnavailable(resource.error)) return <Unavailable />
+
+  // --- the panel's contents
+  let panel: React.ReactNode
+  if (resource.state === 'loading') panel = <Loading rows={4} />
+  else if (resource.state === 'failed')
+    panel = (
+      <div className="card empty" role="alert">
+        <WarningIcon size={28} />
+        <h2>{t('web_admin_hub_load_failed')}</h2>
+        <p>
+          {resource.error.offline
+            ? t('web_admin_hub_load_failed_offline')
+            : t('web_admin_hub_load_failed_body')}
+        </p>
+        <button type="button" className="btn btn-primary" onClick={reload}>
+          {t('auth_retry')}
+        </button>
       </div>
     )
-  else
-    body = (
+  else if (items.length === 0) {
+    const other = TABS.find((x) => x.id !== tab && x.id !== 'listing' && (counts[x.id] ?? 0) > 0)
+    panel = (
+      <div className="card empty mod-clear">
+        <CheckCircleIcon size={32} />
+        <h2 ref={emptyHeading} tabIndex={-1}>
+          {t('web_admin_hub_clear')}
+        </h2>
+        <p>{t(tabOf(tab).empty)}</p>
+        {other ? (
+          <button type="button" className="btn btn-tonal" onClick={() => choose(other.id)}>
+            {t('web_admin_hub_go_to', t(other.label), counts[other.id] ?? 0)}
+          </button>
+        ) : null}
+      </div>
+    )
+  } else {
+    const list = wide ? (
+      <section
+        className="card flush mod-list-card"
+        aria-label={t('web_admin_hub_queue_of', tabLabel(tab))}
+      >
+        <ul
+          ref={listRef}
+          className="mod-list"
+          role="listbox"
+          aria-label={t(
+            DECIDES(tab) ? 'web_admin_hub_list_label_decide' : 'web_admin_hub_list_label_move',
+          )}
+          onKeyDown={onListKey}
+        >
+          {items.map((item, i) => {
+            const key = rowKey(item)
+            const on = key === selected
+            return (
+              <li
+                key={key}
+                data-key={key}
+                role="option"
+                aria-selected={on}
+                tabIndex={on ? 0 : -1}
+                className={on ? 'mod-item on' : 'mod-item'}
+                onClick={() => select(i, true)}
+              >
+                <span className="title">{item.title ?? ''}</span>
+                <span className="meta">{subLine(item, t)}</span>
+                <span className="mod-tags">
+                  <WaitBadge item={item} />
+                  {/* A photo's or review's reason says why a report held it. */}
+                  {(item.kind === 'media' || item.kind === 'review') && item.reason ? (
+                    <span className="chip chip-overdue">{t('web_admin_hub_media_held')}</span>
+                  ) : null}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+        <p className="mod-keys" aria-hidden="true">
+          <strong>{t('web_admin_hub_keys_title')}</strong> <kbd>J</kbd>
+          <kbd>K</kbd> {t('web_admin_hub_key_move')}
+          {DECIDES(tab) ? (
+            <>
+              {' · '}
+              <kbd>A</kbd> {t('web_admin_hub_key_approve')} · <kbd>R</kbd>{' '}
+              {t('web_admin_hub_key_reject')}
+            </>
+          ) : null}
+        </p>
+      </section>
+    ) : null
+
+    const detail = current ? (
+      <section className="card mod-detail" aria-labelledby="mod-detail-h">
+        <div className="mod-detail-head">
+          <div className="grow">
+            <p className="mod-over">{kindLabel(current, t)}</p>
+            <h2 id="mod-detail-h" ref={detailHeading} tabIndex={-1}>
+              {current.title ?? ''}
+            </h2>
+          </div>
+          <div className="mod-pager">
+            <span className="meta">{t('web_admin_hub_position', index + 1, items.length)}</span>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('web_admin_hub_prev')}
+              disabled={index <= 0}
+              onClick={() => select(index - 1, !wide)}
+            >
+              <BackIcon size={20} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('web_admin_hub_next')}
+              disabled={index >= items.length - 1}
+              onClick={() => select(index + 1, !wide)}
+            >
+              <ChevronIcon size={20} />
+            </button>
+          </div>
+        </div>
+        {current.kind === 'media' ? (
+          <MediaDetail
+            key={rowKey(current)}
+            item={current}
+            shortcuts={shortcuts}
+            onDecided={(d) => decided(current, d)}
+          />
+        ) : current.kind === 'review' ? (
+          <ReviewDetail
+            key={rowKey(current)}
+            item={current}
+            shortcuts={shortcuts}
+            onDecided={(d) => decided(current, d)}
+          />
+        ) : current.kind === 'report' ? (
+          <ReportDetail
+            key={rowKey(current)}
+            item={current}
+            onDecided={(d) => decided(current, d)}
+          />
+        ) : (
+          <ListingDetail
+            key={rowKey(current)}
+            item={current}
+            onDecided={(d) => decided(current, d)}
+          />
+        )}
+      </section>
+    ) : null
+
+    panel = (
       <>
         {resource.error ? (
           <StaleBanner error={resource.error} loadedAt={resource.loadedAt} />
         ) : null}
-        <ul className="card flush list">
-          {resource.data.items.map((i) => {
-            const onDone = (text: string) => {
-              setSnack(text)
-              reload()
-            }
-            if (i.kind === 'media') return <MediaRow key={rowKey(i)} item={i} onDone={onDone} />
-            if (i.kind === 'review') return <ReviewRow key={rowKey(i)} item={i} onDone={onDone} />
-            return <QueueRow key={rowKey(i)} item={i} onDone={onDone} />
-          })}
-        </ul>
+        <div className={wide ? 'mod-split' : 'mod-single'}>
+          {list}
+          {detail}
+        </div>
       </>
     )
-
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'report', label: 'web_admin_hub_tab_reports' },
-    { id: 'listing', label: 'web_admin_hub_tab_suspended' },
-    { id: 'media', label: 'web_admin_hub_tab_media' },
-    { id: 'review', label: 'web_admin_hub_tab_reviews' },
-  ]
+  }
 
   return (
-    <AdminFrame tab="hub" title={t('web_admin_hub_title')}>
-      <div className="chips admin-views" role="group" aria-label={t('web_admin_hub_title')}>
-        {tabs.map((x) => (
+    <AdminFrame
+      section="hub"
+      title={t('web_admin_hub_title')}
+      subtitle={t('web_admin_hub_sub')}
+      crumbs={[{ label: t('web_admin_tab_hub'), to: '/hub' }, { label: tabLabel(tab) }]}
+    >
+      <QueueTabs tab={tab} counts={counts} onChoose={choose} />
+      <div role="tabpanel" id="mod-panel" aria-labelledby={`mod-tab-${tab}`}>
+        {panel}
+      </div>
+      {toast ? <Snackbar text={toast} onDismiss={() => setToast(null)} /> : null}
+    </AdminFrame>
+  )
+}
+
+/** The four queues, as tabs: arrow keys move between them, each shows its count. */
+function QueueTabs({
+  tab,
+  counts,
+  onChoose,
+}: {
+  tab: Tab
+  counts: ReturnType<typeof useQueueCounts>['counts']
+  onChoose: (tab: Tab) => void
+}) {
+  const { t } = useT()
+  const refs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
+
+  function onKey(e: React.KeyboardEvent) {
+    const at = TABS.findIndex((x) => x.id === tab)
+    let to = -1
+    if (e.key === 'ArrowRight') to = (at + 1) % TABS.length
+    else if (e.key === 'ArrowLeft') to = (at - 1 + TABS.length) % TABS.length
+    else if (e.key === 'Home') to = 0
+    else if (e.key === 'End') to = TABS.length - 1
+    if (to < 0) return
+    e.preventDefault()
+    const next = TABS[to]?.id
+    if (!next) return
+    onChoose(next)
+    refs.current[next]?.focus()
+  }
+
+  return (
+    <div
+      className="tabs mod-tabs"
+      role="tablist"
+      aria-label={t('web_admin_hub_queues')}
+      onKeyDown={onKey}
+    >
+      {TABS.map((x) => {
+        const n = counts[x.id]
+        return (
           <button
             key={x.id}
+            ref={(el) => {
+              refs.current[x.id] = el
+            }}
+            id={`mod-tab-${x.id}`}
             type="button"
-            className="chip chip-filter"
-            aria-pressed={tab === x.id}
-            onClick={() => setParams(x.id === 'report' ? {} : { tab: x.id }, { replace: true })}
+            role="tab"
+            aria-selected={tab === x.id}
+            aria-controls="mod-panel"
+            tabIndex={tab === x.id ? 0 : -1}
+            onClick={() => onChoose(x.id)}
           >
-            {t(x.label)}
+            <span>{t(x.label)}</span>
+            <span className="tab-count">
+              {n === null ? (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className="visually-hidden">{t('web_admin_count_unknown')}</span>
+                </>
+              ) : (
+                n
+              )}
+            </span>
           </button>
-        ))}
-      </div>
-      {body}
-      {snack ? <Snackbar text={snack} onDismiss={() => setSnack(null)} /> : null}
-    </AdminFrame>
+        )
+      })}
+    </div>
   )
 }

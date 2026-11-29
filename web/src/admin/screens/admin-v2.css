@@ -1,0 +1,487 @@
+/*
+ * The v2 admin screens: Needs a decision, the moderation split pane and
+ * its dialogs, the subscriber drawer, and the help desk's badges.
+ */
+
+.admin-back {
+  margin: var(--s2) 0 0 calc(-1 * var(--s3));
+}
+.banner.admin-privacy {
+  margin: var(--s4) 0 0;
+  background: var(--info-container);
+  color: var(--on-surface);
+}
+
+/* ------------------------------------------------- needs a decision */
+
+.admin-qgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--s3);
+}
+.admin-qgrid > .card {
+  margin-top: 0;
+}
+.admin-qcard {
+  border: 1px solid var(--divider);
+}
+.admin-qcard .label,
+.admin-qcard .meta {
+  overflow-wrap: anywhere;
+}
+.admin-qcard-go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-top: auto;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------- moderation */
+
+.mod-tabs {
+  margin-left: 0;
+  margin-right: 0;
+}
+.mod-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  flex: 0 1 auto;
+}
+.tab-count {
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mod-tabs [aria-selected='true'] .tab-count {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.mod-split {
+  display: grid;
+  grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.mod-split > .card,
+.mod-single > .card {
+  margin-top: 0;
+}
+.mod-list-card {
+  position: sticky;
+  top: var(--s4);
+}
+.mod-list {
+  max-height: calc(100dvh - 300px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.mod-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--divider);
+  cursor: pointer;
+}
+.mod-item:hover {
+  background: var(--surface-container);
+}
+.mod-item.on {
+  background: var(--primary-container);
+}
+.mod-item.on::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--primary);
+}
+.mod-item:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: -3px;
+}
+.mod-item .title,
+.mod-item .meta {
+  overflow-wrap: anywhere;
+}
+.mod-item .title {
+  font-weight: 600;
+}
+.mod-item .mod-tags {
+  margin-top: var(--s1);
+}
+.mod-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px var(--s4);
+  border-top: 1px solid var(--divider);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: 0.8125rem;
+}
+.mod-list-card:focus-within .mod-keys {
+  color: var(--on-surface);
+}
+@media (max-width: 899.98px) {
+  /* No queue to focus on a phone, so no key caps on its buttons. */
+  .admin-shell .btn kbd {
+    display: none;
+  }
+}
+
+.mod-age {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 var(--s2);
+  border: 1.5px solid transparent;
+  border-radius: 6px;
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Waiting two days or more: outlined, so the oldest stand out. */
+.mod-age.old {
+  background: var(--surface);
+  color: var(--on-surface);
+  border-color: var(--on-surface-variant);
+}
+.mod-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.mod-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+.mod-detail-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.mod-detail-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.mod-detail-head h2:focus,
+.mod-clear h2:focus,
+.admin-drawer h2:focus {
+  outline: none;
+}
+.mod-over {
+  margin: 0 0 2px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.mod-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  white-space: nowrap;
+}
+.mod-pager .icon-btn {
+  margin: 0;
+}
+.mod-pager .icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mod-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+.mod-body > .kv,
+.mod-body > p {
+  margin: 0;
+}
+.mod-preview {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: var(--r-card);
+  background: var(--surface-container);
+}
+.mod-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 520px;
+  object-fit: contain;
+}
+.mod-full {
+  position: absolute;
+  right: var(--s3);
+  bottom: var(--s3);
+  background: var(--surface);
+}
+.mod-preview-wait {
+  margin: 0;
+  padding: var(--s8) var(--s4);
+  border-radius: var(--r-card);
+  background: var(--surface-container);
+  text-align: center;
+}
+.mod-label {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+.mod-quote {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border-left: 3px solid var(--outline-variant);
+  border-radius: 0 var(--r-field) var(--r-field) 0;
+  background: var(--background);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mod-rating {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.mod-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+}
+.mod-field dt {
+  font-size: 0.8125rem;
+}
+.mod-field dd {
+  white-space: pre-wrap;
+}
+.mod-reported,
+.mod-failed {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mod-reported .grow,
+.mod-failed .grow {
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+.mod-failed:focus {
+  outline: 3px solid var(--error);
+  outline-offset: 2px;
+}
+.mod-decide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--divider);
+}
+.mod-decide .button-row {
+  margin-top: 0;
+}
+.mod-decide p {
+  margin: 0;
+}
+.mod-suspend-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+}
+.mod-clear svg {
+  color: var(--primary);
+}
+.mod-reason-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s2);
+}
+@media (min-width: 640px) {
+  .mod-reason-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.mod-reason.choice + .choice {
+  margin-top: 0;
+}
+.mod-reason {
+  min-height: 48px;
+  padding: var(--s3) 14px;
+}
+.mod-reason input {
+  flex-shrink: 0;
+}
+.mod-reason-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mod-dialog-actions {
+  justify-content: flex-end;
+}
+
+/* ---------------------------------------------- teachers and centres */
+
+.admin-search {
+  flex: 1;
+  max-width: 420px;
+  margin: 0;
+}
+.admin-rowbtn {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.data-table .admin-name {
+  min-width: 14ch;
+  overflow-wrap: normal;
+}
+.admin-rowbtn:hover {
+  text-decoration-color: currentColor;
+}
+.admin-rowbtn.unnamed {
+  color: var(--on-surface-variant);
+}
+.admin-workspace .admin-rowbtn {
+  display: block;
+}
+.admin-row-open td {
+  background: var(--primary-container);
+}
+.admin-drawer {
+  margin-bottom: var(--s3);
+}
+.admin-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.admin-drawer-head .icon-btn {
+  margin: 0 -8px 0 0;
+}
+.admin-drawer h2 {
+  margin: var(--s1) 0 0;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.admin-drawer > .meta {
+  margin: var(--s1) 0 0;
+}
+.admin-drawer-note {
+  margin: var(--s4) 0 0;
+}
+@media (min-width: 1100px) {
+  .admin-drawer-layout.open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 20px;
+    align-items: start;
+  }
+  .admin-drawer-layout.open .admin-drawer {
+    position: sticky;
+    top: var(--s4);
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .admin-drawer-layout.open .admin-list-card {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+  }
+}
+
+/* -------------------------------------------------------- help desk */
+
+/* Open blue, waiting outlined, closed neutral: never a payment state's colours. */
+.ticket-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1.5px solid transparent;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ticket-status.open {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.ticket-status.waiting {
+  background: var(--surface);
+  color: var(--on-surface);
+  border-color: var(--on-surface-variant);
+}
+.ticket-status.closed {
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+}
+.admin-ticket-layout {
+  display: grid;
+  gap: var(--s4);
+}
+.admin-ticket-thread {
+  min-width: 0;
+}
+.admin-asker h2 {
+  margin: 0 0 var(--s2);
+  font-size: 1rem;
+}
+.admin-asker p {
+  margin: 0 0 var(--s1);
+  overflow-wrap: anywhere;
+}
+.admin-asker .btn {
+  margin-left: calc(-1 * var(--s3));
+}
+@media (min-width: 1100px) {
+  .admin-ticket-layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+  }
+  .admin-asker {
+    position: sticky;
+    top: var(--s4);
+  }
+}

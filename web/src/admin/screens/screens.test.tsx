@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '../../i18n/i18n'
 import { json } from '../../test/render'
 import '../strings'
-import { peekAdminSession, resetAdminSessionForTests } from '../session'
+import { peekAdminSession, resetAdminSessionForTests, saveAdminSession } from '../session'
 import { renderAdmin, serveAdmin, type Call, type Handler } from '../test/renderAdmin'
 
 const en = (key: string, ...args: (string | number)[]) => translate('en', key, ...args)
@@ -120,14 +120,14 @@ describe('Overview', () => {
     expect(call.headers.Authorization).toBe('Bearer ADMIN')
   })
 
-  it('tells a number that is no longer an administrator, with Log out and no Try again', async () => {
+  it('tells a number that is no longer an administrator, with Sign out and no Try again', async () => {
     serve((_m, url) => (url.endsWith('/v1/admin/overview') ? forbidden : undefined))
     renderAt('/')
     expect(await screen.findByText(en('web_admin_not_admin_title'))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: en('auth_retry') })).toBeNull()
     expect(screen.queryByRole('navigation')).toBeNull()
     const main = screen.getByRole('main')
-    await userEvent.click(within(main).getByRole('button', { name: en('more_log_out') }))
+    await userEvent.click(within(main).getByRole('button', { name: en('web_admin_sign_out') }))
     expect(peekAdminSession()).toBeNull()
     expect(await screen.findByText(en('web_admin_signin_title'))).toBeInTheDocument()
   })
@@ -322,5 +322,203 @@ describe('Help centre, support side', () => {
     serve(() => forbidden)
     renderAt('/help/tickets/t1')
     expect(await screen.findByText(en('web_admin_not_admin_title'))).toBeInTheDocument()
+  })
+})
+
+const ticketRow = (status: string) => ({
+  ticket_id: 't1',
+  subject: 'Marks not saving',
+  status,
+  platform: 'web',
+  created_at: now,
+  updated_at: now,
+  message_count: 3,
+  preview: 'It spins',
+  requester: { ref: 'a1b2c3d4e5', roles: ['teacher'], name: 'Karim Uddin' },
+})
+
+describe('the shell', () => {
+  it('gives each section its own h1, document title and breadcrumbs, and lights its rail item', async () => {
+    serve((_m, url) =>
+      url.endsWith('/v1/admin/teachers') ? json(200, { workspaces: [] }) : undefined,
+    )
+    renderAt('/teachers')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en('web_admin_tab_teachers') }),
+    ).toBeInTheDocument()
+    expect(document.title).toBe('Teachers & centres · ShikkhokPlus admin')
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    expect(within(crumbs).getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/')
+    expect(within(crumbs).getByText(en('web_admin_tab_teachers'))).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    const rails = screen.getAllByRole('navigation', { name: en('web_admin_nav_label') })
+    for (const rail of rails) {
+      expect(
+        within(rail).getByRole('link', { name: en('web_admin_tab_teachers') }),
+      ).toHaveAttribute('aria-current', 'page')
+      expect(within(rail).getByRole('link', { name: /Moderation/ })).toHaveAttribute('href', '/hub')
+    }
+  })
+
+  it('counts what waits in the moderation queues beside Moderation', async () => {
+    serve((_m, url) => {
+      if (url.endsWith('/v1/admin/overview')) return json(200, overview)
+      const q = url.match(/kind=(\w+)$/)
+      if (!q) return undefined
+      const n = { report: 2, media: 3, review: 1, listing: 5 }[q[1] as 'report'] ?? 0
+      return json(200, { kind: q[1], items: Array.from({ length: n }, () => ({})) })
+    })
+    renderAt('/')
+    // Reports, photos and reviews; suspended listings are not waiting.
+    const counts = await screen.findAllByLabelText('6 waiting for a decision')
+    expect(counts.length).toBeGreaterThan(0)
+  })
+
+  it('warns in the last five minutes of the session', async () => {
+    serve((_m, url) =>
+      url.endsWith('/v1/admin/teachers') ? json(200, { workspaces: [] }) : undefined,
+    )
+    saveAdminSession({ access_token: 'ADMIN', expires_in: 240 })
+    renderAt('/teachers')
+    expect(
+      await screen.findByText(/^Your session ends at \d\d:\d\d, in 4 minutes\./),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/^Session ends \d\d:\d\d · 4 min left$/)).toBeInTheDocument()
+  })
+})
+
+describe('Overview, what needs a decision', () => {
+  it('shows each queue’s count linking to it, and the open help tickets', async () => {
+    serve((_m, url) => {
+      if (url.endsWith('/v1/admin/overview')) return json(200, overview)
+      if (url.includes('kind=media')) return json(200, { kind: 'media', items: [{}, {}] })
+      if (url.includes('kind=report')) return json(200, { kind: 'report', items: [{}] })
+      return undefined
+    })
+    renderAt('/')
+    expect(await screen.findByText('1,234')).toBeInTheDocument()
+    const section = screen.getByRole('region', { name: en('web_admin_needs_decision') })
+    const photos = await within(section).findByRole('link', { name: /Photos\s*2/ })
+    expect(photos).toHaveAttribute('href', '/hub?tab=media')
+    expect(within(section).getByRole('link', { name: /Reports\s*1/ })).toHaveAttribute(
+      'href',
+      '/hub',
+    )
+    // A queue the server did not answer shows "—", never 0.
+    const reviews = within(section).getByRole('link', { name: /Reviews and replies/ })
+    expect(reviews).toHaveTextContent('—')
+    expect(within(reviews).getByText(en('web_admin_count_unknown'))).toBeInTheDocument()
+    const help = within(section).getByRole('link', { name: /Help tickets open/ })
+    expect(help).toHaveAttribute('href', '/help/tickets?status=open')
+    expect(within(help).getByText('3')).toBeInTheDocument()
+    expect(within(help).getByText('5 more waiting on the person')).toBeInTheDocument()
+  })
+
+  it('Refresh figures reads the overview again', async () => {
+    serve((_m, url) => (url.endsWith('/v1/admin/overview') ? json(200, overview) : undefined))
+    renderAt('/')
+    await userEvent.click(await screen.findByRole('button', { name: en('web_admin_refresh') }))
+    await waitFor(() => expect(calls.filter((c) => c.url === '/v1/admin/overview')).toHaveLength(3))
+  })
+})
+
+describe('Teachers & centres, the subscriber drawer', () => {
+  it('opens a row’s subscriber details, and Close returns focus to the row', async () => {
+    serve((_m, url) =>
+      url.endsWith('/v1/admin/teachers')
+        ? json(200, {
+            workspaces: [
+              {
+                workspace_id: 'w1',
+                kind: 'teacher',
+                name: 'Karim Uddin',
+                platforms: ['android'],
+                joined_at: now,
+                last_seen_at: now,
+                ref: 'a1b2c3d4e5',
+              },
+            ],
+          })
+        : undefined,
+    )
+    renderAt('/teachers')
+    const row = await screen.findByRole('button', { name: 'Karim Uddin' })
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(row)
+    const drawer = screen.getByRole('complementary', { name: 'Karim Uddin' })
+    expect(within(drawer).getByRole('heading', { name: 'Karim Uddin' })).toHaveFocus()
+    expect(within(drawer).getByText('#A1B2C3D4E5')).toBeInTheDocument()
+    expect(within(drawer).getByText(en('web_admin_subscriber_note'))).toBeInTheDocument()
+    expect(
+      within(drawer).getByRole('link', { name: en('web_admin_help_questions') }),
+    ).toHaveAttribute('href', '/help/tickets?ref=a1b2c3d4e5')
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: en('web_admin_close_details') }),
+    )
+    expect(screen.queryByRole('complementary', { name: 'Karim Uddin' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Karim Uddin' })).toHaveFocus()
+  })
+})
+
+describe('Help desk', () => {
+  it('words each status as a badge in the help desk’s own colours, never a payment state’s', async () => {
+    serve((_m, url) =>
+      url.includes('/v1/admin/help/tickets')
+        ? json(200, { tickets: [ticketRow('open'), { ...ticketRow('answered'), ticket_id: 't2' }] })
+        : undefined,
+    )
+    renderAt('/help/tickets')
+    const [first] = await screen.findAllByText('Marks not saving')
+    const list = first!.closest('ul')!
+    const open = within(list).getByText(en('web_admin_status_open'))
+    expect(open).toHaveClass('ticket-status', 'open')
+    const waiting = within(list).getByText('Waiting')
+    expect(waiting).toHaveClass('ticket-status', 'waiting')
+    expect(document.querySelector('.chip-verifying, .chip-paid, .chip-overdue')).toBeNull()
+  })
+
+  it('a ticket’s Back keeps the filter it was opened from', async () => {
+    const user = userEvent.setup()
+    serve((_m, url) => {
+      if (url.endsWith('/v1/admin/help/tickets/t1'))
+        return json(200, {
+          ticket: ticketRow('open'),
+          messages: [{ message_id: 'm1', author: 'requester', body: 'Help', created_at: now }],
+        })
+      if (url.includes('/v1/admin/help/tickets')) return json(200, { tickets: [ticketRow('open')] })
+      return undefined
+    })
+    renderAt('/help/tickets?status=open')
+    await user.click(await screen.findByRole('link', { name: /Marks not saving/ }))
+    expect(await screen.findByText('Help')).toBeInTheDocument()
+    const back = screen.getByRole('link', { name: /Back to Open tickets/ })
+    expect(back).toHaveAttribute('href', '/help/tickets?status=open')
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    expect(within(crumbs).getByRole('link', { name: 'Help desk: Open' })).toHaveAttribute(
+      'href',
+      '/help/tickets?status=open',
+    )
+    // Who asked, beside the thread, with a way to their other tickets.
+    const asker = screen.getByRole('complementary', { name: en('web_admin_requester') })
+    expect(
+      within(asker).getByRole('link', { name: en('web_admin_their_tickets') }),
+    ).toHaveAttribute('href', '/help/tickets?ref=a1b2c3d4e5')
+    await user.click(back)
+    expect(screen.getByTestId('where')).toHaveTextContent('/help/tickets?status=open')
+  })
+
+  it('a ticket opened directly goes back to every ticket', async () => {
+    serve((_m, url) =>
+      url.endsWith('/v1/admin/help/tickets/t1')
+        ? json(200, { ticket: ticketRow('closed'), messages: [] })
+        : undefined,
+    )
+    renderAt('/help/tickets/t1')
+    expect(await screen.findByRole('link', { name: /Back to all tickets/ })).toHaveAttribute(
+      'href',
+      '/help/tickets',
+    )
   })
 })
