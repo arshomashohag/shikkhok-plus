@@ -1,23 +1,30 @@
-{#- A batch as a card on its owner's page: its admissions, classes and
-    subjects, then when it meets and who teaches it, then the fee where the
-    owner chose to show it. The batch page lays the same facts out in full. -#}
+{#- A batch's facts as a card shows them: its admissions and seats, its
+    classes and subjects, when it meets and who teaches it, then the fee
+    where the owner chose to show it. A search result (``compact``) leaves
+    out how it is taught and who teaches it, which its page shows -- unless the card already shows the
+    fee at its top (``with_fee`` false). Admissions open is the info style,
+    never the paid green, which means money [redesign v2]. The batch page
+    lays the same facts out in full. -#}
 {% from "_icons.html" import icon %}
-<p class="tags"><span class="adm adm-{{ batch.admissions }}">{{ m("batch_admissions") }}: {{ label("hub_batch_admissions_", batch.admissions) }}</span>{% if batch.class_levels %}<span class="tag">{{ labels("hub_level_", batch.class_levels) }}</span>{% endif %}</p>
-{% if batch.subjects %}
-<p class="line">{{ batch.subjects | join(", ") }}</p>
+<div class="result-badges">
+<span class="badge adm-{{ batch.admissions }}">{{ admissions(batch.admissions) }}</span>
+{% if batch.seats %}
+<span class="seats-chip seats-{{ seats_level(batch.seats) }}">{{ icon("seat", 16) }}<span>{{ seats_line(batch.seats) }}</span></span>
+{% endif %}
+{% with rating = batch.rating %}{% include "_rating.html" %}{% endwith %}
+</div>
+{% if batch.class_levels or batch.subjects %}
+<p class="line">{{ icon("grad", 16) }}<span>{{ labels("hub_level_", batch.class_levels) }}{% if batch.class_levels and batch.subjects %} · {% endif %}{{ batch.subjects | join(", ") }}</span></p>
 {% endif %}
 {% if batch.schedule %}
 <p class="line">{{ icon("clock", 16) }}<span>{% for slot in batch.schedule %}{{ weekday(slot.weekday) }} {{ slot.start }}–{{ slot.end }}{% if not loop.last %}, {% endif %}{% endfor %}</span></p>
 {% endif %}
-{% if batch.mode %}
-<p class="line">{{ icon("pin", 16) }}<span>{{ label("hub_mode_", batch.mode) }}</span></p>
+{% if batch.mode and not compact | default(false) %}
+<p class="line">{{ icon("building", 16) }}<span>{{ label("hub_mode_", batch.mode) }}</span></p>
 {% endif %}
-{% if batch.seats %}
-<p class="line seats-{{ seats_level(batch.seats) }}">{{ icon("seat", 16) }}<span>{{ seats_line(batch.seats) }}</span></p>
-{% endif %}
-{% if batch.teacher_names %}
+{% if batch.teacher_names and not compact | default(false) %}
 <p class="line">{{ icon("people", 16) }}<span>{{ batch.teacher_names | join(", ") }}</span></p>
 {% endif %}
-{% if batch.fee_display %}
-<p class="card-foot"><span><span class="fee">{{ batch.fee_display }}</span> <span class="muted">{{ m("per_month") }}</span></span></p>
+{% if batch.fee_display and with_fee | default(true) %}
+<p class="card-foot"><span class="fee">{{ batch.fee_display }}</span> <span class="muted">{{ m("per_month") }}</span></p>
 {% endif %}

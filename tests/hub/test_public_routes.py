@@ -759,7 +759,16 @@ def test_stylesheet_path_is_the_content_hash() -> None:
     digest = hashlib.sha256(render.STYLESHEET_FILE.read_bytes()).hexdigest()
     assert render.STYLESHEET_PATH == f"/hub-assets/hub.{digest[:12]}.css"
     css = render.STYLESHEET_FILE.read_text(encoding="utf-8")
-    assert "@font-face" not in css
+    # The v2 fonts are self-hosted beside the stylesheet, each named by
+    # its content, so font-src 'self' covers them and a changed file is a
+    # new URL (site/build.mjs writes them under these names).
+    fonts = re.findall(r'url\("([^"]+)"\)', css)
+    assert len(fonts) == 3
+    for ref in fonts:
+        named = re.fullmatch(r"fonts/(\w+)\.([0-9a-f]{8})\.(woff2|ttf)", ref)
+        assert named, ref
+        source = render.STYLESHEET_FILE.parent / "fonts" / f"{named[1]}.{named[3]}"
+        assert hashlib.sha256(source.read_bytes()).hexdigest()[:8] == named[2], ref
     assert '"Noto Sans Bengali", "Noto Sans", system-ui, sans-serif' in css
     assert "overflow-wrap: anywhere" in css
 
@@ -960,7 +969,8 @@ def test_seats_render_on_batch_and_owner_pages_only_when_shown(
         updated = t("seats_updated", locale, date=f"28 {month} 2026")
         batch = client.get(f"/hub/{locale}{batch_path}").text
         owner = client.get(f"/hub/{locale}{owner_path}").text
-        assert batch.count(line) == 2, locale
+        # Once: the v2 batch page shows each fact once, in its side card.
+        assert batch.count(line) == 1, locale
         assert updated in batch
         assert '<meter min="0" max="18" value="14" aria-hidden="true">' in batch
         assert owner.count(line) == 1, locale

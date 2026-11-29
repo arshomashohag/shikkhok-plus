@@ -1,13 +1,34 @@
 {#- The one search form, a plain GET to the page itself. On the landing
-    page it is the hero's wide bar; on a results page, the side panel.
-    Every choice is a select, so it works with no script; a district's
-    areas appear once a district is chosen [R12]. -#}
+    page it is the hero's card; on a results page, the search box with
+    every filter behind a "Filters (n)" <details> [redesign v2], which a
+    wide screen shows open as the left column. Every choice is a native
+    control, so it works with no script; a district's areas appear once a
+    district is chosen [R12]. -#}
 {% from "_icons.html" import icon %}
+{% set panel = form_style == "panel" %}
 <form class="search search-{{ form_style }}" method="get" action="/hub/{{ locale }}" role="search">
+{% if not panel %}
+<fieldset class="seg seg-radio">
+<legend class="vh">{{ m("search_show") }}</legend>
+<label><input type="radio" name="show" value="teachers" checked><span>{{ m("search_show_teachers") }}</span></label>
+<label><input type="radio" name="show" value="batches"><span>{{ m("search_show_batches") }}</span></label>
+</fieldset>
+{% endif %}
 <div class="field field-q">
 <label for="q">{{ m("search_label") }}</label>
+<div class="q-row">
 <input id="q" name="q" type="search" maxlength="200" placeholder="{{ m('search_placeholder') }}" value="{{ view.query or '' }}">
+{% if panel %}
+<button class="btn btn-primary q-go" type="submit">{{ icon("search", 20) }}<span class="vh">{{ m("search_button") }}</span></button>
+{% endif %}
 </div>
+</div>
+{% if panel %}
+<details class="filters">
+<summary class="btn btn-outline filters-toggle">{{ icon("filter", 18) }}<span>{{ m("filters_count", count=chips | length) if chips else m("filters") }}</span></summary>
+<div class="filters-body">
+<h2 class="filters-heading">{{ m("filters") }}</h2>
+{% endif %}
 <div class="field">
 <label for="level">{{ m("search_level") }}</label>
 <select id="level" name="level">
@@ -49,51 +70,54 @@
 </select>
 </div>
 {% endif %}
-{% if form_style == "panel" %}
-{#- The batch filters [Task 9]: a batch must meet them all, and an owner
-    is shown when one of its batches does. Checkboxes and selects only, so
-    it works with no script; the edge joins the days into one value. -#}
-<div class="field">
-<label for="show">{{ m("search_show") }}</label>
-<select id="show" name="show">
-<option value="teachers"{% if view.show == "teachers" %} selected{% endif %}>{{ m("search_show_teachers") }}</option>
-<option value="batches"{% if view.show == "batches" %} selected{% endif %}>{{ m("search_show_batches") }}</option>
-</select>
+{#- Shown by hub.js only where the browser offers a location [0051]. -#}
+<div class="locate-row" data-hub-locate-row hidden>
+<button type="button" class="btn btn-outline locate" data-hub-locate hidden>{{ icon("pin", 18) }}<span>{{ m("locate_me") }}</span></button>
+<p class="muted locate-note">{{ m("locate_note") }}</p>
+<p class="locate-error" data-hub-locate-error hidden role="alert">{{ m("locate_failed") }}</p>
 </div>
-<fieldset class="field days">
+{% if panel %}
+{#- The batch filters [Task 9]: a batch must meet them all, and an owner
+    is shown when one of its batches does. Native checkboxes and radios
+    drawn as chips; the edge joins the days into one value. -#}
+<fieldset class="field opts">
 <legend>{{ m("search_days") }}</legend>
+<div class="chips">
 {% for day in weekdays %}
-<label class="day"><input type="checkbox" name="day" value="{{ day }}"{% if day in view.filters.days %} checked{% endif %}><span>{{ m("weekday_" ~ day) }}</span></label>
+<label class="chip-opt"><input type="checkbox" name="day" value="{{ day }}"{% if day in view.filters.days %} checked{% endif %}><span>{{ m("weekday_" ~ day) }}</span></label>
 {% endfor %}
+</div>
+<p class="hint">{{ m("days_hint") }}</p>
+</fieldset>
+<fieldset class="field opts">
+<legend>{{ m("search_time") }}</legend>
+<div class="chips">
+<label class="chip-opt"><input type="radio" name="time" value=""{% if view.filters.time is none %} checked{% endif %}><span>{{ m("search_any_time") }}</span></label>
+{% for value in times_of_day %}
+<label class="chip-opt"><input type="radio" name="time" value="{{ value }}"{% if value == view.filters.time %} checked{% endif %}><span>{{ m("search_time_" ~ value) }}</span></label>
+{% endfor %}
+</div>
 </fieldset>
 <div class="field">
-<label for="time">{{ m("search_time") }}</label>
-<select id="time" name="time">
-<option value="">{{ m("search_any_time") }}</option>
-{% for value in times_of_day %}
-<option value="{{ value }}"{% if value == view.filters.time %} selected{% endif %}>{{ m("search_time_" ~ value) }}</option>
-{% endfor %}
-</select>
-</div>
-<div class="field">
 <label for="fee">{{ m("search_fee") }}</label>
-<select id="fee" name="fee">
+<select id="fee" name="fee" aria-describedby="fee-hint">
 <option value="">{{ m("search_any_fee") }}</option>
 {% for value in fee_limits %}
 <option value="{{ value }}"{% if value == view.filters.fee %} selected{% endif %}>{{ fee_limit(value) }}</option>
 {% endfor %}
 </select>
+<p class="hint" id="fee-hint">{{ m("fee_hint") }}</p>
 </div>
 {% if view.filters.near %}
-<div class="field">
-<label for="km">{{ m("search_km") }}</label>
-<select id="km" name="km">
-<option value="">{{ m("search_any_km") }}</option>
+<fieldset class="field opts">
+<legend>{{ m("search_km") }}</legend>
+<div class="chips">
+<label class="chip-opt"><input type="radio" name="km" value=""{% if view.filters.km is none %} checked{% endif %}><span>{{ m("search_any_km") }}</span></label>
 {% for value in distances_km %}
-<option value="{{ value }}"{% if value == view.filters.km %} selected{% endif %}>{{ m("search_km_within", km=value) }}</option>
+<label class="chip-opt"><input type="radio" name="km" value="{{ value }}"{% if value == view.filters.km %} checked{% endif %}><span>{{ m("search_km_within", km=value) }}</span></label>
 {% endfor %}
-</select>
 </div>
+</fieldset>
 {% endif %}
 <div class="field">
 <label for="sort">{{ m("sort_label") }}</label>
@@ -120,11 +144,16 @@
 {% for name, value in hidden_filters %}
 <input type="hidden" name="{{ name }}" value="{{ value }}">
 {% endfor %}
-<button type="submit">{{ icon("search", 20) }}<span>{{ m("search_button") }}</span></button>
-{#- Shown by hub.js only where the browser offers a location [0051]. -#}
-<div class="locate-row" data-hub-locate-row hidden>
-<button type="button" class="locate" data-hub-locate hidden>{{ icon("pin", 18) }}<span>{{ m("locate_me") }}</span></button>
-<p class="muted locate-note">{{ m("locate_note") }}</p>
-<p class="locate-error" data-hub-locate-error hidden role="alert">{{ m("locate_failed") }}</p>
+{% if panel %}
+<div class="filters-foot">
+<button class="btn btn-primary btn-block" type="submit">{{ m("filters_apply") }}</button>
+{% if filtered %}
+<a class="btn btn-ghost btn-block" href="{{ clear_href }}">{{ m("search_clear_filters") }}</a>
+{% endif %}
 </div>
+</div>
+</details>
+{% else %}
+<button class="btn btn-primary btn-lg btn-block" type="submit">{{ icon("search", 20) }}<span>{{ m("search_button") }}</span></button>
+{% endif %}
 </form>

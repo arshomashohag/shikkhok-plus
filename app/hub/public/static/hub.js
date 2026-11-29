@@ -106,25 +106,17 @@
     var protocol = new window.pmtiles.Protocol();
     maplibregl.addProtocol('pmtiles', protocol.tile);
 
-    var features = pins.map(function (pin, index) {
-      return {
-        type: 'Feature',
-        id: index,
-        geometry: { type: 'Point', coordinates: [Number(pin.lng), Number(pin.lat)] },
-        properties: { index: index },
-      };
-    });
-
     var west = Infinity;
     var south = Infinity;
     var east = -Infinity;
     var north = -Infinity;
-    features.forEach(function (feature) {
-      var c = feature.geometry.coordinates;
-      west = Math.min(west, c[0]);
-      east = Math.max(east, c[0]);
-      south = Math.min(south, c[1]);
-      north = Math.max(north, c[1]);
+    pins.forEach(function (pin) {
+      var lng = Number(pin.lng);
+      var lat = Number(pin.lat);
+      west = Math.min(west, lng);
+      east = Math.max(east, lng);
+      south = Math.min(south, lat);
+      north = Math.max(north, lat);
     });
 
     var colours = getComputedStyle(container);
@@ -133,7 +125,9 @@
     }
 
     // The basemap, drawn from the Protomaps layer schema with no labels, so
-    // no font files are needed; the list beside the map names every pin.
+    // no font files are needed; the numbered list names every pin. Its
+    // colours are hub.css's map tokens, which have a dark set: the pins'
+    // contrast against every fill is computed in tests/hub/test_hub_design.py.
     var style = {
       version: 8,
       sources: {
@@ -142,7 +136,6 @@
           url: 'pmtiles://' + location.origin + container.getAttribute('data-tiles'),
           attribution: '© OpenStreetMap contributors',
         },
-        pins: { type: 'geojson', data: { type: 'FeatureCollection', features: features } },
       },
       layers: [
         { id: 'background', type: 'background', paint: { 'background-color': colour('--map-land', '#f1efe9') } },
@@ -151,14 +144,14 @@
         { id: 'water', type: 'fill', source: 'basemap', 'source-layer': 'water', paint: { 'fill-color': colour('--map-water', '#c4dbef') } },
         { id: 'roads', type: 'line', source: 'basemap', 'source-layer': 'roads', paint: { 'line-color': colour('--map-road', '#ffffff'), 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 16, 6] } },
         { id: 'buildings', type: 'fill', source: 'basemap', 'source-layer': 'buildings', minzoom: 14, paint: { 'fill-color': colour('--map-building', '#e4e0d8') } },
-        { id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': 8, 'circle-color': colour('--primary', '#1d4f91'), 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } },
       ],
     };
 
+    var bounds = [[west, south], [east, north]];
     var map = new maplibregl.Map({
       container: container,
       style: style,
-      bounds: [[west, south], [east, north]],
+      bounds: bounds,
       fitBoundsOptions: { padding: 48, maxZoom: 14 },
       maxBounds: [[87.5, 20.0], [93.2, 27.2]],
       attributionControl: { compact: true },
@@ -166,35 +159,63 @@
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
 
-    // A pin opens a popup naming the listing, built from DOM nodes and text,
-    // never from HTML, so a name cannot become markup.
-    map.on('click', 'pins', function (event) {
-      var feature = event.features && event.features[0];
-      if (!feature) {
-        return;
-      }
-      var pin = pins[feature.properties.index];
-      var link = document.createElement('a');
-      link.href = pin.href;
-      link.textContent = pin.name;
-      var body = document.createElement('div');
-      body.className = 'map-popup';
-      body.appendChild(link);
-      if (pin.detail) {
-        var detail = document.createElement('p');
-        detail.textContent = pin.detail;
-        body.appendChild(detail);
-      }
-      new maplibregl.Popup({ closeButton: true })
-        .setLngLat(feature.geometry.coordinates)
-        .setDOMContent(body)
+    // Each pin is a real <button>, in the tab order, named by the server
+    // with its results' numbers and names; its face shows the numbers the
+    // list's cards carry. Listings in one grid cell share a pin, and its
+    // popup names every one of them, so none is unreachable. Built from DOM
+    // nodes and text, never from HTML, so a name cannot become markup;
+    // hub.css draws it, so nothing here sets a style.
+    var popup = null;
+    pins.forEach(function (pin) {
+      var numbers = pin.items.map(function (item) {
+        return item.number;
+      });
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pin' + (numbers.length > 1 ? ' pin-many' : '');
+      button.setAttribute('aria-label', pin.label);
+      button.textContent = numbers.length > 2 ? numbers[0] + '+' : numbers.join(',');
+      button.addEventListener('click', function () {
+        var body = document.createElement('ul');
+        body.className = 'map-popup';
+        pin.items.forEach(function (item) {
+          var row = document.createElement('li');
+          var link = document.createElement('a');
+          link.href = item.href;
+          link.textContent = item.number + '. ' + item.name;
+          row.appendChild(link);
+          if (item.detail) {
+            var detail = document.createElement('p');
+            detail.textContent = item.detail;
+            row.appendChild(detail);
+          }
+          body.appendChild(row);
+        });
+        if (popup) {
+          popup.remove();
+        }
+        popup = new maplibregl.Popup({ closeButton: true, offset: 24 })
+          .setLngLat([Number(pin.lng), Number(pin.lat)])
+          .setDOMContent(body)
+          .addTo(map);
+        var first = body.querySelector('a');
+        if (first) {
+          first.focus();
+        }
+      });
+      new maplibregl.Marker({ element: button })
+        .setLngLat([Number(pin.lng), Number(pin.lat)])
         .addTo(map);
     });
-    map.on('mouseenter', 'pins', function () {
-      map.getCanvas().style.cursor = 'pointer';
-    });
-    map.on('mouseleave', 'pins', function () {
-      map.getCanvas().style.cursor = '';
-    });
+
+    // On a phone the map is a view the List | Map radios swap in, so it is
+    // drawn while hidden: size it, and fit the pins, once it is shown.
+    var toMap = document.getElementById('view-map');
+    if (toMap) {
+      toMap.addEventListener('change', function () {
+        map.resize();
+        map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
+      });
+    }
   }
 })();

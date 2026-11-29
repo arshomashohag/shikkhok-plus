@@ -1712,7 +1712,7 @@ jobs:
           unknown=$(find . -type f ! -name '*.css' ! -name '*.svg' ! -name '*.png' \
             ! -name '*.webp' ! -name '*.ttf' ! -name '*.html' ! -name '*.xml' \
             ! -name '*.txt' ! -name '*.ico' ! -path './hub-assets/*.js' \
-            ! -path './hub-assets/*.mjs')
+            ! -path './hub-assets/*.mjs' ! -path './hub-assets/fonts/*.woff2')
           if [ -n "$unknown" ]; then
             echo "::error::No Content-Type for: $unknown (add it to this step and to site/build.mjs)"
             exit 1
@@ -1734,6 +1734,10 @@ jobs:
           put hub-assets hub-assets/ "*.css" "text/css; charset=utf-8" "$immutable"
           put hub-assets hub-assets/ "*.js"  "text/javascript; charset=utf-8" "$immutable"
           put hub-assets hub-assets/ "*.mjs" "text/javascript; charset=utf-8" "$immutable"
+          # The self-hosted fonts hub.css names (and the site's pages, which
+          # link it), under content-hashed names (redesign v2).
+          put hub-assets hub-assets/ "*.woff2" "font/woff2" "$immutable"
+          put hub-assets hub-assets/ "*.ttf" "font/ttf" "$immutable"
 
           put . "" "*.ico"       "image/x-icon"                      "$page"
           put . "" "*.txt"       "text/plain; charset=utf-8"         "$page"

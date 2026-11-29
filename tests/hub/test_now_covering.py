@@ -85,7 +85,7 @@ def _box(body: str) -> list[dict[str, str | None]]:
     :param body: The HTML
     :return: The section's attributes, if any
     """
-    return _parse(body).find("section", **{"class": "box now-covering"})
+    return _parse(body).find("div", **{"class": "banner banner-info now-covering"})
 
 
 def test_off_by_default_then_the_newest_held_topic_and_its_month(

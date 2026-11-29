@@ -324,15 +324,24 @@ def test_the_map_draws_only_when_on_and_a_result_has_a_place(
     assert page.find("script", src=render.PMTILES_SCRIPT)
     assert page.find("link", rel="stylesheet", href=render.MAPLIBRE_STYLESHEET)
     (pins,) = [text for text in page.scripts if text]
+    # One pin per grid cell, naming its results by their numbers in the
+    # list (redesign v2), so the pin and the card say the same number.
     assert json.loads(pins) == [
         {
             "lat": "23.750",
             "lng": "90.375",
-            "name": "Name of evening",
-            "href": "/hub/en/t/evening",
-            "detail": "Dhaka",
+            "label": "Pin 1: Name of evening",
+            "items": [
+                {
+                    "number": 1,
+                    "name": "Name of evening",
+                    "href": "/hub/en/t/evening",
+                    "detail": "Dhaka",
+                }
+            ],
         }
     ]
+    assert '<span class="result-no" aria-hidden="true">1</span>' in body
 
     # No result with a place: no map, and no map library.
     nothing = _parse(client.get("/hub/en?time=morning").text)

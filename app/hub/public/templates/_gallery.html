@@ -4,8 +4,10 @@
     reserved by width and height, so nothing moves as photos arrive. The
     sizes match .gallery in hub.css: one column on a phone, three across
     the 880-pixel page. -#}
+{% from "_icons.html" import icon %}
 {% if view.images %}
-<h2>{{ m("photos") }}</h2>
+<h2>{{ m("photos") }} <span class="muted">· {{ view.images | length }}</span></h2>
+<p class="side-note">{{ m("photos_note") }}</p>
 <ul class="gallery">
 {% for image in view.images %}
 <li class="photo">
@@ -13,7 +15,7 @@
 {% if image.awaiting_review %}
 <p class="pending">{{ m("photo_awaiting_review") }}</p>
 {% else %}
-<p><a href="{{ report_photo(image) }}">{{ m("report_photo") }}</a></p>
+<p class="side-note"><a href="{{ report_photo(image) }}">{{ icon("flag", 16) }}<span>{{ m("report_photo") }}</span></a></p>
 {% endif %}
 </li>
 {% endfor %}

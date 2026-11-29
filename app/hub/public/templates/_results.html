@@ -1,30 +1,66 @@
 {#- A page of owners or of batches [Task 9], then the pager. The landing page lays the cards out
-    as a grid, a results page as a list; the markup is the same. -#}
+    as a grid, a results page as a numbered list whose numbers are the map's pins [redesign v2].
+    No results says why, as far as the search shows it, with the fixes beside it. -#}
+{% from "_icons.html" import icon %}
 {% if view.show == "batches" and view.batch_results %}
-<ul class="cards cards-list">
+<ol class="cards cards-list">
 {% for result in view.batch_results %}
-{% include "_batch_result.html" %}
+{% with number = loop.index %}{% include "_batch_result.html" %}{% endwith %}
 {% endfor %}
-</ul>
+</ol>
 {% elif view.show == "teachers" and view.results %}
-<ul class="cards {{ 'cards-grid' if landing else 'cards-list' }}">
+{% if landing %}
+<ul class="cards cards-grid">
 {% for card in view.results %}
-{% include "_owner_card.html" %}
+{% with number = none %}{% include "_owner_card.html" %}{% endwith %}
 {% endfor %}
 </ul>
 {% else %}
-<p class="empty">{{ m("search_none") }}</p>
+<ol class="cards cards-list">
+{% for card in view.results %}
+{% with number = loop.index %}{% include "_owner_card.html" %}{% endwith %}
+{% endfor %}
+</ol>
+{% endif %}
+{% elif empty %}
+<section class="empty" role="status" aria-labelledby="empty-title">
+<span class="empty-art" aria-hidden="true">{{ icon("search", 28) }}</span>
+<h2 id="empty-title">{{ empty.title }}</h2>
+{% if empty.body %}
+<p>{{ empty.body }}</p>
+{% endif %}
+{% if empty.fixes or (filtered and not landing) %}
+<div class="empty-fixes">
+{% for fix in empty.fixes %}
+<a class="btn {{ 'btn-primary' if loop.first else 'btn-outline' }} btn-block" href="{{ fix.href }}">{{ fix.label }}</a>
+{% endfor %}
+{% if filtered and not landing %}
+<a class="btn btn-outline btn-block" href="{{ clear_href }}">{{ m("search_clear_filters") }}</a>
+{% endif %}
+</div>
+{% endif %}
+</section>
+{% if not landing %}
+<nav class="browse" aria-labelledby="browse-empty">
+<h2 id="browse-empty" class="browse-label">{{ m("browse_by_class") }}</h2>
+<ul class="chips">
+{% for code in browse_levels %}
+<li><a class="chip" href="/hub/{{ locale }}?level={{ code }}">{{ label("hub_level_", code) }}</a></li>
+{% endfor %}
+</ul>
+</nav>
+{% endif %}
 {% endif %}
 {% if previous_href or next_href %}
-<nav class="pager">
+<nav class="pager" aria-label="{{ m('page_of', page=view.page, pages=view.pages) }}">
 {% if previous_href %}
-<a class="button button-outline" href="{{ previous_href }}" rel="prev">{{ m("page_previous") }}</a>
+<a class="btn btn-outline" href="{{ previous_href }}" rel="prev">{{ m("page_previous") }}</a>
 {% else %}
 <span></span>
 {% endif %}
 <span class="muted">{{ m("page_of", page=view.page, pages=view.pages) }}</span>
 {% if next_href %}
-<a class="button button-outline" href="{{ next_href }}" rel="next">{{ m("page_next") }}</a>
+<a class="btn btn-outline" href="{{ next_href }}" rel="next">{{ m("page_next") }}</a>
 {% else %}
 <span></span>
 {% endif %}

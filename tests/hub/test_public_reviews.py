@@ -254,7 +254,9 @@ def _order(body: str, locale: str) -> list[str]:
     :param locale: Its locale
     :return: The slugs
     """
-    return re.findall(rf'<h2><a href="/hub/{locale}/t/([^"/]+)">', body)
+    return re.findall(
+        rf'<h2 class="result-title"><a href="/hub/{locale}/t/([^"/]+)">', body
+    )
 
 
 def _summary_text(locale: Locale, average: str, count: int) -> str:
