@@ -1,0 +1,120 @@
+/* Hub listing management (redesign v2). */
+
+.hub-block {
+  display: block;
+}
+
+/* The inboxes that need an answer, first on the page. */
+.hub-inboxes {
+  display: grid;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+@media (min-width: 600px) {
+  .hub-inboxes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.hub-inbox {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--touch);
+}
+
+.hub-status-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.hub-status-head .title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.hub-url {
+  margin: var(--s2) 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.hub-publish {
+  display: grid;
+  gap: var(--s1);
+  justify-items: start;
+  margin-top: var(--s3);
+}
+.hub-publish p,
+.hub-status .button-row p {
+  margin: 0;
+}
+
+.hub-progress span:last-child {
+  background: var(--surface-container-high);
+}
+.hub-rows {
+  margin-top: var(--s3);
+}
+
+.hub-form {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s4);
+}
+.hub-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.hub-fieldset > .card + .card {
+  margin-top: var(--s3);
+}
+.hub-section h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  scroll-margin-top: var(--s6);
+}
+.hub-section {
+  scroll-margin-top: var(--s6);
+}
+.hub-section .choice {
+  align-items: center;
+  min-height: var(--touch);
+  padding: var(--s3) var(--s4);
+}
+.hub-save-bar .meta {
+  margin: 0 0 var(--s2);
+}
+
+/* The publish sheet's parts: who is named, photos, public, never shown. */
+.hub-publish-part h3 {
+  margin: var(--s4) 0 var(--s1);
+  font-size: 1rem;
+}
+.hub-publish-part ul {
+  margin: var(--s1) 0 0;
+}
+
+.hub-photo-filter {
+  margin-bottom: var(--s3);
+}
+
+/* Join request answers, each with what the family will see. */
+.hub-answers {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hub-answers li {
+  display: grid;
+  gap: var(--s1);
+  justify-items: start;
+}
+.hub-quote {
+  margin: var(--s2) 0;
+  padding: var(--s3) var(--s4);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--r-field);
+  background: var(--surface-container);
+}

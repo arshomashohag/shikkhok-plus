@@ -82,8 +82,7 @@ export function Staff() {
   useEffect(() => {
     if ((location.state as { snack?: string } | null)?.snack)
       navigate(location.pathname, { replace: true, state: null })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [location.pathname, location.state, navigate])
 
   let body: React.ReactNode
   if (resource.state === 'loading') body = <Loading rows={3} />

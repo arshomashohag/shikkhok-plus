@@ -1,22 +1,29 @@
 /**
  * The owner's public listing: the page parents find on ShikkhokPlus.
  *
+ * Read top to bottom as the owner works: the inboxes that need an answer
+ * (join requests, reviews) first, then where the page stands in the
+ * server's words (Draft, Published, Hidden, Suspended) with Publish or
+ * Unpublish, then progress as section rows and the server's checklist,
+ * then the editor itself in short sections (About, Location, Contact)
+ * with a save bar that says how many changes are unsaved.
+ *
  * The screen renders the server's decisions. The checklist and the
  * `publishable` flag arrive computed and are all that enable Publish;
- * the client never decides completeness. A suspended listing is
- * read-only, with the reason it cannot be changed and how to appeal. A
- * failed save keeps everything typed and offers Retry, since there is no
- * offline write queue [TC-8]. "Preview as public" opens the saved page as
- * it would read (Preview.tsx); "View public page" is offered only while
- * the server says the listing is published.
+ * when Publish is disabled the reason is shown beside it. The client
+ * never decides completeness. A suspended listing is read-only, with the
+ * reason it cannot be changed and how to appeal. A failed save keeps
+ * everything typed and offers Retry, since there is no offline write
+ * queue [TC-8]. Back with unsaved changes asks first. Unpublishing asks
+ * first and says what the public stops seeing.
  *
  * Join requests [H5]: "Receive join requests" is offered only while the
  * server says `enquiries_offered`, and saves on its own, apart from the
  * form, so nothing typed is lost or sent with it. The inbox row is drawn
- * only once the inbox read succeeds (`OwnerEnquiriesEntry`).
+ * only once the inbox read succeeds.
  */
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import {
   checkHubSlug,
   listHubAreas,
@@ -31,9 +38,10 @@ import { publicPageUrl } from '../../../core/site'
 import { useResource } from '../../../core/useResource'
 import { useT } from '../../../i18n/i18n'
 import { ErrorCard, Loading, Section, Snackbar, StaleBanner, TopBar } from '../../../ui/components'
-import { WarningIcon } from '../../../ui/icons'
+import { ChevronIcon, WarningIcon } from '../../../ui/icons'
 import { helpPaths } from '../../help/paths'
 import { paths } from '../paths'
+import { ConfirmStep, GuardedTopBar, useLeaveWarning } from '../centre/centreUi'
 import {
   divisionOf,
   draftOf,
@@ -46,9 +54,8 @@ import {
   Checklist,
   failureText,
   FailureBanner,
-  OwnerEnquiriesEntry,
+  HubInboxes,
   OwnerPageViews,
-  OwnerReviewsEntry,
   StatusChip,
 } from './hubUi'
 import { Photos } from './Photos'
@@ -442,8 +449,138 @@ function EnquiriesSwitch({
   )
 }
 
-function Editor({ listing, onChanged }: { listing: ListingModel; onChanged: () => void }) {
+/** Where the page stands, in the server's status, with what the owner can do next. */
+function StatusCard({
+  saved,
+  publicUrl,
+  publish,
+}: {
+  saved: ListingModel
+  publicUrl: string | null
+  publish: React.ReactNode
+}) {
+  const { t, lang } = useT()
+  const status = saved.status
+  return (
+    <section className="card hub-status" aria-labelledby="hub-status-title">
+      <div className="hub-status-head">
+        <h2 id="hub-status-title" className="title grow">
+          {t(`web_hub_state_${status}_title`)}
+        </h2>
+        <StatusChip status={status} />
+      </div>
+      <p className="meta">{t(`web_hub_state_${status}_body`)}</p>
+      {publicUrl ? <p className="hub-url mono">{publicUrl.replace(/^https?:\/\//, '')}</p> : null}
+      {saved.runs_classes ? (
+        <p>
+          <span className="chip chip-paid">{t('web_hub_badge_runs_classes')}</span>
+        </p>
+      ) : null}
+      {publish}
+      {/* Both open a tab of their own, so nothing typed here is lost. */}
+      <div className="button-row">
+        <Link
+          className="btn btn-text"
+          to={paths.hubPreview(lang)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t('hub_preview_as_public')}
+        </Link>
+        {publicUrl ? (
+          <a className="btn btn-text" href={publicUrl} target="_blank" rel="noopener noreferrer">
+            {t('hub_view_public_page')}
+          </a>
+        ) : null}
+      </div>
+    </section>
+  )
+}
+
+/** Progress as section rows: each part of the page, and what it holds now. */
+function SectionRows({ saved, draft }: { saved: ListingModel; draft: Draft }) {
+  const { t } = useT()
+  const done = saved.checklist.filter((i) => i.done).length
+  const rows: { href?: string; to?: string; title: string; meta: string }[] = [
+    {
+      href: '#hub-about',
+      title: t('web_hub_section_about'),
+      meta: draft.headlineEn || draft.headlineBn || t('web_hub_row_not_written'),
+    },
+    {
+      href: '#hub-location',
+      title: t('web_hub_section_location'),
+      meta: draft.districtCode ? t('web_hub_row_area_chosen') : t('web_hub_row_area_missing'),
+    },
+    {
+      href: '#hub-contact',
+      title: t('web_hub_section_contact'),
+      meta: draft.phone ? draft.phone : t('web_hub_row_no_phone'),
+    },
+    { href: '#hub-photos', title: t('web_hub_photos_title'), meta: t('web_hub_row_photos') },
+    {
+      to: paths.hubBatches(),
+      title: t('web_hub_row_batches'),
+      meta: t('web_hub_row_batches_meta'),
+    },
+  ]
+  return (
+    <Section
+      title={t('web_hub_checklist_title')}
+      aside={<span className="meta">{t('web_hub_progress', done, saved.checklist.length)}</span>}
+    >
+      <div
+        className="progress-bar hub-progress"
+        role="img"
+        aria-label={t('web_hub_progress', done, saved.checklist.length)}
+      >
+        <span style={{ flex: done, background: 'var(--primary)' }} />
+        <span style={{ flex: saved.checklist.length - done }} />
+      </div>
+      <div className="card flush">
+        <Checklist items={saved.checklist} />
+      </div>
+      <nav aria-label={t('web_hub_sections')}>
+        <ul className="card flush list hub-rows">
+          {rows.map((r) => (
+            <li key={r.title}>
+              {r.to ? (
+                <Link className="row" to={r.to}>
+                  <span className="grow">
+                    <span className="title">{r.title}</span>
+                    <span className="meta hub-block">{r.meta}</span>
+                  </span>
+                  <ChevronIcon />
+                </Link>
+              ) : (
+                <a className="row" href={r.href}>
+                  <span className="grow">
+                    <span className="title">{r.title}</span>
+                    <span className="meta hub-block">{r.meta}</span>
+                  </span>
+                  <ChevronIcon />
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </Section>
+  )
+}
+
+function Editor({
+  listing,
+  onChanged,
+  banner,
+}: {
+  listing: ListingModel
+  onChanged: () => void
+  /** Shown under the top bar: a re-read that failed, for one. */
+  banner?: React.ReactNode
+}) {
   const { t, message, lang } = useT()
+  const navigate = useNavigate()
   // What the server holds now; replaced by each save's answer.
   const [saved, setSaved] = useState(listing)
   const [draft, setDraft] = useState<Draft>(() => draftOf(listing))
@@ -451,12 +588,16 @@ function Editor({ listing, onChanged }: { listing: ListingModel; onChanged: () =
   const [failure, setFailure] = useState<string | null>(null)
   const [slugNote, setSlugNote] = useState<'available' | 'taken' | null>(null)
   const [publishing, setPublishing] = useState(false)
+  const [asking, setAsking] = useState<'leave' | 'discard' | 'unpublish' | null>(null)
+  const [stepFailure, setStepFailure] = useState<string | null>(null)
   const [snack, setSnack] = useState<string | null>(null)
 
   const suspended = saved.status === 'suspended'
   const body = updateBody(draft, saved)
   const dirty = body !== null
+  const changes = body ? Object.keys(body).length : 0
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
+  useLeaveWarning(dirty)
 
   async function save() {
     if (!body) return
@@ -466,7 +607,7 @@ function Editor({ listing, onChanged }: { listing: ListingModel; onChanged: () =
       const next = await saveHubListing(body)
       setSaved(next)
       setDraft(draftOf(next))
-      setSnack(t('web_hub_saved'))
+      setSnack(next.status === 'published' ? t('web_hub_saved_live') : t('web_hub_saved_draft'))
       onChanged()
     } catch (e) {
       // The draft stays exactly as typed; Retry sends the same changes.
@@ -476,10 +617,13 @@ function Editor({ listing, onChanged }: { listing: ListingModel; onChanged: () =
     }
   }
 
+  /** Checked when the person leaves the field, and only for a changed address. */
   async function checkSlug() {
+    const slug = draft.slug.trim()
+    if (!slug || slug === (saved.slug ?? '')) return
     setSlugNote(null)
     try {
-      const r = await checkHubSlug(draft.slug.trim())
+      const r = await checkHubSlug(slug)
       setSlugNote(r.available ? 'available' : 'taken')
     } catch (e) {
       setFailure(failureText(e, t, message))
@@ -509,33 +653,78 @@ function Editor({ listing, onChanged }: { listing: ListingModel; onChanged: () =
 
   async function unpublish() {
     setBusy(true)
-    setFailure(null)
+    setStepFailure(null)
     try {
       const next = await unpublishHubListing()
       setSaved(next)
       setDraft(draftOf(next))
+      setAsking(null)
       setSnack(t('web_hub_unpublished'))
       onChanged()
     } catch (e) {
-      setFailure(failureText(e, t, message))
+      setStepFailure(failureText(e, t, message))
     } finally {
       setBusy(false)
     }
   }
 
+  const missing = saved.checklist.filter((i) => !i.done).length
   const canPublish = saved.publishable && !dirty && !suspended && saved.status !== 'published'
+  const blocked = canPublish
+    ? null
+    : dirty
+      ? t('web_hub_save_first')
+      : !saved.publishable
+        ? t('web_hub_publish_blocked', missing)
+        : null
   // The server's status decides; the site's address is the build's.
   const publicUrl =
     saved.status === 'published' && saved.slug ? publicPageUrl(lang, saved.slug) : null
 
+  const publishAction = suspended ? null : saved.status === 'published' ? (
+    <div className="button-row">
+      <button
+        type="button"
+        className="btn btn-outline"
+        disabled={busy || dirty}
+        aria-describedby={dirty ? 'hub-publish-reason' : undefined}
+        onClick={() => setAsking('unpublish')}
+      >
+        {t('web_hub_unpublish')}
+      </button>
+      {dirty ? (
+        <p id="hub-publish-reason" className="meta">
+          {t('web_hub_save_first')}
+        </p>
+      ) : null}
+    </div>
+  ) : (
+    <div className="hub-publish">
+      <button
+        type="button"
+        className="btn btn-primary"
+        disabled={!canPublish || busy}
+        aria-describedby={blocked ? 'hub-publish-reason' : undefined}
+        onClick={() => setPublishing(true)}
+      >
+        {t(saved.status === 'hidden' ? 'web_hub_publish_again' : 'web_hub_publish')}
+      </button>
+      {blocked ? (
+        <p id="hub-publish-reason" className="meta">
+          {blocked}
+        </p>
+      ) : null}
+    </div>
+  )
+
   return (
     <>
-      <div className="chips" style={{ marginBottom: 12 }}>
-        <StatusChip status={saved.status} />
-        {saved.runs_classes ? (
-          <span className="chip chip-paid">{t('web_hub_badge_runs_classes')}</span>
-        ) : null}
-      </div>
+      <GuardedTopBar
+        title={t('web_hub_title')}
+        onBack={() => (dirty ? setAsking('leave') : navigate('/more'))}
+      />
+      {banner}
+      <HubInboxes />
 
       {suspended ? (
         <div className="banner error" role="alert">
@@ -549,112 +738,115 @@ function Editor({ listing, onChanged }: { listing: ListingModel; onChanged: () =
         </div>
       ) : null}
 
-      <Section title={t('web_hub_checklist_title')}>
-        <div className="card flush">
-          <Checklist items={saved.checklist} />
-        </div>
-      </Section>
+      <StatusCard saved={saved} publicUrl={publicUrl} publish={publishAction} />
+      {saved.status === 'published' ? <OwnerPageViews /> : null}
+      <SectionRows saved={saved} draft={draft} />
 
       <form
+        className="hub-form"
         onSubmit={(e) => {
           e.preventDefault()
           void save()
         }}
       >
-        <fieldset disabled={suspended} style={{ border: 0, padding: 0, margin: 0 }}>
-          <Field
-            id="hub-name"
-            label={t('web_hub_field_public_name')}
-            value={draft.publicName}
-            maxLength={120}
-            disabled={suspended}
-            onChange={(v) => set({ publicName: v })}
-          />
-          <Field
-            id="hub-name-latin"
-            label={t('web_hub_field_public_name_latin')}
-            value={draft.publicNameLatin}
-            maxLength={120}
-            disabled={suspended}
-            help={t('web_hub_public_name_latin_help')}
-            onChange={(v) => set({ publicNameLatin: v })}
-          />
-          <div className="field">
-            <label htmlFor="hub-slug">{t('web_hub_field_slug')}</label>
-            <input
-              id="hub-slug"
-              value={draft.slug}
-              maxLength={60}
+        <fieldset disabled={suspended} className="hub-fieldset">
+          <section className="card hub-section" id="hub-about" aria-labelledby="hub-about-h">
+            <h2 id="hub-about-h">{t('web_hub_section_about')}</h2>
+            <Field
+              id="hub-name"
+              label={t('web_hub_field_public_name')}
+              value={draft.publicName}
+              maxLength={120}
               disabled={suspended}
-              autoCapitalize="none"
-              onChange={(e) => {
-                setSlugNote(null)
-                set({ slug: e.target.value })
-              }}
+              onChange={(v) => set({ publicName: v })}
             />
-            <span className="help">{t('web_hub_slug_help')}</span>
-            {slugNote ? (
-              <span className={slugNote === 'taken' ? 'field-error' : 'help'} role="status">
-                {slugNote === 'taken' ? t('web_hub_slug_taken') : t('web_hub_slug_available')}
+            <Field
+              id="hub-name-latin"
+              label={t('web_hub_field_public_name_latin')}
+              value={draft.publicNameLatin}
+              maxLength={120}
+              disabled={suspended}
+              help={t('web_hub_public_name_latin_help')}
+              onChange={(v) => set({ publicNameLatin: v })}
+            />
+            <div className="field">
+              <label htmlFor="hub-slug">{t('web_hub_field_slug')}</label>
+              <input
+                id="hub-slug"
+                value={draft.slug}
+                maxLength={60}
+                disabled={suspended}
+                autoCapitalize="none"
+                aria-describedby="hub-slug-help hub-slug-note"
+                aria-invalid={slugNote === 'taken' ? true : undefined}
+                onBlur={() => void checkSlug()}
+                onChange={(e) => {
+                  setSlugNote(null)
+                  set({ slug: e.target.value })
+                }}
+              />
+              <span id="hub-slug-help" className="help">
+                {t('web_hub_slug_help')} {t('web_hub_slug_on_blur')}
               </span>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn-text btn-small"
-              disabled={suspended || draft.slug.trim() === ''}
-              onClick={() => void checkSlug()}
-            >
-              {t('web_hub_slug_check')}
-            </button>
-          </div>
-          <Field
-            id="hub-headline-en"
-            label={t('web_hub_field_headline_en')}
-            value={draft.headlineEn}
-            maxLength={140}
-            disabled={suspended}
-            onChange={(v) => set({ headlineEn: v })}
-          />
-          <Field
-            id="hub-headline-bn"
-            label={t('web_hub_field_headline_bn')}
-            value={draft.headlineBn}
-            maxLength={140}
-            disabled={suspended}
-            onChange={(v) => set({ headlineBn: v })}
-          />
-          <Field
-            id="hub-bio-en"
-            label={t('web_hub_field_bio_en')}
-            value={draft.bioEn}
-            maxLength={4000}
-            multiline
-            disabled={suspended}
-            onChange={(v) => set({ bioEn: v })}
-          />
-          <Field
-            id="hub-bio-bn"
-            label={t('web_hub_field_bio_bn')}
-            value={draft.bioBn}
-            maxLength={4000}
-            multiline
-            disabled={suspended}
-            onChange={(v) => set({ bioBn: v })}
-          />
-          <Field
-            id="hub-quals"
-            label={t('web_hub_field_qualifications')}
-            value={draft.qualifications}
-            maxLength={1000}
-            multiline
-            disabled={suspended}
-            onChange={(v) => set({ qualifications: v })}
-          />
-          <div className="field">
-            <label id="hub-mode-label">{t('web_hub_field_mode')}</label>
-            <div role="group" aria-labelledby="hub-mode-label">
+              <span
+                id="hub-slug-note"
+                className={slugNote === 'taken' ? 'field-error' : 'help'}
+                role="status"
+              >
+                {slugNote === 'taken'
+                  ? t('web_hub_slug_taken')
+                  : slugNote === 'available'
+                    ? t('web_hub_slug_available')
+                    : ''}
+              </span>
+            </div>
+            <Field
+              id="hub-headline-en"
+              label={t('web_hub_field_headline_en')}
+              value={draft.headlineEn}
+              maxLength={140}
+              disabled={suspended}
+              onChange={(v) => set({ headlineEn: v })}
+            />
+            <Field
+              id="hub-headline-bn"
+              label={t('web_hub_field_headline_bn')}
+              value={draft.headlineBn}
+              maxLength={140}
+              disabled={suspended}
+              onChange={(v) => set({ headlineBn: v })}
+            />
+            <Field
+              id="hub-bio-en"
+              label={t('web_hub_field_bio_en')}
+              value={draft.bioEn}
+              maxLength={4000}
+              multiline
+              disabled={suspended}
+              onChange={(v) => set({ bioEn: v })}
+            />
+            <Field
+              id="hub-bio-bn"
+              label={t('web_hub_field_bio_bn')}
+              value={draft.bioBn}
+              maxLength={4000}
+              multiline
+              disabled={suspended}
+              onChange={(v) => set({ bioBn: v })}
+            />
+            <Field
+              id="hub-quals"
+              label={t('web_hub_field_qualifications')}
+              value={draft.qualifications}
+              maxLength={1000}
+              multiline
+              disabled={suspended}
+              onChange={(v) => set({ qualifications: v })}
+            />
+            <fieldset className="field hub-fieldset">
+              <legend>{t('web_hub_field_mode')}</legend>
               {TEACHING_MODES.map((m) => (
-                <label key={m} className="row" style={{ cursor: 'pointer' }}>
+                <label key={m} className="choice">
                   <input
                     type="checkbox"
                     checked={draft.modes.includes(m)}
@@ -670,106 +862,135 @@ function Editor({ listing, onChanged }: { listing: ListingModel; onChanged: () =
                   <span className="grow">{t(`web_hub_mode_${m}`)}</span>
                 </label>
               ))}
-            </div>
-          </div>
-          <AreaPickers draft={draft} readOnly={suspended} set={set} />
-          {saved.is_centre ? (
-            <Field
-              id="hub-street"
-              label={t('web_hub_field_street')}
-              value={draft.streetAddress}
-              maxLength={200}
+            </fieldset>
+          </section>
+
+          <section className="card hub-section" id="hub-location" aria-labelledby="hub-location-h">
+            <h2 id="hub-location-h">{t('web_hub_section_location')}</h2>
+            <AreaPickers draft={draft} readOnly={suspended} set={set} />
+            {saved.is_centre ? (
+              <Field
+                id="hub-street"
+                label={t('web_hub_field_street')}
+                value={draft.streetAddress}
+                maxLength={200}
+                disabled={suspended}
+                onChange={(v) => set({ streetAddress: v })}
+              />
+            ) : null}
+            {/*
+              STREET-ADDRESS-OPT-IN SLOT: the centre's "Show street address on
+              my page" switch goes here once the backend's opt-in field lands.
+              Nothing is drawn for it until then.
+            */}
+            <PlaceField
+              value={draft.place}
               disabled={suspended}
-              onChange={(v) => set({ streetAddress: v })}
+              onChange={(v) => set({ place: v })}
             />
-          ) : null}
-          <Field
-            id="hub-phone"
-            label={t('web_hub_field_phone')}
-            value={draft.phone}
-            maxLength={40}
-            type="tel"
-            disabled={suspended}
-            help={t('web_hub_phone_help')}
-            onChange={(v) => set({ phone: v })}
-          />
-          <PlaceField
-            value={draft.place}
-            disabled={suspended}
-            onChange={(v) => set({ place: v })}
-          />
+          </section>
+
+          <section className="card hub-section" id="hub-contact" aria-labelledby="hub-contact-h">
+            <h2 id="hub-contact-h">{t('web_hub_section_contact')}</h2>
+            <Field
+              id="hub-phone"
+              label={t('web_hub_field_phone')}
+              value={draft.phone}
+              maxLength={40}
+              type="tel"
+              disabled={suspended}
+              help={t('web_hub_phone_help')}
+              onChange={(v) => set({ phone: v })}
+            />
+          </section>
         </fieldset>
+
+        {/* Only what the switch changed: the draft keeps whatever was typed. */}
+        <EnquiriesSwitch listing={saved} readOnly={suspended} onSaved={setSaved} />
 
         {failure ? <FailureBanner text={failure} onRetry={() => void save()} /> : null}
 
         {suspended ? null : (
-          <div className="button-row" style={{ marginTop: 16 }}>
-            <button type="submit" className="btn btn-outline grow" disabled={!dirty || busy}>
-              {t('web_hub_save')}
-            </button>
-            {saved.status === 'published' ? (
-              <button
-                type="button"
-                className="btn btn-outline"
-                disabled={busy || dirty}
-                onClick={() => void unpublish()}
-              >
-                {t('web_hub_unpublish')}
+          <div className="action-bar hub-save-bar">
+            <p className="meta" aria-live="polite">
+              {dirty
+                ? t(
+                    saved.status === 'published' ? 'web_hub_unsaved_live' : 'web_hub_unsaved_draft',
+                    changes,
+                  )
+                : t('web_hub_all_saved')}
+            </p>
+            <div className="button-row">
+              {dirty ? (
+                <button
+                  type="button"
+                  className="btn btn-text"
+                  disabled={busy}
+                  onClick={() => setAsking('discard')}
+                >
+                  {t('web_hub_discard')}
+                </button>
+              ) : null}
+              <button type="submit" className="btn btn-primary grow" disabled={!dirty || busy}>
+                {t('web_hub_save')}
               </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-primary grow"
-                disabled={!canPublish || busy}
-                onClick={() => setPublishing(true)}
-              >
-                {t('web_hub_publish')}
-              </button>
-            )}
+            </div>
           </div>
         )}
-        {!suspended && dirty && saved.publishable ? (
-          <p className="meta">{t('web_hub_save_first')}</p>
-        ) : null}
       </form>
 
-      <Photos batchId={null} readOnly={suspended} />
-
-      {/* Both open a tab of their own, so nothing typed here is lost. */}
-      <div className="button-row" style={{ marginTop: 8 }}>
-        <Link
-          className="btn btn-text"
-          to={paths.hubPreview(lang)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t('hub_preview_as_public')}
-        </Link>
-        {publicUrl ? (
-          <a className="btn btn-text" href={publicUrl} target="_blank" rel="noopener noreferrer">
-            {t('hub_view_public_page')}
-          </a>
-        ) : null}
+      <div id="hub-photos">
+        <Photos batchId={null} readOnly={suspended} />
       </div>
       {dirty ? <p className="meta">{t('hub_preview_saved_only')}</p> : null}
 
-      <p>
-        <Link className="btn btn-text" to={paths.hubBatches()}>
-          {t('web_hub_batches_link')}
-        </Link>
-      </p>
-      {/* Only what the switch changed: the draft keeps whatever was typed. */}
-      <EnquiriesSwitch listing={saved} readOnly={suspended} onSaved={setSaved} />
-      {saved.status === 'published' ? <OwnerPageViews /> : null}
-      <OwnerReviewsEntry />
-      <OwnerEnquiriesEntry />
-
       {publishing ? (
         <PublishSheet
+          listing={saved}
           consentVersion={saved.consent_version_current}
           onPublish={publish}
           onClose={() => setPublishing(false)}
         />
+      ) : null}
+      {asking === 'unpublish' ? (
+        <ConfirmStep
+          title={t('web_hub_unpublish_title')}
+          confirmLabel={t('web_hub_unpublish_confirm')}
+          cancelLabel={t('web_hub_keep_public')}
+          tone="danger"
+          busy={busy}
+          failure={stepFailure}
+          onConfirm={() => void unpublish()}
+          onCancel={() => {
+            setAsking(null)
+            setStepFailure(null)
+          }}
+        >
+          <p className="meta">{t('web_hub_unpublish_body')}</p>
+          <p className="meta">{t('web_hub_unpublish_kept')}</p>
+        </ConfirmStep>
+      ) : null}
+      {asking === 'discard' || asking === 'leave' ? (
+        <ConfirmStep
+          title={t('web_hub_discard_title')}
+          confirmLabel={t('web_hub_discard_confirm')}
+          cancelLabel={t('web_sheet_keep_editing')}
+          tone="danger"
+          onConfirm={() => {
+            if (asking === 'leave') navigate('/more')
+            else {
+              setDraft(draftOf(saved))
+              setAsking(null)
+            }
+          }}
+          onCancel={() => setAsking(null)}
+        >
+          <p className="meta">
+            {saved.status === 'published'
+              ? t('web_hub_discard_body_live')
+              : t('web_hub_discard_body')}
+          </p>
+        </ConfirmStep>
       ) : null}
       {snack ? <Snackbar text={snack} onDismiss={() => setSnack(null)} /> : null}
     </>
@@ -780,24 +1001,24 @@ export function HubListing() {
   const { t } = useT()
   const { resource, reload } = useResource((signal) => readHubListing(signal), [])
 
-  let body: React.ReactNode
-  if (resource.state === 'loading') body = <Loading rows={4} />
-  else if (resource.state === 'failed')
-    body = <ErrorCard title={t('web_hub_title')} error={resource.error} onRetry={reload} />
-  else
-    body = (
+  if (resource.state === 'loading' || resource.state === 'failed')
+    return (
       <>
-        {resource.error ? (
-          <StaleBanner error={resource.error} loadedAt={resource.loadedAt} />
-        ) : null}
-        <Editor listing={resource.data} onChanged={() => undefined} />
+        <TopBar title={t('web_hub_title')} back="/more" />
+        {resource.state === 'loading' ? (
+          <Loading rows={4} />
+        ) : (
+          <ErrorCard title={t('web_hub_title')} error={resource.error} onRetry={reload} />
+        )}
       </>
     )
-
   return (
-    <>
-      <TopBar title={t('web_hub_title')} back="/more" />
-      {body}
-    </>
+    <Editor
+      listing={resource.data}
+      onChanged={() => undefined}
+      banner={
+        resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null
+      }
+    />
   )
 }
