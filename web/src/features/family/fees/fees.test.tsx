@@ -7,6 +7,7 @@
 import { screen, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Schemas } from '../../../api/endpoints'
 import { json, renderScreen } from '../../../test/render'
 import { FeesScreen } from './FeesScreen'
 import { isUnavailable, payablesBySeat, seatDues, waitingCount } from './mappers'
@@ -18,7 +19,8 @@ afterEach(() => {
   fetchMock.mockReset()
 })
 
-const line = (status: string, extra: Record<string, unknown> = {}) => ({
+type Line = Schemas['HistoryLineResponse']
+const line = (status: Line['status'], extra: Partial<Line> = {}): Line => ({
   amount: '1200.00',
   channel: 'bKash',
   paid_on: '2026-11-20',
@@ -29,7 +31,7 @@ const line = (status: string, extra: Record<string, unknown> = {}) => ({
 })
 
 /** Physics: Oct owed in part, Nov unpaid and being checked. */
-const physics = {
+const physics: Schemas['FeeHistoryResponse'] = {
   total_outstanding: '1800.00',
   cycles: [
     {
@@ -62,7 +64,7 @@ const physics = {
 }
 
 /** Chemistry: all paid, an old refusal on a month since paid. */
-const chemistry = {
+const chemistry: Schemas['FeeHistoryResponse'] = {
   total_outstanding: '0.00',
   cycles: [
     {
@@ -83,7 +85,7 @@ const chemistry = {
 }
 
 /** English: Oct unpaid, and a payment for it was not accepted. */
-const english = {
+const english: Schemas['FeeHistoryResponse'] = {
   total_outstanding: '1500.00',
   cycles: [
     {

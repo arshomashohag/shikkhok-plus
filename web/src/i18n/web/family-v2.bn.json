@@ -80,5 +80,11 @@
   "web_pay_next_3_sub": "গৃহীত হলে, অথবা শিক্ষকের কারণসহ গৃহীত না হলে।",
   "web_pay_dont_resend": "যাচাই চলার সময় এই {1} দয়া করে আবার পাঠাবেন না।",
   "web_pay_view_payment": "পেমেন্ট দেখুন",
-  "web_pay_back_to_fees": "ফি-তে ফিরে যান"
+  "web_pay_back_to_fees": "ফি-তে ফিরে যান",
+  "web_family_check_invitations": "আমন্ত্রণ দেখুন",
+  "web_family_fees_due_of": "{1}-এর বকেয়া ফি",
+  "web_family_see_fees": "ফি দেখুন",
+  "web_family_next": "পরের ক্লাস: {1}",
+  "web_family_copy_number": "নম্বর {1} কপি করুন",
+  "web_family_waiting_check": "শিক্ষকের যাচাইয়ের অপেক্ষায়"
 }

@@ -23,6 +23,65 @@
   text-align: center;
 }
 
+/* The guardian's child switcher: a radio group of chips that wraps, so a
+   third or fourth long Bangla name never squeezes the others. */
+.child-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  min-width: 0;
+  margin: 0 0 var(--s4);
+  padding: 0;
+  border: 0;
+}
+.child-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 48px;
+  padding: var(--s1) var(--s4) var(--s1) var(--s1);
+  border: 1.5px solid var(--outline-variant);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+.child-chip input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.child-chip:has(input:checked) {
+  border: 2px solid var(--primary);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.child-chip:has(input:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.child-chip .avatar {
+  width: 36px;
+  height: 36px;
+}
+
+/* An empty home's number, with Copy beside it. */
+.copy-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
+  margin: var(--s3) 0;
+}
+.copy-number .field-error {
+  flex-basis: 100%;
+  text-align: center;
+}
+
 /* ------------------------------------------------------------ Fees tab */
 
 .fees-headline h2 {

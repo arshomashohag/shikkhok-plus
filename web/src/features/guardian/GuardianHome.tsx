@@ -1,22 +1,34 @@
 /**
- * G1 · Guardian home. A child switcher pinned at the top, then that
- * child's next payment, payments being checked, latest results and
- * batches. Below them, the reviews entry, while the server lists a batch
- * the guardian may review or has reviewed [H4].
+ * G1 · Children [v2]. A child switcher at the top, then that child's
+ * fees due with Pay, payments being checked, latest results and batches.
+ * Below them, the reviews entry, while the server lists a batch the
+ * guardian may review or has reviewed [H4].
  *
  * **One child at a time, and the selected child's name is in every card
  * title**, so a guardian of two never reads one child's marks as the
- * other's. Switching is instant because the server sent every child's
- * summary in one response; nothing is fetched or computed per child.
+ * other's. The switcher is a radio group (arrow keys move between
+ * children); switching is instant because the server sent every child's
+ * summary in one response, and nothing is announced as a live region, so
+ * a screen reader is not read the whole page again. "Pay ৳X" opens the
+ * pay flow for that seat directly; what is owed is the server's
+ * `next_payment` [TC-9].
  */
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { familyPaths } from '../family/reader'
 import { ReviewsEntry } from '../family/reviews/MyReviews'
+import { NotificationsBell } from '../family/Bell'
 import { readGuardianHome, type Schemas } from '../../api/endpoints'
-import { formatMark, formatMonth, formatPhone, formatShortDate, initial } from '../../core/format'
+import {
+  formatMark,
+  formatMonthYear,
+  formatPhone,
+  formatShortDate,
+  initial,
+  whenLabel,
+} from '../../core/format'
 import { Money } from '../../core/money'
-import { useResource } from '../../core/useResource'
+import { useOnline, useResource } from '../../core/useResource'
 import { useWide } from '../../core/useWide'
 import { useT } from '../../i18n/i18n'
 import { useReadySession } from '../../session/session'
@@ -30,6 +42,9 @@ import {
   TopBar,
 } from '../../ui/components'
 import { ChevronIcon, WarningIcon } from '../../ui/icons'
+import { FAMILY_FEES } from '../../shell/nav'
+import { CopyNumber } from '../student/CopyNumber'
+import '../family/family.css'
 
 type Child = Schemas['ChildSummaryResponse']
 
@@ -38,11 +53,15 @@ export function GuardianHome() {
   const { session } = useReadySession()
   const { resource, reload } = useResource((signal) => readGuardianHome(signal), [])
   const [selected, setSelected] = useState<string | null>(null)
+  const subtitle = session.me.self_name ?? undefined
+  const bar = (
+    <TopBar title={t('nav_children')} subtitle={subtitle} actions={<NotificationsBell />} />
+  )
 
   if (resource.state === 'loading') {
     return (
       <>
-        <TopBar title={t('guardian_home_title')} />
+        {bar}
         <Loading rows={3} />
       </>
     )
@@ -50,8 +69,8 @@ export function GuardianHome() {
   if (resource.state === 'failed') {
     return (
       <>
-        <TopBar title={t('guardian_home_title')} />
-        <ErrorCard title={t('guardian_home_title')} error={resource.error} onRetry={reload} />
+        {bar}
+        <ErrorCard title={t('nav_children')} error={resource.error} onRetry={reload} />
       </>
     )
   }
@@ -61,11 +80,14 @@ export function GuardianHome() {
     const phone = session.me.phone ? formatPhone(session.me.phone) : null
     return (
       <>
-        <TopBar title="ShikkhokPlus" />
-        <div className="card">
-          <h2 style={{ marginTop: 0, fontSize: '1.125rem' }}>{t('guardian_none_title')}</h2>
-          <p className="meta">{t('guardian_empty_body')}</p>
-          {phone ? <div className="hero-amount">{phone}</div> : null}
+        {bar}
+        <div className="empty">
+          <h2>{t('guardian_none_title')}</h2>
+          <p>{t('guardian_empty_body')}</p>
+          {phone && session.me.phone ? <CopyNumber shown={phone} raw={session.me.phone} /> : null}
+          <Link className="btn btn-outline" to="/invitations">
+            {t('web_family_check_invitations')}
+          </Link>
         </div>
         <ReviewsEntry />
       </>
@@ -76,69 +98,58 @@ export function GuardianHome() {
   if (!child) return null
   return (
     <>
-      <TopBar title={t('guardian_home_title')} />
+      {bar}
       {children.length > 1 ? (
-        <div
-          className="segmented"
-          role="group"
-          aria-label={t('guardian_switch_label')}
-          style={{ marginBottom: 16 }}
-        >
+        <fieldset className="child-switch">
+          <legend className="visually-hidden">{t('guardian_switch_label')}</legend>
           {children.map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              aria-pressed={c.key === child.key}
-              onClick={() => setSelected(c.key)}
-            >
-              {c.display_name}
-            </button>
+            <label key={c.key} className="child-chip">
+              <input
+                type="radio"
+                name="child"
+                value={c.key}
+                checked={c.key === child.key}
+                onChange={() => setSelected(c.key)}
+              />
+              <Avatar letter={initial(c.display_name)} primary={c.key === child.key} />
+              <span>{c.display_name}</span>
+            </label>
           ))}
-        </div>
+        </fieldset>
       ) : null}
       {resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null}
-      <ChildView child={child} />
+      <ChildView child={child} fresh={resource.error === null} />
       {/* Reviews are by batch, not by child: one entry, under every child. */}
       <ReviewsEntry />
     </>
   )
 }
 
-function ChildView({ child }: { child: Child }) {
+function ChildView({ child, fresh }: { child: Child; fresh: boolean }) {
   const { t, lang } = useT()
   const wide = useWide()
+  const online = useOnline()
   const name = child.display_name
   const pay = child.next_payment ?? null
 
   return (
-    <div aria-live="polite">
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', margin: '4px 0 16px' }}>
-        <Avatar letter={initial(name)} primary />
-        <div>
-          <div className="title" style={{ fontSize: '1.25rem' }}>
-            {name}
-          </div>
-          <div className="meta">
-            {child.batch_count === 1
-              ? t('guardian_one_batch')
-              : t('guardian_batch_count', child.batch_count)}
-          </div>
-        </div>
-      </div>
+    <div>
+      <p className="meta" style={{ margin: '0 0 12px' }}>
+        <strong>{name}</strong>
+        {' · '}
+        {child.batch_count === 1
+          ? t('guardian_one_batch')
+          : t('guardian_batch_count', child.batch_count)}
+      </p>
 
       <div className={wide ? 'dash dash-2' : undefined}>
         <div>
           {pay ? (
-            <div className="card" style={wide ? { border: '2px solid var(--primary)' } : undefined}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  alignItems: 'center',
-                }}
-              >
-                <span className="label">{t('guardian_next_payment', name)}</span>
+            <section className="card" aria-labelledby="child-due">
+              <div className="fees-seat-head">
+                <h2 id="child-due" className="label grow" style={{ margin: 0 }}>
+                  {t('web_family_fees_due_of', name)}
+                </h2>
                 {pay.days_late !== null && pay.days_late !== undefined ? (
                   <span className="chip chip-overdue">
                     <WarningIcon size={14} />
@@ -150,7 +161,7 @@ function ChildView({ child }: { child: Child }) {
               <div className="meta">
                 {[
                   pay.batch_name,
-                  formatMonth(pay.period, lang),
+                  formatMonthYear(pay.period, lang),
                   pay.due_date ? t('guardian_due_on', formatShortDate(pay.due_date, lang)) : null,
                 ]
                   .filter(Boolean)
@@ -165,32 +176,49 @@ function ChildView({ child }: { child: Child }) {
                   )}
                 </div>
               ) : null}
-              {/* G1: Pay opens the child's payments first, as on Android; that
-              screen offers Send money. */}
               <div className="button-row">
-                <Link
-                  className="btn btn-primary btn-money"
-                  to={familyPaths.payments('child', pay.enrollment_id)}
-                >
-                  {t('guardian_pay_amount', Money.fromWire(pay.amount_due).format())}
+                {online && fresh ? (
+                  <Link
+                    className="btn btn-primary btn-money"
+                    to={familyPaths.pay('child', pay.enrollment_id)}
+                  >
+                    {t('guardian_pay_amount', Money.fromWire(pay.total_due).format())}
+                  </Link>
+                ) : (
+                  <button type="button" className="btn btn-primary btn-money" disabled>
+                    {t('pay_needs_connection')}
+                  </button>
+                )}
+                <Link className="btn btn-text" to={FAMILY_FEES}>
+                  {t('web_family_see_fees')}
                 </Link>
               </div>
-            </div>
-          ) : null}
+            </section>
+          ) : (
+            <section className="card" aria-labelledby="child-due">
+              <h2 id="child-due" className="title" style={{ margin: 0 }}>
+                {t('payments_nothing_due')}
+              </h2>
+              <div className="button-row">
+                <Link className="btn btn-outline" to={FAMILY_FEES}>
+                  {t('web_family_see_fees')}
+                </Link>
+              </div>
+            </section>
+          )}
 
+          {/* A waiting payment names no seat, so it opens Fees, where each
+              one sits under the seat whose history it came from. */}
           {(child.waiting ?? []).map((w, i) => (
             <Link
               key={i}
               className="card card-link"
-              to={familyPaths.payments(
-                'child',
-                pay?.enrollment_id ?? child.batches?.[0]?.enrollment_id ?? '',
-              )}
+              to={FAMILY_FEES}
               style={{ display: 'flex', gap: 12, alignItems: 'center' }}
             >
               <div className="grow">
                 <div className="title">
-                  {w.batch_name} · {formatMonth(w.period, lang)}
+                  {w.batch_name} · {formatMonthYear(w.period, lang)}
                 </div>
                 <div className="amount">{Money.fromWire(w.amount).format()}</div>
                 {w.submitted_at ? (
@@ -239,7 +267,27 @@ function ChildView({ child }: { child: Child }) {
               <Link className="row" to={familyPaths.batch('child', b.enrollment_id)}>
                 <div className="grow">
                   <div className="title">{b.batch_name}</div>
-                  <div className="meta">{b.teacher_display_name ?? ''}</div>
+                  <div className="meta">
+                    {[
+                      b.teacher_display_name,
+                      b.next_session
+                        ? t(
+                            'web_family_next',
+                            whenLabel(
+                              {
+                                date: b.next_session.date,
+                                startTime: b.next_session.start_time,
+                                startsInMinutes: b.next_session.starts_in_minutes ?? null,
+                              },
+                              lang,
+                              t,
+                            ),
+                          )
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
                 </div>
                 <ChevronIcon />
               </Link>

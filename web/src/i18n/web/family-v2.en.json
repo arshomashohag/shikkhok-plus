@@ -80,5 +80,11 @@
   "web_pay_next_3_sub": "Approved, or not accepted with the teacher's reason.",
   "web_pay_dont_resend": "Please don't send this {1} again while it is being checked.",
   "web_pay_view_payment": "View payment",
-  "web_pay_back_to_fees": "Back to fees"
+  "web_pay_back_to_fees": "Back to fees",
+  "web_family_check_invitations": "Check invitations",
+  "web_family_fees_due_of": "{1}'s fees due",
+  "web_family_see_fees": "See fees",
+  "web_family_next": "next: {1}",
+  "web_family_copy_number": "Copy number {1}",
+  "web_family_waiting_check": "waiting for your teacher to check"
 }
