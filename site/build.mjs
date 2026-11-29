@@ -18,11 +18,18 @@
 //     links, the sitemap), WEB_APP_URL and API_URL differ per environment,
 //     so they are substituted here rather than hard-coded.
 //
-//   * **The public hub's stylesheet.** The hub's pages are rendered by the
-//     API (app/hub/public), but served on this site's host, so their one
-//     stylesheet must be here: app/hub/public/static/hub.css is copied to
+//   * **The public hub's stylesheet, which is also the site's base.** The
+//     hub's pages are rendered by the API (app/hub/public), but served on
+//     this site's host, so their one stylesheet must be here:
+//     app/hub/public/static/hub.css is copied to
 //     hub-assets/hub.<first 12 hex of its SHA-256>.css, the name the API
-//     computes from the same file and links (render.STYLESHEET_PATH).
+//     computes from the same file and links (render.STYLESHEET_PATH). The
+//     site's pages link the same file before their own site.css, so the hub
+//     and the site share one set of tokens, one header and one set of
+//     components (redesign v2). Its self-hosted fonts are copied beside it,
+//     to hub-assets/fonts/<name>.<8 hex of SHA-256>.<ext>, the names
+//     hub.css spells; a url() in it that names no such file is a build
+//     error.
 //
 // An unknown {{variable}} or a reference to an asset that does not exist is
 // a build error, never a silently broken page.
@@ -53,6 +60,11 @@ export function hubStylesheetPath(content) {
   const hash = createHash('sha256').update(content).digest('hex').slice(0, HUB_HASH_LENGTH)
   return `/hub-assets/hub.${hash}.css`
 }
+
+// The fonts hub.css names, beside it: Inter and the Noto Bengali the app
+// ships, with their licences.
+export const HUB_FONTS = join(HERE, '..', 'app', 'hub', 'public', 'static', 'fonts')
+export const HUB_FONT_EXTENSIONS = ['.woff2', '.ttf']
 
 // The public hub's one script [0051], named the same way: render.SCRIPT_PATH.
 export const HUB_JS = join(HERE, '..', 'app', 'hub', 'public', 'static', 'hub.js')
@@ -246,7 +258,9 @@ export async function build({ outDir = DIST, env = process.env } = {}) {
     await emit(file, Buffer.from(css))
   }
 
-  // 2. Pages.
+  // 2. Pages, which link the hub's stylesheet as their base.
+  const hubCss = await readFile(HUB_CSS)
+  const hubStylesheet = hubStylesheetPath(hubCss)
   const partial = (name) => readFile(join(SRC, 'partials', `${name}.html`), 'utf8')
   const layout = await partial('layout')
   const pageFiles = (await walk(join(SRC, 'pages'))).filter((f) => f.endsWith('.html'))
@@ -290,11 +304,13 @@ export async function build({ outDir = DIST, env = process.env } = {}) {
       url: canonical,
       alternate_path: standalone ? '/' : alternateOf(path),
       faq_current: path.endsWith('/faq/') ? ' aria-current="page"' : '',
+      home_current: path === '/' || path === '/bn/' ? ' aria-current="page"' : '',
       head_links: headLinks,
       SITE_URL: config.siteUrl,
       WEB_APP_URL: config.webAppUrl,
       API_URL: config.apiUrl,
       ACCOUNT_DELETION_URL: `${config.apiUrl}/account-deletion`,
+      HUB_STYLESHEET: hubStylesheet,
       PLAY_URL,
       CONTACT_EMAIL,
     }
@@ -309,11 +325,28 @@ export async function build({ outDir = DIST, env = process.env } = {}) {
     await writeFile(out, html)
   }
 
-  // 3. The public hub's stylesheet, under the API's name for it.
-  const hubCss = await readFile(HUB_CSS)
-  const hubStylesheet = hubStylesheetPath(hubCss)
-  await mkdir(join(outDir, 'hub-assets'), { recursive: true })
+  // 3. The public hub's stylesheet, under the API's name for it, and the
+  //    fonts it names, each under its content hash; the licences as they are.
+  await mkdir(join(outDir, 'hub-assets', 'fonts'), { recursive: true })
   await writeFile(join(outDir, ...hubStylesheet.slice(1).split('/')), hubCss)
+  const hubFonts = []
+  for (const file of await walk(HUB_FONTS)) {
+    const ext = extname(file)
+    const base = file.split(sep).pop()
+    let name = base
+    if (HUB_FONT_EXTENSIONS.includes(ext)) {
+      name = `${base.slice(0, -ext.length)}.${hashOf(await readFile(file))}${ext}`
+    } else if (ext !== '.txt') {
+      throw new Error(`${file}: ${ext} is neither a font nor a licence`)
+    }
+    await copyFile(file, join(outDir, 'hub-assets', 'fonts', name))
+    hubFonts.push(`fonts/${name}`)
+  }
+  for (const m of hubCss.toString('utf8').matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) {
+    if (!hubFonts.includes(m[1])) {
+      throw new Error(`hub.css names ${m[1]}, which is not a file under app/hub/public/static/fonts by that hash`)
+    }
+  }
 
   // 3b. The hub's script, and the map libraries from the web install.
   const hubJs = await readFile(HUB_JS)
@@ -381,6 +414,7 @@ export async function build({ outDir = DIST, env = process.env } = {}) {
     config,
     assets: assetMap,
     hubStylesheet,
+    hubFonts,
     hubScript,
     hubVendor,
     pages: pages.map(({ rel, path, lang, standalone }) => ({ rel, path, lang, standalone })),

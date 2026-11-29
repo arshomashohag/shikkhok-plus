@@ -194,12 +194,12 @@ describe('links and assets', () => {
         // libraries under their pinned versions [0051].
         assert.match(
           name,
-          /^hub-assets\/(hub\.[0-9a-f]{12}\.(css|js)|vendor\/(maplibre-gl|pmtiles)-[0-9]+\.[0-9]+\.[0-9]+\/[a-z-]+\.(mjs|js|css|txt))$/i,
+          /^hub-assets\/(hub\.[0-9a-f]{12}\.(css|js)|fonts\/(\w+\.[0-9a-f]{8}\.(woff2|ttf)|OFL(-Inter)?\.txt)|vendor\/(maplibre-gl|pmtiles)-[0-9]+\.[0-9]+\.[0-9]+\/[a-z-]+\.(mjs|js|css|txt))$/i,
           `${name} is unexpected`,
         )
         continue
       }
-      assert.match(name, /(\.html|^robots\.txt|^sitemap\.xml|^favicon\.ico|^OFL\.txt)$/, `${name} is unexpected`)
+      assert.match(name, /(\.html|^robots\.txt|^sitemap\.xml|^favicon\.ico|^OFL(-Inter)?\.txt)$/, `${name} is unexpected`)
     }
   })
 
@@ -316,18 +316,22 @@ describe('the two languages mirror each other', () => {
     assert.deepEqual(ids('bn/index.html'), ids('index.html'))
   })
 
-  it('answers the same FAQ questions, in the same order, 12 to 16 of them', () => {
+  // 20 since redesign v2, which groups the answers by audience and adds the
+  // five hub questions the approved FAQ boards draw (S-FAQ-D, S-FAQ-BN-M).
+  it('answers the same FAQ questions, in the same order, 12 to 20 of them', () => {
     const entries = (p) => [...read(p).matchAll(/<details id="([\w-]+)">\s*<summary>([^<]+)<\/summary>/g)]
     const en = entries('faq/index.html')
     const bn = entries('bn/faq/index.html')
-    assert.ok(en.length >= 12 && en.length <= 16, `${en.length} English questions`)
+    assert.ok(en.length >= 12 && en.length <= 20, `${en.length} English questions`)
     assert.equal(bn.length, en.length)
     assert.deepEqual(
       bn.map((m) => m[1]),
       en.map((m) => m[1]),
     )
-    assert.equal((read('faq/index.html').match(/<details\b/g) || []).length, en.length)
-    assert.equal((read('bn/faq/index.html').match(/<details\b/g) || []).length, bn.length)
+    // Inside <main>: the shared header's phone menu is a <details> too.
+    const inMain = (p) => read(p).split('<main id="main">')[1].split('</main>')[0]
+    assert.equal((inMain('faq/index.html').match(/<details\b/g) || []).length, en.length)
+    assert.equal((inMain('bn/faq/index.html').match(/<details\b/g) || []).length, bn.length)
   })
 
   it('writes the Bangla pages in Bangla', () => {
@@ -405,6 +409,93 @@ describe('the public hub script and map libraries [0051]', () => {
         assert.ok(result.hubVendor.includes(shipped), `${shipped} is missing`)
         const original = readFileSync(join(WEB, 'node_modules', name, ...file.split('/')))
         assert.ok(readFileSync(join(out, ...shipped.split('/'))).equals(original), shipped)
+      }
+    }
+  })
+})
+
+describe('redesign v2: one header, one stylesheet, honest copy', () => {
+  const pages = ['index.html', 'faq/index.html', 'bn/index.html', 'bn/faq/index.html', '404.html']
+  const OFFLINE =
+    "On Android, attendance and class topics are kept on your phone if the connection drops, and send when you're back online. Fees and everything else need a connection."
+
+  it('links the shared hub stylesheet before the site stylesheet on every page', () => {
+    for (const p of pages) {
+      const links = [...read(p).matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1])
+      assert.equal(links.length, 2, `${p}: ${links}`)
+      assert.equal(links[0], result.hubStylesheet, `${p}: the hub stylesheet is not first`)
+      assert.match(links[1], /^\/assets\/site\.[0-9a-f]{8}\.css$/, `${p}: site.css`)
+    }
+  })
+
+  it('ships the fonts the shared stylesheet names, same-origin', () => {
+    const css = read(result.hubStylesheet.slice(1))
+    const named = [...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1])
+    assert.equal(named.length, 3)
+    for (const ref of named) {
+      assert.match(ref, /^fonts\/\w+\.[0-9a-f]{8}\.(woff2|ttf)$/)
+      assert.ok(existsSync(join(out, 'hub-assets', ...ref.split('/'))), `${ref} is not shipped`)
+    }
+    for (const licence of ['OFL.txt', 'OFL-Inter.txt']) {
+      assert.ok(existsSync(join(out, 'hub-assets', 'fonts', licence)), `hub-assets/fonts/${licence}`)
+      assert.ok(existsSync(join(out, licence)), licence)
+    }
+  })
+
+  it('carries the one header on every page, the 404 included, linking to the hub', () => {
+    for (const p of pages) {
+      const html = read(p)
+      const header = html.split('<header class="top">')[1]?.split('</header>')[0]
+      assert.ok(header, `${p}: no shared header`)
+      const hub = p.startsWith('bn/') ? '/hub/bn' : '/hub/en'
+      const nav = header.split('<nav class="top-nav"')[1].split('</nav>')[0]
+      assert.ok(nav.includes(`href="${hub}"`), `${p}: the header does not link to ${hub}`)
+      assert.ok(header.includes(`href="${ENV.WEB_APP_URL}"`), `${p}: no Sign in`)
+      assert.ok(header.includes('<details class="menu">'), `${p}: no phone menu`)
+      assert.ok(html.includes('class="foot"'), `${p}: no shared footer`)
+    }
+  })
+
+  it('keeps every account-deletion link on the API route', () => {
+    const label = /<a href="([^"]*)">(Delete your account|অ্যাকাউন্ট মুছুন|account deletion page|অ্যাকাউন্ট মোছার পাতায়)<\/a>/g
+    let seen = 0
+    for (const p of pages) {
+      for (const m of read(p).matchAll(label)) {
+        assert.equal(m[1], 'https://api.example.test/account-deletion', `${p}: ${m[0]}`)
+        seen++
+      }
+    }
+    assert.ok(seen >= pages.length, `only ${seen} deletion links`)
+  })
+
+  it('says exactly what works offline, on the home page and in the FAQ', () => {
+    assert.ok(read('index.html').includes(OFFLINE), 'home page')
+    const faq = read('faq/index.html').split('<details id="offline">')[1].split('</details>')[0]
+    assert.ok(faq.includes(`<p>${OFFLINE}</p>`), 'FAQ')
+  })
+
+  it('shows no English-interface screenshot on a Bangla page', () => {
+    for (const p of ['bn/index.html', 'bn/faq/index.html']) {
+      assert.ok(!/<img\b/.test(read(p).split('<main id="main">')[1]), `${p} carries a screenshot`)
+    }
+  })
+
+  it('writes numbers in Latin digits on the Bangla pages', () => {
+    for (const p of ['bn/index.html', 'bn/faq/index.html']) {
+      assert.ok(!/[০-৯]/.test(read(p)), `${p} has a Bangla digit`)
+    }
+  })
+
+  it('groups the FAQ by audience, the hub questions included', () => {
+    for (const p of ['faq/index.html', 'bn/faq/index.html']) {
+      const html = read(p)
+      const groups = [...html.matchAll(/<section id="(g-[a-z]+)" class="faq-group"/g)].map((m) => m[1])
+      assert.deepEqual(groups, ['g-start', 'g-teach', 'g-fam', 'g-hub', 'g-priv'], p)
+      const jump = html.split('<nav class="jump"')[1].split('</nav>')[0]
+      for (const g of groups) assert.ok(jump.includes(`href="#${g}"`), `${p}: no jump to ${g}`)
+      const hub = html.split('<section id="g-hub"')[1].split('</section>')[0]
+      for (const id of ['ask-to-join', 'interest', 'list-batches', 'reviews', 'near-me']) {
+        assert.ok(hub.includes(`<details id="${id}">`), `${p}: ${id} is not in the hub group`)
       }
     }
   })
