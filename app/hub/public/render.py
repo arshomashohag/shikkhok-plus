@@ -142,6 +142,11 @@ _BROWSE_LEVELS: Final[tuple[str, ...]] = (
 #: At or below this many free seats a batch reads as nearly full.
 _FEW_SEATS: Final[int] = 3
 
+#: How far around a centre its "Directions" map looks, in kilometres: one
+#: of the search's ``km`` choices, wide enough that the edge's rounding of
+#: ``near`` to two decimals cannot push the centre's own pin out of it.
+_DIRECTIONS_KM: Final[int] = 2
+
 #: How much of a headline or description becomes the meta description.
 _DESCRIPTION_LENGTH: Final[int] = 160
 
@@ -603,6 +608,30 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         """
         return _report_href("reply", review.review_id)
 
+    def directions(card: HubOwnerCard) -> str | None:
+        """Link a centre's street address to the hub's own map [0051].
+
+        The search page's map, around the owner's grid-cell centre -- the
+        place the card already publishes, never a finer point -- nearest
+        first, so the owner's own pin leads the list beside it. Nothing
+        third-party is linked, so no map provider learns who looked, as the
+        map itself promises. None without a place or with the map off: a
+        search page drawing no map gives no directions.
+
+        :param card: The owner card
+        :return: The search page's path and query, or None
+        """
+        if card.place is None or not map_enabled():
+            return None
+        query = urlencode(
+            {
+                "near": f"{card.place.lat},{card.place.lng}",
+                "km": _DIRECTIONS_KM,
+                "sort": "nearest",
+            }
+        )
+        return f"/hub/{locale}?{query}"
+
     def seats_line(seats: PublicSeats) -> str:
         """Say how many seats are free, or that the batch is full.
 
@@ -685,6 +714,7 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         "seats_updated": seats_updated,
         "seats_level": seats_level,
         "distance": distance,
+        "directions": directions,
         "fee_limit": fee_limit,
         "month_of": month_of,
     }

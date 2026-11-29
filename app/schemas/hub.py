@@ -100,7 +100,10 @@ class OwnerListingUpdateRequest(BaseModel):
     :ivar teaching_mode: How the owner teaches
     :ivar district_code: The district's BBS code
     :ivar upazila_code: The upazila's BBS code; must lie in the district
-    :ivar street_address: A centre's street address
+    :ivar street_address: A coaching centre's street address, shown on its
+        public owner and batch pages; folded to one line, and an empty or
+        blank value removes it. A solo tutor's is refused with
+        ``HUB_ADDRESS_CENTRE_ONLY``
     :ivar public_contact_phone: The one number shown publicly
     :ivar accepts_enquiries: Whether the owner agrees to receive join
         requests; stored even while join requests are switched off

@@ -45,6 +45,11 @@
 <dt>{{ m("batch_area") }}</dt>
 <dd>{{ area(owner) }}</dd>
 {% endif %}
+{% if view.street_address %}
+{#- The centre's street address, as on its owner page; never a tutor's. -#}
+<dt>{{ m("owner_address") }}</dt>
+<dd>{{ view.street_address }}</dd>
+{% endif %}
 {% if batch.subjects %}
 <dt>{{ m("batch_subjects") }}</dt>
 <dd>{{ batch.subjects | join(", ") }}</dd>
@@ -128,6 +133,11 @@
 {% if area(owner) %}
 <dt>{{ m("batch_area") }}</dt>
 <dd>{{ area(owner) }}</dd>
+{% endif %}
+{% if view.street_address %}
+{% set way = directions(owner) %}
+<dt>{{ m("owner_address") }}</dt>
+<dd><span>{{ view.street_address }}</span>{% if way %} <a href="{{ way }}">{{ m("directions") }}</a>{% endif %}</dd>
 {% endif %}
 <dt>{{ m("batch_teachers") }}</dt>
 <dd>{{ (batch.teacher_names or [owner.public_name]) | join(", ") }}</dd>

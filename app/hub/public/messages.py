@@ -245,6 +245,8 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "owner_qualifications": {"en": "Qualifications", "bn": "যোগ্যতা"},
     "owner_teaching_mode": {"en": "How they teach", "bn": "পড়ানোর ধরন"},
     "owner_address": {"en": "Address", "bn": "ঠিকানা"},
+    # Beside a centre's street address: the hub's own map around the centre.
+    "directions": {"en": "Directions", "bn": "কীভাবে যাবেন"},
     "owner_contact": {"en": "Contact", "bn": "যোগাযোগ"},
     "owner_batches": {"en": "Batches", "bn": "ব্যাচসমূহ"},
     "owner_no_batches": {

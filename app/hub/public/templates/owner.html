@@ -71,8 +71,11 @@
 <dd>{{ labels("hub_mode_", view.teaching_mode) }}</dd>
 {% endif %}
 {% if view.street_address %}
+{#- A centre's street address, only where its owner chose to show it; a
+    tutor's is never stored or published, so this never renders for one. -#}
+{% set way = directions(owner) %}
 <dt>{{ m("owner_address") }}</dt>
-<dd>{{ view.street_address }}</dd>
+<dd><span>{{ view.street_address }}</span>{% if way and not preview %} <a href="{{ way }}">{{ m("directions") }}</a>{% endif %}</dd>
 {% endif %}
 {% if view.public_contact_phone %}
 <dt>{{ m("owner_contact") }}</dt>
