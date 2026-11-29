@@ -1,0 +1,144 @@
+/* Family screens shared by the student and guardian lenses (v2). Tokens from styles/tokens.css. */
+
+/* The notifications bell in a family app bar, with the server's unread count. */
+.family-bell {
+  position: relative;
+  margin: -8px -12px -8px 0;
+  color: var(--on-surface);
+  text-decoration: none;
+}
+.family-bell-count {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--overdue-fill);
+  color: var(--on-overdue-fill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------ Fees tab */
+
+.fees-headline h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.fees-seats {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+@media (min-width: 900px) {
+  .fees-seats {
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  }
+}
+.fees-child {
+  margin-top: var(--s6);
+}
+.fees-child-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.fees-child-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.fees-seat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+}
+.card + .fees-seat,
+.fees-seats .card + .card {
+  margin-top: 0;
+}
+.fees-seat-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.fees-seat-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.fees-seat-head .chip {
+  white-space: normal;
+}
+.fees-seat-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+.fees-seat-head .meta {
+  margin: 2px 0 0;
+}
+.fees-months {
+  margin: 0 calc(-1 * var(--s4));
+}
+.fees-months .row,
+.fees-extra {
+  align-items: center;
+  gap: var(--s3);
+}
+.fees-months .grow,
+.fees-extra .grow {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.fees-months .chip,
+.fees-extra .chip {
+  white-space: normal;
+}
+.fees-note {
+  align-items: flex-start;
+  margin: 0;
+}
+.fees-note .grow {
+  flex: 1;
+  min-width: 0;
+}
+.fees-note p {
+  margin: var(--s1) 0 0;
+}
+.fees-note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.fees-reason {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.fees-seat-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--outline-variant);
+}
+.fees-owed {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.fees-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}

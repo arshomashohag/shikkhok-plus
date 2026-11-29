@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes } from 'react-router'
+import { Link, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { json, renderScreen } from '../../../test/render'
 import { FamilyFees } from './FamilyFees'
@@ -67,40 +67,78 @@ const posted = () => {
   return call ? JSON.parse((call[1] as RequestInit).body as string) : null
 }
 
+const bank = {
+  method_id: 'm-bank',
+  kind: 'bank',
+  provider: 'Dutch-Bangla Bank',
+  mobile_number: null,
+  account_name: 'Rahman Physics Care',
+  account_number: '1234567890',
+  branch_name: 'Mirpur',
+  note: null,
+}
+
+function studentApi(extra: Partial<Record<string, () => Response>> = {}) {
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    for (const [part, answer] of Object.entries(extra)) if (url.includes(part)) return answer!()
+    if (url.endsWith('/v1/me/enrollments'))
+      return json(200, [
+        { enrollment_id: 'e1', batch_name: 'Physics A', teacher_display_name: 'Mahfuz' },
+      ])
+    if (url.includes('/v1/me/enrollments/e1/payment-methods'))
+      return json(200, { ...methods, methods: [...methods.methods, bank] })
+    if (url.includes('/v1/payments/owed'))
+      return json(200, {
+        owed_together: '1200.00',
+        children: [{ enrollment_id: 'e1', display_name: 'তাসনিম', owed: '1200.00' }],
+      })
+    if (url.endsWith('/v1/payments') && init?.method === 'POST')
+      return json(201, { ...sent(), total_amount: '1200.00' })
+    return json(404, {})
+  })
+}
+
+/** Step 1: choose a method by its label and continue. */
+async function choose(name: RegExp) {
+  await userEvent.click(await screen.findByRole('radio', { name }))
+  const go = screen.getByRole('button', { name: 'Continue' })
+  await waitFor(() => expect(go).toBeEnabled())
+  await userEvent.click(go)
+}
+
 describe('PayScreen', () => {
-  it('a student pays by bKash: owed amount filled in, exact body, sent page', async () => {
-    fetchMock.mockImplementation(async (url: string) => {
-      if (url.endsWith('/v1/me/enrollments'))
-        return json(200, [
-          { enrollment_id: 'e1', batch_name: 'Physics A', teacher_display_name: 'Mahfuz' },
-        ])
-      if (url.includes('/v1/me/enrollments/e1/payment-methods')) return json(200, methods)
-      if (url.includes('/v1/payments/owed'))
-        return json(200, {
-          owed_together: '1200.00',
-          children: [{ enrollment_id: 'e1', display_name: 'তাসনিম', owed: '1200.00' }],
-        })
-      if (url.endsWith('/v1/payments')) return json(201, { ...sent(), total_amount: '1200.00' })
-      return json(404, {})
-    })
+  it('a student pays by bKash in three steps: owed amount filled in, exact body, sent page', async () => {
+    studentApi()
     route('me', 'pay', <PayScreen reader="me" />, '/my/e1/pay')
 
-    await userEvent.click(await screen.findByRole('button', { name: /bKash/ }))
-    const amount = screen.getByLabelText('Amount')
-    await waitFor(() => expect(amount).toHaveValue('1200'))
-    expect(screen.getByText(/Owed for তাসনিম: ৳1,200/)).toBeInTheDocument()
+    // Step 1: what is owed is the server's, and Continue waits for a method.
+    expect(await screen.findByText(/Owed for তাসনিম: ৳1,200/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pay ৳1,200' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    expect(screen.getByText('Choose how you will pay to continue.')).toBeInTheDocument()
+    await choose(/bKash/)
 
+    // Step 2: the number and the amount to copy, then "I've sent".
+    expect(await screen.findByText('Step 2 of 3 · Send the money')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy number 01711000001' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy amount 1200' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: "I've sent ৳1,200" }))
+
+    // Step 3: Send says exactly what is still missing.
+    const amount = await screen.findByLabelText('Amount sent')
+    expect(amount).toHaveValue('1200')
     const send = screen.getByRole('button', { name: 'Send for checking' })
     expect(send).toBeDisabled()
+    expect(send).toHaveAccessibleDescription(/The transaction ID from the bKash SMS/)
     await userEvent.type(screen.getByLabelText('Transaction ID'), 'BJK40')
-    expect(screen.getByText(/This looks too short/)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(/This looks too short/)
     expect(send).toBeDisabled()
     await userEvent.type(screen.getByLabelText('Transaction ID'), '0Q1IL')
+    expect(screen.queryByText('To send, still needed:')).toBeNull()
     await userEvent.click(send)
 
-    expect(await screen.findByText('Payment sent')).toBeInTheDocument()
-    const body = posted()
-    expect(body).toEqual({
+    expect(await screen.findByRole('heading', { name: 'Payment sent' })).toBeInTheDocument()
+    expect(posted()).toEqual({
       enrollment_ids: ['e1'],
       payment_method_id: 'm-bkash',
       cash: false,
@@ -112,6 +150,73 @@ describe('PayScreen', () => {
       client_mutation_id: expect.any(String),
     })
     expect(screen.getByText(/against TrxID BJK400Q1IL/)).toBeInTheDocument()
+    expect(screen.getByText('What happens next')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View payment' })).toHaveAttribute(
+      'href',
+      '/my/y-a/fees',
+    )
+  })
+
+  it('keeps each step in history, so Back returns to the step before with the input kept', async () => {
+    studentApi()
+    route('me', 'pay', <PayScreen reader="me" />, '/my/e1/pay')
+    await choose(/bKash/)
+    await userEvent.click(await screen.findByRole('button', { name: "I've sent ৳1,200" }))
+    await userEvent.type(await screen.findByLabelText('Transaction ID'), 'ABC123XYZ')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(await screen.findByText('Step 2 of 3 · Send the money')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: "I've sent ৳1,200" }))
+    expect(await screen.findByLabelText('Transaction ID')).toHaveValue('ABC123XYZ')
+  })
+
+  it('a bank payment shows the details with Copy, then asks where it was sent from', async () => {
+    studentApi()
+    route('me', 'pay', <PayScreen reader="me" />, '/my/e1/pay')
+    await choose(/Bank transfer or deposit/)
+    expect(await screen.findByText('Steps 2 and 3 of 3 · Transfer, then tell your teacher'))
+    expect(screen.getByText('Rahman Physics Care')).toBeInTheDocument()
+    const copy = screen.getByRole('button', { name: 'Copy account number 1234567890' })
+    // jsdom has no clipboard: the failure is said, not swallowed.
+    await userEvent.click(copy)
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't copy")
+    expect(screen.getByRole('button', { name: 'Send for checking' })).toHaveAccessibleDescription(
+      /The account you sent from/,
+    )
+    await userEvent.type(screen.getByLabelText('Sent from'), 'A/C 4321')
+    await userEvent.click(screen.getByRole('button', { name: 'Send for checking' }))
+    await screen.findByRole('heading', { name: 'Payment sent' })
+    expect(posted()).toMatchObject({
+      payment_method_id: 'm-bank',
+      from_account: 'A/C 4321',
+      transaction_id: null,
+    })
+  })
+
+  it('asks before leaving with typed input, and leaves only when told to', async () => {
+    studentApi()
+    renderScreen(
+      <>
+        <Link to="/fees">Fees tab</Link>
+        <Routes>
+          <Route path="/my/:seat/pay" element={<PayScreen reader="me" />} />
+          <Route path="*" element={<div>elsewhere</div>} />
+        </Routes>
+      </>,
+      '/my/e1/pay',
+    )
+    await choose(/bKash/)
+    await userEvent.click(await screen.findByRole('button', { name: "I've sent ৳1,200" }))
+    await userEvent.type(await screen.findByLabelText('Transaction ID'), 'ABC123XYZ')
+
+    await userEvent.click(screen.getByRole('link', { name: 'Fees tab' }))
+    expect(await screen.findByRole('dialog', { name: 'Discard what you typed?' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(screen.getByLabelText('Transaction ID')).toHaveValue('ABC123XYZ')
+
+    await userEvent.click(screen.getByRole('link', { name: 'Fees tab' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard and leave' }))
+    expect(await screen.findByText('elsewhere')).toBeInTheDocument()
   })
 
   it('a guardian pays for two children in one batch together, in cash, and a retry reuses its key', async () => {
@@ -160,19 +265,26 @@ describe('PayScreen', () => {
     })
     route('child', 'pay', <PayScreen reader="child" />, '/child/y-a/pay')
 
-    await userEvent.click(await screen.findByRole('button', { name: /Cash in hand/ }))
-    // Opened for আয়ান: only his seat is chosen; the server's owed fills the amount.
-    await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('1200'))
-    const tasnim = screen.getByRole('button', { name: 'তাসনিম জাহান' })
+    // Opened for আয়ান: only his seat is chosen; adding his sister re-reads the owed.
+    const tasnim = await screen.findByRole('button', { name: 'তাসনিম জাহান' })
     expect(tasnim).toHaveAttribute('aria-pressed', 'false')
+    await screen.findByText(/Owed for আয়ান রহমান: ৳1,200/)
     await userEvent.click(tasnim)
-    // A changed choice re-reads what is owed; the untouched amount follows it.
-    await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('2400'))
+    expect(await screen.findByText(/Owed for তাসনিম জাহান and আয়ান রহমান: ৳2,400/))
+    await choose(/Cash at the centre/)
+
+    // Cash: the teacher records it; telling them is still possible.
+    expect(await screen.findByText('Hand cash to the teacher at the centre')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'OK, back to fees' })).toHaveAttribute('href', '/fees')
+    await userEvent.click(screen.getByText('Already handed it over? Tell your teacher'))
+    expect(screen.getByLabelText('Amount sent')).toHaveValue('2400')
+    expect(screen.queryByLabelText('Transaction ID')).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Send for checking' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't send. No connection.")
+    expect(screen.getByLabelText('Amount sent')).toHaveValue('2400')
     await userEvent.click(screen.getByRole('button', { name: 'Send for checking' }))
-    expect(await screen.findByText('Payment sent')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Payment sent' })).toBeInTheDocument()
 
     const bodies = fetchMock.mock.calls
       .filter(([u]) => (u as string).endsWith('/v1/payments'))
@@ -187,6 +299,25 @@ describe('PayScreen', () => {
       transaction_id: null,
       from_account: null,
     })
+  })
+
+  it('says when the teacher has no payment methods, and still offers cash', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith('/v1/me/enrollments'))
+        return json(200, [
+          { enrollment_id: 'e1', batch_name: 'Physics A', teacher_display_name: 'Mahfuz' },
+        ])
+      if (url.includes('payment-methods'))
+        return json(200, { teacher_display_name: 'Mahfuz', services: [], methods: [] })
+      if (url.includes('/v1/payments/owed'))
+        return json(200, { owed_together: '0.00', children: [] })
+      return json(404, {})
+    })
+    route('me', 'pay', <PayScreen reader="me" />, '/my/e1/pay')
+    expect(
+      await screen.findByText("This teacher hasn't added payment methods yet."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Cash at the centre/ })).toBeInTheDocument()
   })
 
   it('says so when there is nothing to pay for', async () => {
@@ -210,10 +341,14 @@ describe('PayScreen', () => {
       return json(201, sent('approved'))
     })
     route('me', 'pay', <PayScreen reader="me" />, '/my/e1/pay')
-    await userEvent.click(await screen.findByRole('button', { name: /bKash/ }))
     expect(await screen.findByText(/Nothing is owed for তাসনিম right now/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Amount')).toHaveValue('')
-    await userEvent.type(screen.getByLabelText('Amount'), '500')
+    await choose(/bKash/)
+    await userEvent.click(await screen.findByRole('button', { name: "I've sent the money" }))
+    expect(screen.getByLabelText('Amount sent')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Send for checking' })).toHaveAccessibleDescription(
+      /The amount you sent/,
+    )
+    await userEvent.type(screen.getByLabelText('Amount sent'), '500')
     await userEvent.type(screen.getByLabelText('Transaction ID'), 'ABCDEF1234')
     await userEvent.click(screen.getByRole('button', { name: 'Send for checking' }))
     expect(await screen.findByText('Already recorded')).toBeInTheDocument()
