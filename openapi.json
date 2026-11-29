@@ -14781,7 +14781,7 @@
       },
       "VerifyResponse": {
         "additionalProperties": false,
-        "description": "What a verified code or a password yields.\n\n**From ``POST /v1/auth/verify``** [0032]: never tokens. A\n``password_setup_token`` carries the person to\n``POST /v1/auth/password/setup``, and ``mfa_required`` says the\nauthenticator code must come with the password there.\n\n**From ``POST /v1/auth/password``**: the token pair, or, for an\naccount with two-step verification on, ``mfa_challenge`` for the\nexisting ``POST /v1/auth/mfa``.\n\n:ivar access_token: The bearer token, when signed in\n:ivar refresh_token: The rotation token, likewise\n:ivar expires_in: Access-token lifetime in seconds, likewise\n:ivar mfa_required: True when an authenticator code must follow\n:ivar mfa_challenge: Carries a password sign-in to that step\n:ivar mfa_expires_in: Seconds until the challenge lapses\n:ivar password_setup_token: From a verified code: the right to choose\n    a password, and nothing else\n:ivar password_setup_expires_in: Seconds until it lapses",
+        "description": "What a verified code or a password yields.\n\n**From ``POST /v1/auth/verify``** [0032]: never tokens. A\n``password_setup_token`` carries the person to\n``POST /v1/auth/password/setup``, and ``mfa_required`` says the\nauthenticator code must come with the password there.\n\n**From ``POST /v1/auth/password``**: the token pair, or, for an\naccount with two-step verification on, ``mfa_challenge`` for the\nexisting ``POST /v1/auth/mfa``.\n\n:ivar access_token: The bearer token, when signed in\n:ivar refresh_token: The rotation token, likewise\n:ivar expires_in: Access-token lifetime in seconds, likewise\n:ivar mfa_required: True when an authenticator code must follow\n:ivar mfa_challenge: Carries a password sign-in to that step\n:ivar mfa_expires_in: Seconds until the challenge lapses\n:ivar password_setup_token: From a verified code: the right to choose\n    a password, and nothing else\n:ivar password_setup_expires_in: Seconds until it lapses\n:ivar existing_account: From ``POST /v1/auth/verify`` only: True when\n    a signup form was waiting for this number or address but it\n    already had an account, so the code signed in to that account and\n    the form was discarded. Reported only after the code is accepted,\n    so it reaches only the person who holds the destination (owner\n    decision 2026-11-29); the signup route itself still answers every\n    number alike [C-07]",
         "properties": {
           "access_token": {
             "anyOf": [
@@ -14793,6 +14793,11 @@
               }
             ],
             "title": "Access Token"
+          },
+          "existing_account": {
+            "default": false,
+            "title": "Existing Account",
+            "type": "boolean"
           },
           "expires_in": {
             "anyOf": [

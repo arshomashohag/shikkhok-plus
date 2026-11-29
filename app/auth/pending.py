@@ -268,6 +268,25 @@ def take_bound_draft(
     )
 
 
+def has_draft(session: Session, *, identifier: Identifier) -> bool:
+    """Whether a signup draft is waiting for this destination.
+
+    Read by the verify route **before** the code is checked and reported
+    only **after** it is accepted, so the answer reaches only the person
+    who just proved they hold the number or address (owner decision
+    2026-11-29: "already in use" after the code, never before it).
+
+    :param session: The session to read through
+    :param identifier: The number or address being verified
+    :return: True when a draft exists for it
+    """
+    found = session.execute(
+        sa.text(f"SELECT 1 FROM pending_signup WHERE {identifier.column} = :value"),  # noqa: S608
+        {"value": identifier.value},
+    ).first()
+    return found is not None
+
+
 def discard(session: Session, *, identifier: Identifier) -> None:
     """Remove this destination's draft, if any. Does not commit.
 

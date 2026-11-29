@@ -13874,10 +13874,22 @@ export interface components {
      *     :ivar password_setup_token: From a verified code: the right to choose
      *         a password, and nothing else
      *     :ivar password_setup_expires_in: Seconds until it lapses
+     *     :ivar existing_account: From ``POST /v1/auth/verify`` only: True when
+     *         a signup form was waiting for this number or address but it
+     *         already had an account, so the code signed in to that account and
+     *         the form was discarded. Reported only after the code is accepted,
+     *         so it reaches only the person who holds the destination (owner
+     *         decision 2026-11-29); the signup route itself still answers every
+     *         number alike [C-07]
      */
     VerifyResponse: {
       /** Access Token */
       access_token?: string | null
+      /**
+       * Existing Account
+       * @default false
+       */
+      existing_account: boolean
       /** Expires In */
       expires_in?: number | null
       /** Mfa Challenge */
