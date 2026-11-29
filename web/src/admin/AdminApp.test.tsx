@@ -98,12 +98,14 @@ describe('the gate', () => {
     expect(sessionStorage.getItem(SESSION_KEY)).toBeNull()
   })
 
-  it('shows until when the session lasts, and Log out ends it', async () => {
+  it('shows when the session ends and the minutes left, and Sign out ends it', async () => {
     const user = userEvent.setup()
     serveAdmin(() => json(200, { workspaces: [] }))
     renderAdmin('/teachers')
-    expect(await screen.findByText(/^Signed in until \d\d:\d\d$/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: en('more_log_out') }))
+    expect(await screen.findByText(/^Session ends \d\d:\d\d · 60 min left$/)).toBeInTheDocument()
+    // Not within the last five minutes, so no warning yet.
+    expect(screen.queryByText(/^Your session ends at/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: en('web_admin_sign_out') }))
     expect(await screen.findByText(en('web_admin_signed_out'))).toBeInTheDocument()
     expect(peekAdminSession()).toBeNull()
     expect(sessionStorage.getItem(SESSION_KEY)).toBeNull()

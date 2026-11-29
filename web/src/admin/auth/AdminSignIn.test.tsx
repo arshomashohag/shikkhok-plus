@@ -189,7 +189,7 @@ describe('every later log-in: the authenticator code', () => {
     await user.type(field, '111222')
     expect(await screen.findByText('1,234')).toBeInTheDocument()
     expect(peekAdminSession()?.access).toBe('ADMIN')
-    expect(screen.getByText(/Signed in until \d\d:\d\d/)).toBeInTheDocument()
+    expect(screen.getByText(/Session ends \d\d:\d\d/)).toBeInTheDocument()
   })
 
   it('signs in with a recovery code instead', async () => {
@@ -358,5 +358,49 @@ describe('the SMS step', () => {
     await act(() => user.click(screen.getByRole('button', { name: en('auth_request_code') })))
     expect(screen.getByText(en('web_admin_email_invalid'))).toBeInTheDocument()
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('the step indicator', () => {
+  /** The steps as read aloud: their words, and which one is current. */
+  const steps = () => {
+    const list = screen.getByRole('list', { name: en('web_admin_steps') })
+    return within(list)
+      .getAllByRole('listitem')
+      .map(
+        (li) =>
+          `${li.textContent}${li.getAttribute('aria-current') === 'step' ? ' (current)' : ''}`,
+      )
+  }
+
+  it('names each step, ticks the finished ones and marks the current one', async () => {
+    const user = userEvent.setup()
+    serve('verify', () => json(200, { access_token: 'ADMIN', expires_in: 3600 }))
+    renderAdmin('/')
+    await screen.findByLabelText(en('web_admin_identifier_label'))
+    expect(steps()).toEqual(['1Phone or email (current)', '2Code', '3Authenticator'])
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
+
+    await throughSms(user)
+    await screen.findByText(en('web_admin_verify_title'))
+    expect(steps()).toEqual(['Phone or email, done', 'Code, done', '3Authenticator (current)'])
+    expect(screen.getByText('Step 3 of 3')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: en('web_admin_use_recovery') }))
+    expect(steps()[2]).toBe('3Recovery code (current)')
+  })
+
+  it('adds the recovery codes at a first sign-in', async () => {
+    const user = userEvent.setup()
+    serve('enroll', () => json(200, {}))
+    renderAdmin('/')
+    await throughSms(user)
+    await screen.findByText(en('web_admin_enroll_title'))
+    expect(steps()).toEqual([
+      'Phone or email, done',
+      'Code, done',
+      '3Authenticator (current)',
+      '4Recovery codes',
+    ])
   })
 })
