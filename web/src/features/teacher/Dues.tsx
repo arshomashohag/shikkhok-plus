@@ -4,35 +4,47 @@
  * Membership and grouping are the server's: a row is here because its
  * outstanding balance is not zero, which the server decided, and its
  * bucket is the one the server assigned [PU-7.2]. The filters only hide
- * rows the server already sent.
+ * rows the server already sent, and a group's total stays the server's
+ * total for everyone in it, which the screen says in words.
+ *
+ * **Every row opens the student's seat** (`/seats/:enrollmentId/fees`),
+ * where the teacher records cash or reads the fee history; the names
+ * travel in navigation state, never in the URL. A wide window also
+ * records a payment from the row, starting at the server's outstanding.
  *
  * **Who a reminder reaches is the server's too**: "Remind N late students"
  * sends to the seats the server marked `remindable` — whatever filter is
  * on screen — and its count is the server's `summary.remindable`. A
- * reminder needs a connection and a fresh read, so the button is held back
- * offline or while the figures on screen could not be refreshed.
+ * reminder arrives in the app, never as an SMS, and it needs a connection
+ * and a fresh read, so the button is held back offline or while the
+ * figures on screen could not be refreshed. Reminders stay bulk: there is
+ * no per-student reminder.
  */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { readDues } from '../../api/endpoints'
 import { ApiError } from '../../api/errors'
-import { ago, formatShortMonth } from '../../core/format'
+import { ago, formatMonthYear, formatShortMonth, initial, type Lang } from '../../core/format'
+import type { Money } from '../../core/money'
 import { useOnline, useResource } from '../../core/useResource'
 import { useWide } from '../../core/useWide'
 import { useT } from '../../i18n/i18n'
 import {
+  Avatar,
   ErrorCard,
   FeeChip,
   Loading,
-  Section,
   Sheet,
   Snackbar,
   StaleBanner,
   TopBar,
 } from '../../ui/components'
-import { BellIcon } from '../../ui/icons'
+import { BellIcon, ChevronIcon } from '../../ui/icons'
 import { BUCKET_ORDER, duesChip, mapDues, type DuesBucket, type DuesRow } from './mappers'
+import { paths, seatState } from './paths'
 import { sendReminders } from './students/api'
 import { MoneyTabs } from './money/MoneyTabs'
+import { RecordPaymentSheet } from './money/RecordPaymentSheet'
 
 const BUCKET_LABEL: Record<DuesBucket, string> = {
   over_30: 'dues_group_over_30',
@@ -40,10 +52,28 @@ const BUCKET_LABEL: Record<DuesBucket, string> = {
   not_late: 'dues_group_not_late',
 }
 
+/** Each bucket's swatch, all three visible against the card. */
 const SWATCH: Record<DuesBucket, string> = {
   over_30: 'var(--overdue-fill)',
   late: 'var(--late-swatch)',
-  not_late: 'var(--surface)',
+  not_late: 'var(--due-swatch)',
+}
+
+/** "Jul–Nov 2026", "Dec 2025–Jan 2026" or "Nov 2026": the months owed, with the year. */
+export function monthRange(row: DuesRow, lang: Lang): string | null {
+  const { oldestPeriod: from, latestPeriod: to } = row
+  if (!to) return from ? formatMonthYear(from, lang) : null
+  if (!from || from === to) return formatMonthYear(to, lang)
+  const sameYear = from.slice(0, 4) === to.slice(0, 4)
+  return `${sameYear ? formatShortMonth(from, lang) : formatMonthYear(from, lang)}–${formatMonthYear(to, lang)}`
+}
+
+interface Group {
+  bucket: DuesBucket
+  rows: DuesRow[]
+  /** The server's figures for everyone in the group, whatever the filter. */
+  total: Money | null
+  count: number
 }
 
 export function Dues() {
@@ -51,30 +81,57 @@ export function Dues() {
   const { resource, reload } = useResource((signal) => readDues(signal).then(mapDues), [])
   const [lateOnly, setLateOnly] = useState(false)
   const [notReminded, setNotReminded] = useState(false)
+  const [batchId, setBatchId] = useState('')
+  const [query, setQuery] = useState('')
   const online = useOnline()
   const wide = useWide()
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
+  const [recording, setRecording] = useState<DuesRow | null>(null)
   const [snack, setSnack] = useState<string | null>(null)
   const dismiss = useCallback(() => setSnack(null), [])
+  const batchFilterId = useId()
+  const searchId = useId()
 
-  const grouped = useMemo(() => {
+  const batches = useMemo(() => {
     if (resource.state !== 'loaded') return []
+    const seen = new Map<string, string>()
+    for (const r of resource.data.rows) seen.set(r.batchId, r.batchName)
+    return [...seen].map(([id, name]) => ({ id, name }))
+  }, [resource])
+
+  const grouped = useMemo<Group[]>(() => {
+    if (resource.state !== 'loaded') return []
+    const needle = query.trim().toLocaleLowerCase()
     const rows = resource.data.rows.filter(
-      (r) => (!lateOnly || r.bucket !== 'not_late') && (!notReminded || r.lastRemindedAt === null),
+      (r) =>
+        (!lateOnly || r.bucket !== 'not_late') &&
+        (!notReminded || r.lastRemindedAt === null) &&
+        (!batchId || r.batchId === batchId) &&
+        (!needle || r.displayName.toLocaleLowerCase().includes(needle)),
     )
-    return BUCKET_ORDER.map((bucket) => ({
-      bucket,
-      rows: rows.filter((r) => r.bucket === bucket),
-      total: resource.data.groups.find((g) => g.bucket === bucket)?.total ?? null,
-    })).filter((g) => g.rows.length > 0)
-  }, [resource, lateOnly, notReminded])
+    return BUCKET_ORDER.map((bucket) => {
+      const g = resource.data.groups.find((x) => x.bucket === bucket)
+      return {
+        bucket,
+        rows: rows.filter((r) => r.bucket === bucket),
+        total: g?.total ?? null,
+        count: g?.count ?? 0,
+      }
+    }).filter((g) => g.rows.length > 0)
+  }, [resource, lateOnly, notReminded, batchId, query])
+
+  const header = (subtitle?: string) => (
+    <>
+      <TopBar title={t('dues_title')} subtitle={subtitle} />
+      <MoneyTabs />
+    </>
+  )
 
   if (resource.state === 'loading') {
     return (
       <>
-        <TopBar title={t('dues_title')} />
-        <MoneyTabs />
+        {header()}
         <Loading rows={4} />
       </>
     )
@@ -82,14 +139,14 @@ export function Dues() {
   if (resource.state === 'failed') {
     return (
       <>
-        <TopBar title={t('dues_title')} />
-        <MoneyTabs />
+        {header()}
         <ErrorCard title={t('dues_title')} error={resource.error} onRetry={reload} />
       </>
     )
   }
 
   const model = resource.data
+  const filtered = lateOnly || notReminded || batchId !== '' || query.trim() !== ''
 
   async function remind() {
     // The seats the server marked, not the ones a filter leaves on screen.
@@ -116,37 +173,110 @@ export function Dues() {
   if (model.count === 0) {
     return (
       <>
-        <TopBar title={t('dues_title')} />
-        <MoneyTabs />
-        <div className="card">
-          <div className="label">{t('dues_owed_to_you')}</div>
-          <div className="hero-amount">{model.total.format()}</div>
+        {header()}
+        <div className="card empty dues-empty">
+          <h2>{t('dues_empty_title')}</h2>
           <p className="meta">{t('dues_nobody_owes')}</p>
+          <Link className="btn btn-outline" to={paths.collections()}>
+            {t('web_dues_see_month')}
+          </Link>
         </div>
       </>
     )
   }
 
+  const remindDisabled = !online || sending || resource.error !== null || resource.refreshing
+  const remindButton = (className: string) => (
+    <button
+      type="button"
+      className={className}
+      disabled={remindDisabled}
+      onClick={() => setConfirming(true)}
+    >
+      <BellIcon />
+      {t('dues_remind_button', model.remindable)}
+    </button>
+  )
+
+  const filters = (
+    <div className="dues-filters">
+      <div className="chips" role="group" aria-label={t('web_dues_filters')}>
+        {batches.length > 1 ? (
+          <>
+            <label className="visually-hidden" htmlFor={batchFilterId}>
+              {t('web_dues_batch_filter')}
+            </label>
+            <select
+              id={batchFilterId}
+              className="chip chip-filter dues-batch"
+              value={batchId}
+              onChange={(e) => setBatchId(e.target.value)}
+            >
+              <option value="">{t('dues_filter_all_batches')}</option>
+              {batches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : null}
+        <button
+          type="button"
+          className="chip chip-filter"
+          aria-pressed={lateOnly}
+          onClick={() => setLateOnly((v) => !v)}
+        >
+          {t('dues_filter_late')}
+        </button>
+        <button
+          type="button"
+          className="chip chip-filter"
+          aria-pressed={notReminded}
+          onClick={() => setNotReminded((v) => !v)}
+        >
+          {t('dues_filter_not_reminded')}
+        </button>
+      </div>
+      {wide ? (
+        <>
+          <label className="visually-hidden" htmlFor={searchId}>
+            {t('web_dues_search')}
+          </label>
+          <input
+            id={searchId}
+            className="search"
+            type="search"
+            placeholder={t('web_dues_search')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </>
+      ) : null}
+    </div>
+  )
+
   return (
     <>
-      <TopBar
-        title={t('dues_title')}
-        subtitle={t(
+      {header(
+        t(
           'dues_subtitle_updated',
           t('dues_students', model.count),
           ago(resource.loadedAt.toISOString(), new Date(), t),
-        )}
-      />
-      <MoneyTabs />
+        ),
+      )}
       {resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null}
 
-      <div
+      <section
         className={wide ? 'card dues-summary' : 'card'}
         style={{ marginTop: resource.error ? 12 : 0 }}
+        aria-labelledby="dues-owed"
       >
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span className="label">{t('dues_owed_to_you')}</span>
+            <span className="label" id="dues-owed">
+              {t('dues_owed_to_you')}
+            </span>
             <span className="meta">{t('dues_students', model.count)}</span>
           </div>
           <div className="hero-amount">{model.total.format()}</div>
@@ -182,187 +312,202 @@ export function Dues() {
             })}
           </ul>
         </div>
-      </div>
+      </section>
 
       {wide ? (
-        <section className="card flush" style={{ marginTop: 24 }}>
+        <section className="card flush" style={{ marginTop: 24 }} aria-label={t('dues_title')}>
           <div className="toolbar">
-            <div className="chips">
-              <button
-                type="button"
-                className="chip chip-filter"
-                aria-pressed={lateOnly}
-                onClick={() => setLateOnly((v) => !v)}
-              >
-                {t('dues_filter_late')}
-              </button>
-              <button
-                type="button"
-                className="chip chip-filter"
-                aria-pressed={notReminded}
-                onClick={() => setNotReminded((v) => !v)}
-              >
-                {t('dues_filter_not_reminded')}
-              </button>
-            </div>
+            {filters}
+            {model.remindable > 0 ? remindButton('btn btn-primary') : null}
           </div>
           {grouped.length === 0 ? (
             <p className="meta" style={{ padding: '16px 20px', margin: 0 }}>
               {t('dues_filter_empty')}
             </p>
           ) : (
-            <DuesTable groups={grouped} />
+            <DuesTable groups={grouped} onRecord={setRecording} />
           )}
-          {model.remindable > 0 ? (
-            <div className="dues-foot">
-              <span className="meta">
-                {online ? t('dues_remind_note') : t('web_dues_remind_offline')}
-              </span>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!online || sending || resource.error !== null || resource.refreshing}
-                onClick={() => setConfirming(true)}
-              >
-                <BellIcon />
-                {t('dues_remind_button', model.remindable)}
-              </button>
-            </div>
-          ) : null}
+          <p className="meta dues-note">
+            {filtered ? `${t('web_dues_totals_note')} ` : ''}
+            {model.remindable > 0
+              ? online
+                ? t('web_dues_remind_where')
+                : t('web_dues_remind_offline')
+              : ''}
+          </p>
         </section>
       ) : (
         <>
-          <div className="chips" style={{ marginTop: 16 }}>
-            <button
-              type="button"
-              className="chip chip-filter"
-              aria-pressed={lateOnly}
-              onClick={() => setLateOnly((v) => !v)}
-            >
-              {t('dues_filter_late')}
-            </button>
-            <button
-              type="button"
-              className="chip chip-filter"
-              aria-pressed={notReminded}
-              onClick={() => setNotReminded((v) => !v)}
-            >
-              {t('dues_filter_not_reminded')}
-            </button>
-          </div>
+          <div style={{ marginTop: 16 }}>{filters}</div>
 
           {grouped.length === 0 ? (
             <p className="meta" style={{ marginTop: 16 }}>
               {t('dues_filter_empty')}
             </p>
           ) : (
-            grouped.map((g) => (
-              <Section
-                key={g.bucket}
-                title={t(BUCKET_LABEL[g.bucket])}
-                aside={g.total ? <span className="amount">{g.total.format()}</span> : null}
-              >
-                <ul className="card flush list">
-                  {g.rows.map((r) => (
-                    <DuesRowItem key={r.enrollmentId} row={r} />
-                  ))}
-                </ul>
-              </Section>
-            ))
+            grouped.map((g) => <DuesGroup key={g.bucket} group={g} />)
           )}
+          {filtered && grouped.length > 0 ? (
+            <p className="meta">{t('web_dues_totals_note')}</p>
+          ) : null}
 
           {model.remindable > 0 ? (
             <div className="action-bar">
-              <button
-                type="button"
-                className="btn btn-primary btn-money"
-                disabled={!online || sending || resource.error !== null || resource.refreshing}
-                onClick={() => setConfirming(true)}
-              >
-                <BellIcon />
-                {t('dues_remind_button', model.remindable)}
-              </button>
+              {remindButton('btn btn-primary btn-money')}
               <p className="meta" style={{ textAlign: 'center', margin: '8px 0 0' }}>
-                {online ? t('dues_remind_note') : t('web_dues_remind_offline')}
+                {online ? t('web_dues_remind_where') : t('web_dues_remind_offline')}
               </p>
             </div>
           ) : null}
         </>
       )}
       {confirming ? (
-        <Sheet
-          title={t('dues_remind_confirm_title', model.remindable)}
+        <RemindSheet
+          rows={model.rows}
+          count={model.remindable}
+          sending={sending}
+          online={online}
+          onSend={() => void remind()}
           onClose={() => setConfirming(false)}
-        >
-          <p className="meta">{t('dues_remind_confirm_body')}</p>
-          <div className="button-row">
-            <button
-              type="button"
-              className="btn btn-primary btn-money"
-              disabled={sending || !online}
-              onClick={() => void remind()}
-            >
-              {t('dues_remind_send')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-text btn-money"
-              onClick={() => setConfirming(false)}
-            >
-              {t('dues_remind_cancel')}
-            </button>
-          </div>
-        </Sheet>
+        />
+      ) : null}
+      {recording ? (
+        <RecordPaymentSheet
+          enrollmentId={recording.enrollmentId}
+          name={[recording.displayName, recording.batchName].join(' · ')}
+          owed={recording.outstanding}
+          onClose={() => setRecording(null)}
+          onRecorded={() => {
+            setRecording(null)
+            setSnack(t('fees_record_done'))
+            reload()
+          }}
+        />
       ) : null}
       {snack ? <Snackbar text={snack} onDismiss={dismiss} /> : null}
     </>
   )
 }
 
-function DuesRowItem({ row }: { row: DuesRow }) {
-  const { t, lang } = useT()
-  const months =
-    row.oldestPeriod && row.latestPeriod && row.oldestPeriod !== row.latestPeriod
-      ? `${formatShortMonth(row.oldestPeriod, lang)}–${formatShortMonth(row.latestPeriod, lang)}`
-      : row.latestPeriod
-        ? formatShortMonth(row.latestPeriod, lang)
-        : null
+/**
+ * "Remind N late students?": who it reaches, by the server's buckets,
+ * and where it arrives — in the app, never as an SMS.
+ */
+function RemindSheet({
+  rows,
+  count,
+  sending,
+  online,
+  onSend,
+  onClose,
+}: {
+  rows: DuesRow[]
+  count: number
+  sending: boolean
+  online: boolean
+  onSend: () => void
+  onClose: () => void
+}) {
+  const { t } = useT()
+  const reach = BUCKET_ORDER.map((bucket) => ({
+    bucket,
+    n: rows.filter((r) => r.remindable && r.bucket === bucket).length,
+  })).filter((x) => x.n > 0)
   return (
-    <li className="row">
-      <div className="grow">
-        <div className="title">{row.displayName}</div>
-        <div className="meta">{[row.batchName, months].filter(Boolean).join(' · ')}</div>
-        {row.lastRemindedAt ? (
-          <div className="meta">{t('dues_reminded', ago(row.lastRemindedAt, new Date(), t))}</div>
-        ) : row.bucket !== 'not_late' ? (
-          <div className="meta danger">{t('dues_never_reminded')}</div>
+    <Sheet title={t('dues_remind_confirm_title', count)} onClose={onClose}>
+      <p className="meta" style={{ marginTop: 0 }}>
+        {t('dues_remind_confirm_body')}
+      </p>
+      {reach.length > 0 ? (
+        <ul className="chips dues-reach" aria-label={t('web_dues_remind_reach')}>
+          {reach.map((x) => (
+            <li key={x.bucket} className="chip chip-neutral">
+              {t('dues_legend', t(BUCKET_LABEL[x.bucket]), x.n)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="banner" role="note">
+        <BellIcon />
+        <span>{t('web_dues_remind_channel')}</span>
+      </div>
+      <div className="button-row money-stack">
+        <button
+          type="button"
+          className="btn btn-primary btn-money"
+          disabled={sending || !online}
+          onClick={onSend}
+        >
+          {t('dues_remind_send')}
+        </button>
+        <button type="button" className="btn btn-text btn-money" onClick={onClose}>
+          {t('web_dues_not_now')}
+        </button>
+      </div>
+    </Sheet>
+  )
+}
+
+/** A phone's group: its heading with the server's figures, then a link per seat. */
+function DuesGroup({ group }: { group: Group }) {
+  const { t } = useT()
+  const id = useId()
+  return (
+    <section className="section" aria-labelledby={id}>
+      <div className="section-head">
+        <h2 id={id}>{t(BUCKET_LABEL[group.bucket])}</h2>
+        {group.total ? (
+          <span className="meta">
+            {t('web_dues_group_total', t('dues_students', group.count), group.total.format())}
+          </span>
         ) : null}
       </div>
-      <div className="end">
-        <span className="amount">{row.outstanding.format()}</span>
-        <FeeChip chip={duesChip(row)} />
-      </div>
+      <ul className="card flush list">
+        {group.rows.map((r) => (
+          <DuesRowItem key={r.enrollmentId} row={r} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function remindedLine(row: DuesRow, t: ReturnType<typeof useT>['t']): string | null {
+  if (row.lastRemindedAt) return t('dues_reminded', ago(row.lastRemindedAt, new Date(), t))
+  return row.bucket !== 'not_late' ? t('dues_never_reminded') : null
+}
+
+function DuesRowItem({ row }: { row: DuesRow }) {
+  const { t, lang } = useT()
+  const reminded = remindedLine(row, t)
+  return (
+    <li>
+      <Link
+        className="row"
+        to={paths.seatFees(row.enrollmentId)}
+        state={seatState(row.displayName, row.batchName)}
+      >
+        <Avatar letter={initial(row.displayName)} />
+        <div className="grow">
+          <div className="title">{row.displayName}</div>
+          <div className="meta">
+            {[row.batchName, monthRange(row, lang), reminded].filter(Boolean).join(' · ')}
+          </div>
+        </div>
+        <div className="end">
+          <span className="amount">{row.outstanding.format()}</span>
+          <FeeChip chip={duesChip(row)} />
+        </div>
+        <ChevronIcon size={20} />
+      </Link>
     </li>
   )
 }
 
-function monthsOf(row: DuesRow, lang: 'bn' | 'en'): string | null {
-  return row.oldestPeriod && row.latestPeriod && row.oldestPeriod !== row.latestPeriod
-    ? `${formatShortMonth(row.oldestPeriod, lang)}–${formatShortMonth(row.latestPeriod, lang)}`
-    : row.latestPeriod
-      ? formatShortMonth(row.latestPeriod, lang)
-      : null
-}
-
 /**
  * The wide-window form: one table, the server's buckets as group rows,
- * each with the server's total for it.
+ * each with the server's total for it; the name opens the seat.
  */
-function DuesTable({
-  groups,
-}: {
-  groups: { bucket: DuesBucket; rows: DuesRow[]; total: import('../../core/money').Money | null }[]
-}) {
+function DuesTable({ groups, onRecord }: { groups: Group[]; onRecord: (row: DuesRow) => void }) {
   const { t, lang } = useT()
   return (
     <div className="table-wrap">
@@ -377,20 +522,37 @@ function DuesTable({
               {t('web_dues_col_owed')}
             </th>
             <th scope="col">{t('web_dues_col_late')}</th>
+            <th scope="col">
+              <span className="visually-hidden">{t('web_dues_col_actions')}</span>
+            </th>
           </tr>
         </thead>
         {groups.map((g) => (
           <tbody key={g.bucket}>
             <tr className="group">
-              <td colSpan={4}>{t(BUCKET_LABEL[g.bucket])}</td>
-              <td className="num">{g.total ? g.total.format() : ''}</td>
-              <td />
+              <th scope="rowgroup" colSpan={4}>
+                {t(BUCKET_LABEL[g.bucket])}
+              </th>
+              <td className="num">
+                {g.total
+                  ? t('web_dues_group_total', t('dues_students', g.count), g.total.format())
+                  : ''}
+              </td>
+              <td colSpan={2} />
             </tr>
             {g.rows.map((r) => (
               <tr key={r.enrollmentId}>
-                <td className="title">{r.displayName}</td>
+                <td>
+                  <Link
+                    className="title"
+                    to={paths.seatFees(r.enrollmentId)}
+                    state={seatState(r.displayName, r.batchName)}
+                  >
+                    {r.displayName}
+                  </Link>
+                </td>
                 <td>{r.batchName}</td>
-                <td>{monthsOf(r, lang) ?? '—'}</td>
+                <td>{monthRange(r, lang) ?? '—'}</td>
                 <td>
                   {r.lastRemindedAt ? (
                     <span className="meta">{ago(r.lastRemindedAt, new Date(), t)}</span>
@@ -403,6 +565,16 @@ function DuesTable({
                 <td className="num amount">{r.outstanding.format()}</td>
                 <td>
                   <FeeChip chip={duesChip(r)} />
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="btn btn-text btn-small"
+                    aria-label={t('web_dues_record_for', r.displayName)}
+                    onClick={() => onRecord(r)}
+                  >
+                    {t('fees_record_payment')}
+                  </button>
                 </td>
               </tr>
             ))}

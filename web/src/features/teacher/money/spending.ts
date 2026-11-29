@@ -6,6 +6,7 @@
 import { request } from '../../../api/client'
 import type { Schemas } from '../../../api/endpoints'
 import { Money } from '../../../core/money'
+import { dhakaPeriod, shiftPeriod } from './format'
 
 export type ExpenseCategory = Schemas['ExpenseRequest']['category']
 
@@ -158,12 +159,11 @@ export function expenseBody(input: ExpenseInput): Schemas['ExpenseRequest'] | nu
 }
 
 /** This month as `YYYY-MM`, and the months either side of one. */
+/** The month Dhaka is in now, `YYYY-MM`, whatever the device's own time zone. */
 export function currentMonth(now = new Date()): string {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  return dhakaPeriod(now)
 }
 
 export function shiftMonth(month: string, by: number): string {
-  const [y, m] = month.split('-').map(Number)
-  const d = new Date(y ?? 2000, (m ?? 1) - 1 + by, 1)
-  return currentMonth(d)
+  return shiftPeriod(month, by)
 }

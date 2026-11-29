@@ -1,5 +1,5 @@
 /** Expenses and the monthly summary: the form's body, the mappers, the screens. */
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router'
@@ -113,13 +113,35 @@ describe('Expenses', () => {
     expect(await screen.findByText('৳850 spent')).toBeInTheDocument()
     expect(screen.getByText(/Entered twice/)).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Void' }))
-    await userEvent.click(screen.getAllByRole('button', { name: 'Void' }).at(-1)!)
+    // The voided one stays listed and offers no second void.
+    expect(screen.getAllByText('Question paper printing')).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: /^Void Question paper printing/ })).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: /2026/ })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Void Question paper printing…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Void this expense?' })
+    expect(within(dialog).getByRole('button', { name: 'Go back' })).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Void expense' }))
     await waitFor(() =>
       expect(
         fetchMock.mock.calls.some(([u]) => (u as string).includes('/v1/expenses/e1/void')),
       ).toBe(true),
     )
+    expect(await screen.findByText('Expense voided: Question paper printing')).toBeInTheDocument()
+  })
+
+  it('dates a new expense today in Dhaka, not in UTC', async () => {
+    // 22:30 UTC on 30 Nov is 04:30 on 1 Dec in Dhaka.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-30T22:30:00Z'))
+    fetchMock.mockResolvedValue(
+      json(200, { month: '2026-12', total: '0.00', by_category: [], expenses: [] }),
+    )
+    at('/expenses', <Expenses />)
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Record an expense' }))[0]!)
+    expect(screen.getByLabelText('Paid on')).toHaveValue('2026-12-01')
+    expect(screen.getByRole('heading', { name: /Dec 2026/ })).toBeInTheDocument()
+    vi.useRealTimers()
   })
 
   it('asks before a stray Escape throws away a typed expense [UX-10]', async () => {

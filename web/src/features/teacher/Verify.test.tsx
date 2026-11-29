@@ -38,16 +38,19 @@ afterEach(() => {
 
 const href = (el: HTMLElement) => el.getAttribute('href')
 
-it('approves as reported with the server’s own amount string, in one tap', async () => {
+const card = (name: RegExp) => screen.findByRole('article', { name })
+
+it('approves as reported with the server’s own amount string, in one tap, and names the result', async () => {
   fetchMock.mockImplementation(async (url: string) =>
     url.endsWith('/approval')
       ? json(200, { ...review, status: 'approved' })
       : json(200, { pending: [review], decided_recently: [] }),
   )
   renderScreen(<Verify />)
-  const card = await screen.findByRole('article', { name: 'Rafsan' })
-  expect(within(card).getByText('৳1,200')).toBeInTheDocument()
-  await userEvent.click(within(card).getByRole('button', { name: 'Approve' }))
+  const c = await card(/^Rafsan/)
+  expect(within(c).getByText('Matches Oct 2026 fee')).toBeInTheDocument()
+  // The amount is in the button.
+  await userEvent.click(within(c).getByRole('button', { name: 'Approve ৳1,200' }))
   await waitFor(() =>
     expect(
       fetchMock.mock.calls.some(([u]) => (u as string).endsWith('/v1/payments/s1/approval')),
@@ -59,33 +62,41 @@ it('approves as reported with the server’s own amount string, in one tap', asy
     note: null,
     correcting: false,
   })
+  expect(await screen.findByText('Approved ৳1,200 for Rafsan · Oct 2026')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Change decision…' })).toBeInTheDocument()
 })
 
-it('hides the decision buttons when a refresh failed: never approve from stale data', async () => {
+it('holds the approve button back when a refresh failed, and says why', async () => {
   fetchMock.mockResolvedValueOnce(json(200, { pending: [review], decided_recently: [] }))
   renderScreen(<Verify />)
-  const card = await screen.findByRole('article', { name: 'Rafsan' })
-  expect(within(card).getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  const c = await card(/^Rafsan/)
+  expect(within(c).getByRole('button', { name: 'Approve ৳1,200' })).toBeEnabled()
 
   fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
   await act(async () => {
     window.dispatchEvent(new Event('online'))
   })
-  await waitFor(() => expect(within(card).queryByRole('button', { name: 'Approve' })).toBeNull())
-  expect(within(card).queryByRole('link', { name: 'Reject' })).toBeNull()
+  await waitFor(() =>
+    expect(within(c).getByRole('button', { name: 'Approve ৳1,200' })).toBeDisabled(),
+  )
+  expect(within(c).getByRole('button', { name: 'Approve ৳1,200' })).toHaveAccessibleDescription(
+    'Needs a fresh connection to approve or reject.',
+  )
+  expect(
+    screen.getByText('Approve and Reject come back when the list refreshes.'),
+  ).toBeInTheDocument()
   // The card itself stays: the teacher can still read what was loaded.
-  expect(within(card).getByText('BJK400Q1IL')).toBeInTheDocument()
+  expect(within(c).getByText('BJK400Q1IL')).toBeInTheDocument()
 })
 
-it('sends Reject and Partial to the payment, opening the right control', async () => {
+it('sends Review to the payment', async () => {
   fetchMock.mockResolvedValue(json(200, { pending: [review], decided_recently: [] }))
   renderScreen(<Verify />)
-  const card = await screen.findByRole('article', { name: 'Rafsan' })
-  expect(href(within(card).getByRole('link', { name: 'Reject' }))).toBe('/verify/s1?act=reject')
-  expect(href(within(card).getByRole('link', { name: 'Partial' }))).toBe('/verify/s1?act=approve')
+  const c = await card(/^Rafsan/)
+  expect(href(within(c).getByRole('link', { name: 'Review' }))).toBe('/verify/s1')
 })
 
-it('never one-tap approves a short payment', async () => {
+it('never one-tap approves a short payment: its primary opens the approve-part sheet', async () => {
   const short = {
     ...review,
     comparison: 'short',
@@ -95,23 +106,25 @@ it('never one-tap approves a short payment', async () => {
   }
   fetchMock.mockResolvedValue(json(200, { pending: [short], decided_recently: [] }))
   renderScreen(<Verify />)
-  const card = await screen.findByRole('article', { name: 'Rafsan' })
-  expect(within(card).queryByRole('button', { name: 'Approve' })).toBeNull()
-  expect(href(within(card).getByRole('link', { name: 'Approve ৳800…' }))).toBe(
+  const c = await card(/^Rafsan, ৳800, ৳400 short of ৳1,200/)
+  expect(within(c).queryByRole('button', { name: /Approve/ })).toBeNull()
+  expect(href(within(c).getByRole('link', { name: 'Approve part ৳800…' }))).toBe(
     '/verify/s1?act=approve',
   )
 })
 
-it('sends an overpayment to review', async () => {
+it('sends an overpayment to the approval sheet', async () => {
   const over = { ...review, comparison: 'over', total_amount: '1500.00', difference: '300.00' }
   fetchMock.mockResolvedValue(json(200, { pending: [over], decided_recently: [] }))
   renderScreen(<Verify />)
-  const card = await screen.findByRole('article', { name: 'Rafsan' })
-  expect(within(card).queryByRole('button', { name: 'Approve' })).toBeNull()
-  expect(href(within(card).getByRole('link', { name: 'Review' }))).toBe('/verify/s1')
+  const c = await card(/^Rafsan/)
+  expect(within(c).queryByRole('button', { name: /Approve/ })).toBeNull()
+  expect(href(within(c).getByRole('link', { name: 'Approve ৳1,500…' }))).toBe(
+    '/verify/s1?act=approve',
+  )
 })
 
-it('turns a reused transaction ID into a review, with the warning in the server’s order', async () => {
+it('turns a reused transaction ID into a review, never a one-tap approval', async () => {
   const dup = {
     ...review,
     duplicate_of: {
@@ -119,23 +132,18 @@ it('turns a reused transaction ID into a review, with the warning in the server�
       display_name: 'Sakib',
       amount: '1500.00',
       status: 'approved',
-      decided_at: null,
+      decided_at: '2026-10-12T05:00:00Z',
     },
   }
   fetchMock.mockResolvedValue(json(200, { pending: [dup], decided_recently: [] }))
   renderScreen(<Verify />)
-  const card = await screen.findByRole('article', { name: 'Rafsan' })
-  expect(within(card).getByText('This ID was already used.')).toBeInTheDocument()
-  // "Used before for {name} ({decision}, {amount})", as Android fills it.
-  expect(within(card).getByText(/Used before for Sakib \(Paid, ৳1,500\)/)).toBeInTheDocument()
-  expect(within(card).queryByRole('button', { name: 'Approve' })).toBeNull()
-  expect(href(within(card).getByRole('link', { name: 'Approve anyway' }))).toBe('/verify/s1')
-  expect(href(within(card).getByRole('link', { name: 'Reject as duplicate' }))).toBe(
-    '/verify/s1?act=reject',
-  )
+  const c = await card(/^Rafsan, ৳1,200, TrxID used before/)
+  expect(within(c).getByText('TrxID used before · 12 Oct')).toBeInTheDocument()
+  expect(within(c).queryByRole('button', { name: /Approve/ })).toBeNull()
+  expect(href(within(c).getByRole('link', { name: 'Review payment' }))).toBe('/verify/s1')
 })
 
-it('links a payment decided today back to its detail', async () => {
+it('links a payment decided today back to its detail, and to changing it', async () => {
   fetchMock.mockResolvedValue(
     json(200, {
       pending: [],
@@ -153,5 +161,10 @@ it('links a payment decided today back to its detail', async () => {
   )
   renderScreen(<Verify />)
   expect(href(await screen.findByRole('link', { name: /Tasnim/ }))).toBe('/verify/s9')
+  expect(href(screen.getByRole('link', { name: 'Change decision…' }))).toBe('/verify/s9?act=change')
   expect(screen.getByText('All caught up')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Decided today (1)' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
 })

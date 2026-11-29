@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { listBatches } from '../../../api/endpoints'
 import { ApiError, UNEXPECTED_KEY } from '../../../api/errors'
-import { formatMonth, formatShortMonth } from '../../../core/format'
+import { formatMonthYear, formatShortMonth } from '../../../core/format'
 import { useResource } from '../../../core/useResource'
 import { useT } from '../../../i18n/i18n'
 import { ErrorCard, Loading, Section, StaleBanner, TopBar } from '../../../ui/components'
@@ -135,7 +135,7 @@ export function Collections() {
             <Tiles report={report} headline={headline} />
             <Chart months={report.months} headline={headline} onPick={setChosen} />
             {headline ? (
-              <Section title={t('collections_by_batch', formatMonth(headline.period, lang))}>
+              <Section title={t('collections_by_batch', formatMonthYear(headline.period, lang))}>
                 <ul className="card flush list">
                   {rows.map((r0) => {
                     const r = retried[r0.batchId] ?? r0
@@ -210,7 +210,7 @@ function Tiles({ report, headline }: { report: CollectionsReport; headline: Mont
       {headline ? (
         <div className="card">
           <div className="label">
-            {t('collections_collected_in', formatMonth(headline.period, lang))}
+            {t('collections_collected_in', formatMonthYear(headline.period, lang))}
           </div>
           <div className="hero-amount">{headline.collected.format()}</div>
           <div className="meta">{t('collections_of_charged', headline.charged.format())}</div>
@@ -243,7 +243,7 @@ function Chart({
       </div>
       <div className="money-chart" role="group">
         {months.map((m) => {
-          const name = formatMonth(m.period, lang)
+          const name = formatMonthYear(m.period, lang)
           return (
             <button
               key={m.period}
@@ -275,13 +275,13 @@ function Chart({
           {t('collections_legend_collected')}
         </li>
         <li>
-          <span className="swatch" style={{ background: 'var(--outline-variant)' }} />
+          <span className="swatch" style={{ background: 'var(--due-swatch)' }} />
           {t('collections_legend_charged')}
         </li>
       </ul>
       {running ? (
         <p className="meta" style={{ margin: '8px 0 0' }}>
-          * {t('collections_in_progress_note', formatMonth(running.period, lang))}
+          * {t('collections_in_progress_note', formatMonthYear(running.period, lang))}
         </p>
       ) : null}
     </section>
