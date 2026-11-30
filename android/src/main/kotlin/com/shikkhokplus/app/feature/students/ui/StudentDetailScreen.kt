@@ -1,17 +1,16 @@
 package com.shikkhokplus.app.feature.students.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,14 +22,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.DestructiveButton
 import com.shikkhokplus.app.core.designsystem.EmptyState
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.Reach
 import com.shikkhokplus.app.core.designsystem.ScreenScaffold
+import com.shikkhokplus.app.core.designsystem.SecondaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokCard
 import com.shikkhokplus.app.core.designsystem.SkeletonBlock
+import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.model.EmailEdit
 import com.shikkhokplus.app.core.ui.PhoneNumberField
@@ -121,7 +127,7 @@ fun StudentDetailScreen(
                     body = stringResource(MessageKeys.resolve(state.messageKey)),
                 ) {
                     if (state.retryable) {
-                        OutlinedButton(onClick = actions.onRetry) { Text(stringResource(R.string.roster_retry)) }
+                        SecondaryButton(stringResource(R.string.roster_retry), actions.onRetry)
                     }
                 }
 
@@ -140,19 +146,13 @@ fun StudentDetailScreen(
 @Composable
 private fun StudentBody(student: StudentDetail, actionError: String?, actions: StudentDetailActions) {
     var leaving by remember { mutableStateOf<SeatLine?>(null) }
+    var removingSeat by remember { mutableStateOf<SeatLine?>(null) }
     var removing by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         LinksCard(student)
-        actionError?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(TAG_STUDENT_ACTION_ERROR),
-            )
-        }
+        actionError?.let { InlineErrorBanner(title = it, modifier = Modifier.testTag(TAG_STUDENT_ACTION_ERROR)) }
         SectionLabel(stringResource(R.string.student_detail_batches))
         if (student.seats.isEmpty()) {
             Text(
@@ -166,39 +166,53 @@ private fun StudentBody(student: StudentDetail, actionError: String?, actions: S
                 seat = seat,
                 onOpen = { actions.onOpenSeat(seat) },
                 onLeave = { leaving = seat },
-                onRemove = { actions.onRemoveSeat(seat.enrollmentId) },
+                onRemove = { removingSeat = seat },
             )
         }
         AddToBatch(student, actions.onEnroll)
-        OutlinedButton(
-            onClick = { editing = true },
-            modifier = Modifier.fillMaxWidth().heightIn(min = Reach.touch),
-        ) {
-            Text(stringResource(R.string.student_detail_edit))
-        }
+        SecondaryButton(stringResource(R.string.student_detail_edit), { editing = true }, Modifier.fillMaxWidth())
         RemoveStudent(student.removable) { removing = true }
     }
 
+    // **Every removal asks first, and its red button names the verb**
+    // (DS-Patterns, "Confirmation sheet"); none reads "Confirm".
     leaving?.let { seat ->
-        ConfirmDialog(
+        ConfirmationSheet(
             title = stringResource(R.string.student_detail_leave_title, student.name, seat.batchName),
-            body = stringResource(R.string.student_detail_leave_body),
+            consequence = stringResource(R.string.student_detail_leave_body),
+            confirmLabel = stringResource(R.string.batch_leave_confirm),
             onConfirm = {
                 leaving = null
                 actions.onLeave(seat.enrollmentId)
             },
             onDismiss = { leaving = null },
+            destructive = true,
+        )
+    }
+    removingSeat?.let { seat ->
+        ConfirmationSheet(
+            title = stringResource(R.string.batch_remove_title, Numerals.freeText(student.name)),
+            consequence = stringResource(R.string.roster_remove_confirm_body, Numerals.freeText(student.name)),
+            confirmLabel = stringResource(R.string.student_remove_from_batch),
+            onConfirm = {
+                removingSeat = null
+                actions.onRemoveSeat(seat.enrollmentId)
+            },
+            onDismiss = { removingSeat = null },
+            destructive = true,
         )
     }
     if (removing) {
-        ConfirmDialog(
+        ConfirmationSheet(
             title = stringResource(R.string.student_detail_remove_title, student.name),
-            body = stringResource(R.string.student_detail_remove_body),
+            consequence = stringResource(R.string.student_detail_remove_body),
+            confirmLabel = stringResource(R.string.batch_remove_confirm),
             onConfirm = {
                 removing = false
                 actions.onRemove()
             },
             onDismiss = { removing = false },
+            destructive = true,
         )
     }
     if (editing) {
@@ -291,9 +305,9 @@ private fun SeatCard(seat: SeatLine, onOpen: () -> Unit, onLeave: () -> Unit, on
             // accepted is deleted; any other seat is left, keeping its
             // history and its dues [D4].
             if (seat.removable) {
-                TextButton(onClick = onRemove) { Text(stringResource(R.string.student_detail_remove_seat)) }
+                TextAction(stringResource(R.string.student_detail_remove_seat), onRemove)
             } else if (seat.active) {
-                TextButton(onClick = onLeave) { Text(stringResource(R.string.student_detail_leave)) }
+                TextAction(stringResource(R.string.student_detail_leave), onLeave)
             }
         }
     }
@@ -302,34 +316,54 @@ private fun SeatCard(seat: SeatLine, onOpen: () -> Unit, onLeave: () -> Unit, on
 /**
  * "Add to another batch": the batches the student is not in yet.
  *
+ * **Choosing a batch is not enrolling** (PLAN: "Add to batch never
+ * enrols on selection"): the list picks one, and only the explicit
+ * "Add to batch" below it sends the enrolment.
+ *
  * @param student The student
  * @param onEnroll Called with the chosen batch id
  */
 @Composable
 private fun AddToBatch(student: StudentDetail, onEnroll: (String) -> Unit) {
     if (student.otherBatches.isEmpty()) return
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(
-            onClick = { open = true },
-            modifier = Modifier.fillMaxWidth().heightIn(min = Reach.touch).testTag(TAG_STUDENT_ADD_BATCH),
-        ) {
-            Text(stringResource(R.string.student_detail_add_batch))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            student.otherBatches.forEach { batch ->
-                DropdownMenuItem(
-                    text = { Text(Numerals.freeText(batch.name)) },
-                    trailingIcon = { batch.defaultFee?.let { Text(Numerals.money(it)) } },
-                    onClick = {
-                        open = false
-                        onEnroll(batch.id)
-                    },
-                )
+    var chosen by remember(student.otherBatches) { mutableStateOf<String?>(null) }
+    SectionLabel(stringResource(R.string.student_detail_add_batch))
+    Column(Modifier.fillMaxWidth().selectableGroup().testTag(TAG_STUDENT_ADD_BATCH)) {
+        student.otherBatches.forEach { batch ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Reach.touch)
+                    .selectable(selected = chosen == batch.id, role = Role.RadioButton, onClick = { chosen = batch.id })
+                    .testTag(TAG_STUDENT_BATCH_OPTION),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RadioButton(selected = chosen == batch.id, onClick = null)
+                Text(Numerals.freeText(batch.name), Modifier.weight(1f))
+                batch.defaultFee?.let {
+                    Text(
+                        Numerals.money(it),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
+    PrimaryButton(
+        stringResource(R.string.student_add_to_batch),
+        { chosen?.let(onEnroll) },
+        Modifier.fillMaxWidth().testTag(TAG_STUDENT_ENROLL),
+        enabled = chosen != null,
+    )
 }
+
+/** One batch to add the student to. Not user-visible text. */
+const val TAG_STUDENT_BATCH_OPTION: String = "student_batch_option"
+
+/** The explicit "Add to batch". */
+const val TAG_STUDENT_ENROLL: String = "student_enroll"
 
 /**
  * "Remove student", or why it is not available yet [D4].
@@ -340,9 +374,11 @@ private fun AddToBatch(student: StudentDetail, onEnroll: (String) -> Unit) {
 @Composable
 private fun RemoveStudent(removable: Boolean, onRemove: () -> Unit) {
     if (removable) {
-        TextButton(onClick = onRemove, modifier = Modifier.testTag(TAG_STUDENT_REMOVE)) {
-            Text(stringResource(R.string.student_detail_remove), color = MaterialTheme.colorScheme.error)
-        }
+        DestructiveButton(
+            stringResource(R.string.student_detail_remove),
+            onRemove,
+            Modifier.fillMaxWidth().testTag(TAG_STUDENT_REMOVE),
+        )
     } else {
         Text(
             text = stringResource(R.string.student_detail_remove_blocked),
@@ -438,25 +474,6 @@ private fun EditStudentDialog(
                 Text(stringResource(R.string.student_detail_save))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
-
-/**
- * A yes-or-cancel question before a change that matters.
- *
- * @param title The question
- * @param body What will happen
- * @param onConfirm Called on yes
- * @param onDismiss Called on cancel
- */
-@Composable
-private fun ConfirmDialog(title: String, body: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(body) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

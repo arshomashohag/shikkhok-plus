@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,11 +17,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.designsystem.DockedActionBar
 import com.shikkhokplus.app.core.designsystem.EmptyState
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.Reach
 import com.shikkhokplus.app.core.designsystem.ScreenScaffold
+import com.shikkhokplus.app.core.designsystem.SecondaryButton
+import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.SkeletonBlock
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.feature.auth.MessageKeys
@@ -64,6 +68,10 @@ data class PickStudentsActions(
  * The list is the server's: the teacher's students NOT already in this
  * batch. "New student" opens the add form with this batch chosen.
  *
+ * **Choosing is not enrolling** (T-PickStudents-M): ticking a student
+ * only marks them; nobody joins the batch until the docked "Add N" is
+ * pressed, and a refusal is said above the list with the choice kept.
+ *
  * @param batchName The batch, for the title
  * @param state The students on offer
  * @param query The search text
@@ -88,14 +96,30 @@ fun PickStudentsScreen(
         title = stringResource(R.string.pick_students_title, Numerals.freeText(batchName)),
         onBack = actions.onBack,
         modifier = modifier,
+        bottomBar = {
+            DockedActionBar {
+                SecondaryButton(
+                    stringResource(R.string.pick_students_new),
+                    actions.onNew,
+                    Modifier.weight(1f).testTag(TAG_PICK_NEW),
+                )
+                PrimaryButton(
+                    stringResource(R.string.pick_students_add, Numerals.count(picked.size)),
+                    actions.onAdd,
+                    Modifier.weight(1f).testTag(TAG_PICK_ADD),
+                    enabled = picked.isNotEmpty() && !saving,
+                )
+            }
+        },
     ) {
-        OutlinedTextField(
+        ShikkhokTextField(
             value = query,
             onValueChange = actions.onSearch,
-            placeholder = { Text(stringResource(R.string.students_search)) },
-            singleLine = true,
+            label = stringResource(R.string.students_search),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             modifier = Modifier.fillMaxWidth(),
         )
+        error?.let { InlineErrorBanner(title = it) }
         when (state) {
             StudentsUiState.Loading -> SkeletonBlock(widthFraction = 0.6f, height = 16.dp)
             is StudentsUiState.Empty ->
@@ -110,31 +134,13 @@ fun PickStudentsScreen(
                     body = stringResource(MessageKeys.resolve(state.messageKey)),
                 ) {
                     if (state.retryable) {
-                        OutlinedButton(onClick = actions.onRetry) { Text(stringResource(R.string.roster_retry)) }
+                        SecondaryButton(stringResource(R.string.roster_retry), actions.onRetry)
                     }
                 }
             is StudentsUiState.Loaded ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     state.rows.forEach { row -> PickRow(row, row.id in picked) { actions.onToggle(row.id) } }
                 }
-        }
-        error?.let {
-            Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = actions.onNew,
-                modifier = Modifier.weight(1f).heightIn(min = Reach.touch).testTag(TAG_PICK_NEW),
-            ) {
-                Text(stringResource(R.string.pick_students_new))
-            }
-            Button(
-                onClick = actions.onAdd,
-                enabled = picked.isNotEmpty() && !saving,
-                modifier = Modifier.weight(1f).heightIn(min = Reach.touch).testTag(TAG_PICK_ADD),
-            ) {
-                Text(stringResource(R.string.pick_students_add, Numerals.count(picked.size)))
-            }
         }
     }
 }

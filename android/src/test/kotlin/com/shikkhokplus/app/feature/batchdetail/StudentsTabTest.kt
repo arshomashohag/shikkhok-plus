@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.feature.batchdetail
 
+import com.shikkhokplus.app.feature.batchdetail.ui.TAG_STUDENT_MORE
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -21,7 +22,6 @@ import com.shikkhokplus.app.feature.roster.RosterUiState
 import com.shikkhokplus.app.feature.roster.ui.RemoveSeatRefused
 import com.shikkhokplus.app.feature.roster.ui.TAG_ROSTER_MARK_INACTIVE
 import com.shikkhokplus.app.feature.roster.ui.TAG_ROSTER_REMEDY
-import com.shikkhokplus.app.feature.roster.ui.TAG_ROSTER_REMOVE_CONFIRM
 import com.shikkhokplus.app.feature.roster.ui.TAG_ROSTER_REMOVE_REFUSED
 import org.junit.Rule
 import org.junit.Test
@@ -195,9 +195,10 @@ class StudentsTabTest {
             ),
         )
 
-        compose.onAllNodesWithTag(TAG_STUDENT_ROW)[0].performClick()
+        // A row opens the seat; its actions are behind its own More.
+        compose.onAllNodesWithTag(TAG_STUDENT_MORE)[0].performClick()
         compose.onNodeWithText("Remove").assertExists()
-        compose.onAllNodesWithTag(TAG_STUDENT_ROW)[1].performClick()
+        compose.onAllNodesWithTag(TAG_STUDENT_MORE)[1].performClick()
         compose.onNodeWithText("Remove").assertDoesNotExist()
     }
 
@@ -245,7 +246,8 @@ class StudentsTabTest {
     fun `the removal confirmation names the seat being removed`() {
         render(RosterUiState.ConfirmingRemoval(row("Rahim", displayLabel = "01711-234567")))
 
-        compose.onNodeWithTag(TAG_ROSTER_REMOVE_CONFIRM).assertExists()
-        compose.onNodeWithText("01711-234567", substring = true).assertExists()
+        // A confirmation sheet now, whose red verb names the action.
+        compose.onNodeWithText("Remove 01711-234567 from this batch?").assertExists()
+        compose.onNodeWithText("Remove student").assertExists()
     }
 }

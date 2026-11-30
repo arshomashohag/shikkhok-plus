@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,12 +24,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
 import com.shikkhokplus.app.core.designsystem.Banner
 import com.shikkhokplus.app.core.designsystem.BannerTone
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
 import com.shikkhokplus.app.core.designsystem.EmptyState
 import com.shikkhokplus.app.core.designsystem.ErrorCard
 import com.shikkhokplus.app.core.designsystem.PaymentState
@@ -43,7 +49,6 @@ import com.shikkhokplus.app.feature.batchdetail.FeeChipKind
 import com.shikkhokplus.app.feature.batchdetail.FeeChips
 import com.shikkhokplus.app.feature.roster.RosterRow
 import com.shikkhokplus.app.feature.roster.RosterUiState
-import com.shikkhokplus.app.feature.roster.ui.RemoveSeatConfirm
 import com.shikkhokplus.app.feature.roster.ui.RemoveSeatRefused
 
 /** One student row. */
@@ -61,8 +66,68 @@ const val TAG_STUDENTS_SAVED: String = "batch_students_saved"
 /** The per-student actions under a tapped row. */
 const val TAG_STUDENT_ACTIONS: String = "batch_student_actions"
 
+/** A row's "More" button. */
+const val TAG_STUDENT_MORE: String = "batch_student_more"
+
+/**
+ * Ask before marking a student as left (DS-Patterns, "Confirmation
+ * sheet"): what stops, what stays, and a red verb.
+ *
+ * @param row The student
+ * @param onConfirm Marks them inactive from today
+ * @param onDismiss Backs out
+ */
+@Composable
+private fun LeaveSeatSheet(row: RosterRow, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmationSheet(
+        title = stringResource(R.string.batch_leave_title, labelOf(row)),
+        consequence = stringResource(R.string.batch_leave_body),
+        confirmLabel = stringResource(R.string.batch_leave_confirm),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
+    )
+}
+
+/**
+ * Ask before removing a seat nobody has accepted, with its own red verb.
+ *
+ * @param row The seat
+ * @param onConfirm Called with it once confirmed
+ * @param onDismiss Backs out
+ */
+@Composable
+private fun RemoveSeatSheet(row: RosterRow, onConfirm: (RosterRow) -> Unit, onDismiss: () -> Unit) {
+    ConfirmationSheet(
+        title = stringResource(R.string.batch_remove_title, labelOf(row)),
+        consequence = stringResource(R.string.roster_remove_confirm_body, labelOf(row)),
+        confirmLabel = stringResource(R.string.batch_remove_confirm),
+        onConfirm = { onConfirm(row) },
+        onDismiss = onDismiss,
+        destructive = true,
+    )
+}
+
+/**
+ * How a seat is named in a question: its name, a declined seat's number,
+ * or the placeholder.
+ *
+ * @param row The seat
+ * @return The label
+ */
+@Composable
+private fun labelOf(row: RosterRow): String =
+    row.displayLabel?.let { if (row.isDeclined) Numerals.phone(it) else Numerals.freeText(it) }
+        ?: stringResource(R.string.roster_declined_no_number)
+
 /**
  * The Students tab: who is in the batch, and where each stands on fees.
+ *
+ * **Every row opens the seat** (T-Batch-Students-M): the student in this
+ * batch, their fees and progress, on the Money area's seat screen. Marking
+ * a student as left and removing a seat sit behind the row's own "More"
+ * button, and each asks first in a confirmation sheet whose red button
+ * names the verb.
  *
  * @param roster The roster's state
  * @param fees The fee chips
@@ -88,6 +153,10 @@ fun StudentsTab(
     onRetry: () -> Unit,
     onRetryFees: () -> Unit,
 ) {
+    // The list stays under a confirmation, so the sheet rises over the
+    // roster the teacher was looking at rather than replacing it.
+    var shown by remember { mutableStateOf<RosterUiState.Loaded?>(null) }
+    if (roster is RosterUiState.Loaded) shown = roster
     when (roster) {
         RosterUiState.Idle, RosterUiState.Loading -> SkeletonList(rows = 5)
         is RosterUiState.Empty ->
@@ -99,7 +168,10 @@ fun StudentsTab(
                 },
             )
         is RosterUiState.Loaded -> StudentList(roster, fees, onFeeHistory, onMarkInactive, onAskRemove, onRetryFees)
-        is RosterUiState.ConfirmingRemoval -> RemoveSeatConfirm(roster.row, onRemove, onCancelRemoval)
+        is RosterUiState.ConfirmingRemoval -> {
+            shown?.let { StudentList(it, fees, onFeeHistory, onMarkInactive, onAskRemove, onRetryFees) }
+            RemoveSeatSheet(roster.row, onRemove, onCancelRemoval)
+        }
         is RosterUiState.RemovalRefused ->
             RemoveSeatRefused(roster.row, roster.remedy, onMarkInactive, onCancelRemoval)
         is RosterUiState.Failed ->
@@ -132,6 +204,17 @@ private fun StudentList(
     onRetryFees: () -> Unit,
 ) {
     var open by remember { mutableStateOf<String?>(null) }
+    var leaving by remember { mutableStateOf<RosterRow?>(null) }
+    leaving?.let { row ->
+        LeaveSeatSheet(
+            row = row,
+            onConfirm = {
+                leaving = null
+                onMarkInactive(row)
+            },
+            onDismiss = { leaving = null },
+        )
+    }
     LazyColumn(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium),
     ) {
@@ -178,7 +261,7 @@ private fun StudentList(
                 expanded = open == row.enrollmentId,
                 onToggle = { open = if (open == row.enrollmentId) null else row.enrollmentId },
                 onFeeHistory = onFeeHistory,
-                onMarkInactive = onMarkInactive,
+                onMarkInactive = { leaving = it },
                 onAskRemove = onAskRemove,
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -188,14 +271,15 @@ private fun StudentList(
 }
 
 /**
- * One student: name, guardian line, fee chip; tapped, its actions.
+ * One student: name, guardian line, fee chip. Tapped, the seat opens;
+ * its "More" button shows marking as left and removing.
  *
  * @param row The student
  * @param chip Their fee chip, if any
  * @param expanded Whether the actions are showing
- * @param onToggle Called when the row is tapped
- * @param onFeeHistory Called to open fee history
- * @param onMarkInactive Called to mark inactive from today
+ * @param onToggle Called by the row's "More" button
+ * @param onFeeHistory Called to open the seat
+ * @param onMarkInactive Called to ask to mark inactive from today
  * @param onAskRemove Called to ask to remove
  */
 @Composable
@@ -208,9 +292,25 @@ private fun StudentRow(
     onMarkInactive: (RosterRow) -> Unit,
     onAskRemove: (RosterRow) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onToggle).testTag(TAG_STUDENT_ROW)) {
+    val name =
+        row.displayLabel?.let { if (row.isDeclined) Numerals.phone(it) else Numerals.freeText(it) }
+            ?: stringResource(R.string.roster_declined_no_number)
+    Column(Modifier.fillMaxWidth().testTag(TAG_STUDENT_ROW)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .then(
+                    if (row.isDeclined) {
+                        Modifier
+                    } else {
+                        Modifier.clickable(
+                            role = Role.Button,
+                            onClickLabel = stringResource(R.string.batch_open_seat, name),
+                            onClick = { onFeeHistory(row) },
+                        )
+                    },
+                ).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -221,8 +321,7 @@ private fun StudentRow(
                 // and a mistyped number is what the teacher must fix.
                 // No number recorded shows a placeholder, not the name.
                 Text(
-                    row.displayLabel?.let { if (row.isDeclined) Numerals.phone(it) else Numerals.freeText(it) }
-                        ?: stringResource(R.string.roster_declined_no_number),
+                    name,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -240,6 +339,15 @@ private fun StudentRow(
                     PaymentStateChip(PaymentState.DUE, stringResource(R.string.batch_declined), compact = true)
                 chip != null -> FeeChipView(chip)
             }
+            if (!row.isDeclined) {
+                IconButton(onClick = onToggle, modifier = Modifier.testTag(TAG_STUDENT_MORE)) {
+                    Icon(
+                        painterResource(R.drawable.ic_nav_more),
+                        stringResource(R.string.batch_student_more, name),
+                        Modifier.size(20.dp),
+                    )
+                }
+            }
         }
         if (row.isDeclined) {
             Text(
@@ -252,7 +360,6 @@ private fun StudentRow(
         if (expanded || row.isDeclined) {
             Row(Modifier.padding(horizontal = 8.dp).testTag(TAG_STUDENT_ACTIONS)) {
                 if (!row.isDeclined) {
-                    TextAction(stringResource(R.string.batch_fee_history), { onFeeHistory(row) })
                     TextAction(stringResource(R.string.batch_mark_inactive), { onMarkInactive(row) })
                 }
                 if (row.isRemovable) {

@@ -1,5 +1,7 @@
 package com.shikkhokplus.app.feature.batchdetail
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollTo
 import com.shikkhokplus.app.feature.batchdetail.ui.TAG_BATCH_EDIT
 import com.shikkhokplus.app.feature.batchdetail.ui.TAG_BATCH_SCHEDULE
@@ -23,6 +25,7 @@ import com.shikkhokplus.app.feature.batchdetail.ui.NoticesTab
 import com.shikkhokplus.app.feature.batchdetail.ui.StudentsTab
 import com.shikkhokplus.app.feature.batchdetail.ui.TAG_BATCH_FAB
 import com.shikkhokplus.app.feature.batchdetail.ui.TAG_BATCH_TAB
+import com.shikkhokplus.app.feature.batchdetail.ui.TAG_STUDENT_MORE
 import com.shikkhokplus.app.feature.batchdetail.ui.TAG_FEES_FAILED
 import com.shikkhokplus.app.feature.batchdetail.ui.TAG_STUDENT_ROW
 import com.shikkhokplus.app.feature.roster.AcceptedCount
@@ -89,7 +92,8 @@ class BatchDetailScreenTest {
 
         compose.onNodeWithText("৳1,200/mo · fee due on the 10th").assertExists()
         compose.onNodeWithText("4:00–5:30 pm", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithTag(TAG_BATCH_TAB)[3].performClick()
+        // The fifth tab may sit past the edge of the scrolling row.
+        compose.onAllNodesWithTag(TAG_BATCH_TAB)[4].performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag(TAG_BATCH_FAB).performClick()
 
         assertEquals(listOf(BatchTab.NOTICES), chosen)
@@ -212,7 +216,7 @@ class BatchDetailScreenTest {
     }
 
     @Test
-    fun `tapping a student offers fee history, inactive and remove`() {
+    fun `tapping a student opens the seat, and its More offers marking as left`() {
         val history = mutableListOf<String>()
         compose.setContent {
             ShikkhokTheme {
@@ -232,10 +236,13 @@ class BatchDetailScreenTest {
         }
 
         compose.onNodeWithTag(TAG_FEES_FAILED).assertExists()
+        // T-Batch-Students-M: the row itself opens the seat.
         compose.onNodeWithTag(TAG_STUDENT_ROW).performClick()
-        compose.onNodeWithText("Fee history").performClick()
-
         assertEquals(listOf("e-1"), history)
+        // Leaving is behind the row's More, and asks first.
+        compose.onNodeWithTag(TAG_STUDENT_MORE).performClick()
+        compose.onNodeWithText("Mark inactive").performClick()
+        compose.onNodeWithText("as left?", substring = true).assertExists()
     }
 
     @Test

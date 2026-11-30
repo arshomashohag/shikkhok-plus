@@ -1,36 +1,37 @@
 package com.shikkhokplus.app.feature.students.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.Reach
+import com.shikkhokplus.app.core.designsystem.SecondaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
+import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.model.EMAIL_MAX
 import com.shikkhokplus.app.core.model.emailIsWellFormed
@@ -177,6 +178,8 @@ data class StudentPrefill(
  *   shown under that field (`student.email.taken`), or null
  * @param prefill What a join request fills the fields with, or null; read
  *   once, when the form is first drawn
+ * @param onSaveAndNext Saves and keeps the form open for the next student
+ *   (T-StudentNew-M), or null where the form closes on save
  */
 @Composable
 fun AddStudentForm(
@@ -190,6 +193,7 @@ fun AddStudentForm(
     existingNames: List<String> = emptyList(),
     studentEmailError: String? = null,
     prefill: StudentPrefill? = null,
+    onSaveAndNext: ((NewStudent) -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf(prefill?.name.orEmpty()) }
     var phone by remember { mutableStateOf("") }
@@ -258,46 +262,52 @@ fun AddStudentForm(
             )
         }
 
-        error?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(TAG_FORM_ERROR),
+        // **Online only, input kept**: a refusal is said above the buttons
+        // and everything typed stays for Save again.
+        error?.let { InlineErrorBanner(title = it, modifier = Modifier.testTag(TAG_FORM_ERROR)) }
+
+        val student = {
+            NewStudent(
+                name = name.trim(),
+                studentPhone = phone.trim().ifBlank { null },
+                guardianPhone = guardian.trim().ifBlank { null },
+                studentEmail = studentEmail.trim().ifBlank { null },
+                guardianEmail = guardianEmail.trim().ifBlank { null },
+                seats =
+                    batches
+                        .filter { it.id in chosen }
+                        .map { StudentSeatBody(it.id, canonicalFee(chosen[it.id].orEmpty())) },
             )
         }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    onSave(
-                        NewStudent(
-                            name = name.trim(),
-                            studentPhone = phone.trim().ifBlank { null },
-                            guardianPhone = guardian.trim().ifBlank { null },
-                            studentEmail = studentEmail.trim().ifBlank { null },
-                            guardianEmail = guardianEmail.trim().ifBlank { null },
-                            seats =
-                                batches
-                                    .filter { it.id in chosen }
-                                    .map { StudentSeatBody(it.id, canonicalFee(chosen[it.id].orEmpty())) },
-                        ),
-                    )
-                },
+        PrimaryButton(
+            stringResource(R.string.student_add_submit),
+            { onSave(student()) },
+            Modifier.fillMaxWidth().testTag(TAG_FORM_SUBMIT),
+            enabled = ready,
+        )
+        onSaveAndNext?.let { next ->
+            SecondaryButton(
+                stringResource(R.string.student_add_submit_next),
+                { next(student()) },
+                Modifier.fillMaxWidth().testTag(TAG_FORM_SAVE_NEXT),
                 enabled = ready,
-                modifier = Modifier.testTag(TAG_FORM_SUBMIT),
-            ) {
-                Text(stringResource(R.string.student_add_submit))
-            }
-            TextButton(onClick = onCancel, modifier = Modifier.testTag(TAG_FORM_CANCEL)) {
-                Text(stringResource(R.string.action_cancel))
-            }
+            )
         }
+        TextAction(
+            stringResource(R.string.action_cancel),
+            onCancel,
+            Modifier.fillMaxWidth().testTag(TAG_FORM_CANCEL),
+        )
     }
 }
 
+/** "Save & add next". Not user-visible text. */
+const val TAG_FORM_SAVE_NEXT: String = "form_save_next"
+
 /**
- * "Add to batches (optional)": a field that opens a checklist of batches.
+ * "Add to batches (optional)": a checklist of the teacher's batches, each
+ * a 48dp row with a real checkbox and the batch's fee (T-StudentNew-M),
+ * rather than a menu that hides the choice behind a tap.
  *
  * @param batches The teacher's batches
  * @param chosen The ids chosen so far
@@ -305,7 +315,6 @@ fun AddStudentForm(
  */
 @Composable
 internal fun BatchMultiSelect(batches: List<BatchOption>, chosen: Set<String>, onToggle: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = stringResource(R.string.student_add_batches),
@@ -320,29 +329,36 @@ internal fun BatchMultiSelect(batches: List<BatchOption>, chosen: Set<String>, o
             )
             return@Column
         }
-        Box {
-            OutlinedButton(
-                onClick = { open = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = Reach.touch).testTag(TAG_FORM_BATCHES),
-                shape = MaterialTheme.shapes.small,
-            ) {
-                val names = batches.filter { it.id in chosen }.joinToString(", ") { Numerals.freeText(it.name) }
-                Text(
-                    text = names.ifEmpty { stringResource(R.string.student_add_batches_choose) },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                batches.forEach { batch ->
-                    DropdownMenuItem(
-                        text = { Text(Numerals.freeText(batch.name)) },
-                        leadingIcon = { Checkbox(checked = batch.id in chosen, onCheckedChange = null) },
-                        trailingIcon = { batch.defaultFee?.let { Text(Numerals.money(it)) } },
-                        onClick = { onToggle(batch.id) },
-                        modifier = Modifier.testTag(TAG_FORM_BATCH_OPTION),
+        Column(Modifier.fillMaxWidth().testTag(TAG_FORM_BATCHES)) {
+            batches.forEach { batch ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Reach.touch)
+                        .toggleable(
+                            value = batch.id in chosen,
+                            role = Role.Checkbox,
+                            onValueChange = { onToggle(batch.id) },
+                        )
+                        .testTag(TAG_FORM_BATCH_OPTION),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Checkbox(checked = batch.id in chosen, onCheckedChange = null)
+                    Text(
+                        Numerals.freeText(batch.name),
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
+                    batch.defaultFee?.let {
+                        Text(
+                            Numerals.money(it),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
