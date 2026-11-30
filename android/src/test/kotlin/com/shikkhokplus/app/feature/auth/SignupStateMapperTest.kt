@@ -2,7 +2,6 @@ package com.shikkhokplus.app.feature.auth
 
 import com.shikkhokplus.app.core.model.PostalAddress
 import com.shikkhokplus.app.core.model.SignupRole
-import com.shikkhokplus.app.core.network.AlreadyAddedDto
 import com.shikkhokplus.app.core.network.ApiClient
 import com.shikkhokplus.app.core.network.ErrorBody
 import com.shikkhokplus.app.core.network.ErrorEnvelope
@@ -15,10 +14,8 @@ import kotlin.test.assertNull
 /**
  * The signup screen's decisions, mapped from server answers.
  *
- * The two that carry weight are the role LOCK on the already-added
- * path -- where a wrong lock contradicts a person's own seat -- and the
- * boundary between what this client validates and what the server
- * decides.
+ * The one that carries weight is the boundary between what this client
+ * validates and what the server decides.
  */
 class SignupStateMapperTest {
 
@@ -40,61 +37,6 @@ class SignupStateMapperTest {
         assertNull(SignupStateMapper.validate("+8801700000000", "Rahim", HOME.copy(postcode = "১২০৫")))
     }
 
-
-    @Test
-    fun `a number with no seat gives the empty form`() {
-        val state = SignupStateMapper.afterLookup(AlreadyAddedDto(alreadyAdded = false))
-
-        assertIs<SignupUiState.Empty>(state)
-    }
-
-    @Test
-    fun `an added number locks the role`() {
-        // AC1.12.1. The role is locked; no name is carried [C-06].
-        val state =
-            SignupStateMapper.afterLookup(
-                AlreadyAddedDto(alreadyAdded = true, role = "guardian"),
-            )
-
-        val added = assertIs<SignupUiState.AlreadyAdded>(state)
-        assertEquals(SignupRole.GUARDIAN, added.lockedRole)
-    }
-
-    @Test
-    fun `an unknown role fails rather than locking to a guess`() {
-        // Locking the form to a guessed role contradicts the seat the
-        // person actually holds, which is worse than not locking it.
-        val state =
-            SignupStateMapper.afterLookup(
-                AlreadyAddedDto(alreadyAdded = true, role = "headmaster"),
-            )
-
-        val failed = assertIs<SignupUiState.Failed>(state)
-        assertEquals(SignupStateMapper.UNEXPECTED_KEY, failed.messageKey)
-    }
-
-    @Test
-    fun `a seat claimed without a role is a failure`() {
-        val state =
-            SignupStateMapper.afterLookup(AlreadyAddedDto(alreadyAdded = true))
-
-        assertIs<SignupUiState.Failed>(state)
-    }
-
-    @Test
-    fun `the server's deprecated empty display name is parsed and ignored`() {
-        // The live server still sends display_name = "" [C-06]. It must
-        // decode, and must not become anything the screen could copy.
-        val dto =
-            ApiClient.json.decodeFromString<AlreadyAddedDto>(
-                """{"already_added": true, "display_name": "", "role": "student"}""",
-            )
-
-        assertEquals(
-            SignupUiState.AlreadyAdded(lockedRole = SignupRole.STUDENT),
-            SignupStateMapper.afterLookup(dto),
-        )
-    }
 
     @Test
     fun `validation checks format and never policy`() {

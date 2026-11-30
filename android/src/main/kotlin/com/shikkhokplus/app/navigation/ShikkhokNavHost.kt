@@ -270,7 +270,6 @@ private fun ShikkhokGraph(
                 state = state,
                 availability = availability,
                 onUsernameEdited = model::usernameEdited,
-                onEmailLeft = model::emailLeft,
                 onSubmit = model::submit,
                 // **Back to sign-in, not forward to it.** Signup issues
                 // an OTP and does not authenticate, so the person
@@ -278,7 +277,6 @@ private fun ShikkhokGraph(
                 // already on the stack.
                 onGoToLogin = { navController.popBackStack() },
                 onRetry = model::retry,
-                onLookup = model::lookup,
                 onNumberEdited = model::numberEdited,
                 onKindChange = model::kindChanged,
             )

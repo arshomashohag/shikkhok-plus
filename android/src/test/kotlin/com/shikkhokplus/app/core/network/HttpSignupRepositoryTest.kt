@@ -16,8 +16,7 @@ import kotlin.test.assertIs
 
 /**
  * Sign-up over HTTP: the body carries exactly one identifier, the
- * username and no password; the already-added lookup asks about a number
- * or an email; and the public username lookup sends the name in a body,
+ * username and no password; and the public username lookup sends the name in a body,
  * never in the URL [FR2.1, FR3.1, W9; NFR3.1].
  */
 class HttpSignupRepositoryTest {
@@ -92,34 +91,6 @@ class HttpSignupRepositoryTest {
             )
 
         assertEquals("account.username.unavailable", refused.envelope.error.messageKey)
-    }
-
-    @Test
-    fun `the already-added lookup asks about the number typed`() = runTest {
-        var query: String? = null
-        val engine =
-            MockEngine { request ->
-                query = request.url.parameters["phone"]
-                respond("""{"already_added":false}""", HttpStatusCode.OK, json)
-            }
-        val repository = HttpSignupRepository(ApiClient.build("https://staging.example", engine, TokenStore.InMemory()))
-
-        assertIs<AuthResult.Ok<AlreadyAddedDto>>(repository.lookup("01711234567"))
-        assertEquals("01711234567", query)
-    }
-
-    @Test
-    fun `the already-added lookup by email asks about the address, trimmed`() = runTest {
-        val seen = Seen()
-        val repository = repository(HttpStatusCode.OK, """{"already_added":true,"role":"student"}""", seen)
-
-        val ok = assertIs<AuthResult.Ok<AlreadyAddedDto>>(repository.lookupEmail(" rina@example.com "))
-
-        assertEquals(HttpMethod.Get, seen.method)
-        assertEquals("/v1/accounts/already-added", seen.path)
-        // The one query string allowed: C2 defines it for the person's own typed address.
-        assertEquals("email=rina%40example.com", seen.query)
-        assertEquals("student", ok.value.role)
     }
 
     @Test

@@ -6,9 +6,7 @@ import com.shikkhokplus.app.core.model.Identifier
 import com.shikkhokplus.app.core.model.IdentifierKind
 import com.shikkhokplus.app.core.model.PostalAddress
 import com.shikkhokplus.app.core.model.SignupRole
-import com.shikkhokplus.app.core.model.emailIsWellFormed
 import com.shikkhokplus.app.core.ui.UsernameAvailabilityChecker
-import com.shikkhokplus.app.core.network.AlreadyAddedDto
 import com.shikkhokplus.app.core.network.SignupResponseDto
 import com.shikkhokplus.app.core.network.UsernameAvailabilityDto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,22 +22,6 @@ import kotlinx.coroutines.launch
  * network layer supplies it, so the dependency points inward.
  */
 interface SignupRepository {
-    /**
-     * Ask whether a teacher already recorded this number.
-     *
-     * @param phone The number the person typed
-     * @return The lookup's answer, a refusal, or a transport failure
-     */
-    suspend fun lookup(phone: String): AuthResult<AlreadyAddedDto>
-
-    /**
-     * Ask whether a teacher already recorded this email [W9, Q4].
-     *
-     * @param email The address the person typed
-     * @return The lookup's answer, a refusal, or a transport failure
-     */
-    suspend fun lookupEmail(email: String): AuthResult<AlreadyAddedDto>
-
     /**
      * Ask the public lookup whether a username could be taken [FR3.1].
      *
@@ -128,87 +110,6 @@ class SignupViewModel(
     // and the code step taking it. Memory only.
     private var pendingPassword: String? = null
 
-    // The last complete number looked up, so it is asked about once.
-    private var lookedUp: String? = null
-
-    /**
-     * Look up a number before showing the form.
-     *
-     * **The lookup runs before the form, not after submission.** A
-     * person whose teacher already added them should see their own
-     * name pre-filled and their role locked, rather than typing a role
-     * that is then overridden — which would read as the app ignoring
-     * them [AC1.12.2].
-     *
-     * @param phone The number the person typed
-     */
-    fun lookup(phone: String) {
-        lastPhone = phone
-        lastAction = { lookup(phone) }
-
-        // **A number still being typed is not a wrong number.** The
-        // screen now calls this only when the number field is left
-        // holding a well-formed number, and judging the number is the
-        // field's job, not this one's. A malformed number reaching here
-        // anyway returns the form to its resting state rather than
-        // raising anything. The rule is NOT weakened:
-        // `submit` runs the same validation, and a genuinely malformed
-        // number is refused there, where the person has said they are
-        // finished.
-        // Only the number is being judged here, so the name and address
-        // stand in as complete.
-        val invalid =
-            SignupStateMapper.validate(phone, selfName = "placeholder", address = PostalAddress("-", "-", "-", "0000"))
-        if (invalid != null && SignupStateMapper.PHONE_KEY in invalid.fieldKeys) {
-            lookedUp = null
-            if (_state.value !is SignupUiState.Empty) _state.value = SignupUiState.Empty
-            return
-        }
-        // **Once per complete number.** Further keystrokes that leave
-        // the same number valid ask nothing new.
-        if (phone == lookedUp) return
-        lookedUp = phone
-
-        _state.value = SignupUiState.CheckingNumber
-        viewModelScope.launch {
-            _state.value =
-                when (val result = repository.lookup(phone)) {
-                    is AuthResult.Ok -> SignupStateMapper.afterLookup(result.value)
-                    is AuthResult.Refused ->
-                        SignupStateMapper.afterError(result.envelope)
-                    AuthResult.TransportFailure ->
-                        SignupStateMapper.afterTransportFailure()
-                }
-        }
-    }
-
-    /**
-     * Look up an email the person left the field holding [W9, Q4].
-     *
-     * **Exactly as the phone lookup**: once per complete value, mapped by
-     * the same [SignupStateMapper.afterLookup], so a seat a teacher
-     * recorded for this address locks the role. A malformed value asks
-     * nothing; a refusal or a lost connection leaves the form usable, and
-     * submission never waits on this.
-     *
-     * @param email The address in the field
-     */
-    fun emailLeft(email: String) {
-        val typed = email.trim()
-        if (!emailIsWellFormed(typed) || typed == lookedUp) return
-        lookedUp = typed
-        lastAction = { emailLeft(typed) }
-        _state.value = SignupUiState.CheckingNumber
-        viewModelScope.launch {
-            _state.value =
-                when (val result = repository.lookupEmail(typed)) {
-                    is AuthResult.Ok -> SignupStateMapper.afterLookup(result.value)
-                    is AuthResult.Refused -> SignupStateMapper.afterError(result.envelope)
-                    AuthResult.TransportFailure -> SignupStateMapper.afterTransportFailure()
-                }
-        }
-    }
-
     /**
      * The Username field changed: schedule an availability check, and
      * drop a username refusal that was about the old text.
@@ -224,14 +125,12 @@ class SignupViewModel(
      * Forget what was said about the number, because it is being changed.
      *
      * **Not a check.** Nothing about the new number is judged here; that
-     * waits until the person leaves the field. This only stops an answer
-     * about the PREVIOUS number -- a locked role, a pre-filled name, a
-     * refusal -- from standing beside a number it was never about.
+     * is the server's, after the code. This only stops a refusal about
+     * the PREVIOUS number from standing beside a number it was never
+     * about.
      */
     fun numberEdited() {
-        lookedUp = null
         when (_state.value) {
-            is SignupUiState.AlreadyAdded,
             is SignupUiState.Invalid,
             is SignupUiState.Failed,
             -> _state.value = SignupUiState.Empty

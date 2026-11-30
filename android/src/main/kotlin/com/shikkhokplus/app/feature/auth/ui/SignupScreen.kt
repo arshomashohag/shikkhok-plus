@@ -41,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -63,7 +62,6 @@ import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.model.Identifier
 import com.shikkhokplus.app.core.model.IdentifierKind
 import com.shikkhokplus.app.core.model.SignupRole
-import androidx.compose.ui.focus.onFocusChanged
 import com.shikkhokplus.app.core.ui.AutofillHint
 import com.shikkhokplus.app.core.ui.AvailabilityHint
 import com.shikkhokplus.app.core.ui.AvailabilityState
@@ -116,37 +114,25 @@ private const val CENTRE_NAME_MAX: Int = 120
  *
  * **This composable renders a [SignupUiState] and nothing else.** There
  * is no conditional here that depends on a domain value: whether a
- * number was already added, whether a role is locked, whether a failure
- * can be retried are all decided by `SignupStateMapper` from what the
- * server said [TC-9, D-31].
+ * failure can be retried is decided by `SignupStateMapper` from what
+ * the server said [TC-9, D-31].
  *
  * **The board's layout, top to bottom**: the mark beside "Create
  * account", then the role as three cards, then name, number and
  * address with a help line each, and a bar pinned to the foot holding
- * "Send code" and the way to log in. The order does not change when a
- * number turns out to be already added: nothing is filled in from it.
+ * "Send code" and the way to sign in.
  *
- * Two of this unit's rules are visible as *absences* in the code below,
- * which is why they are named here:
+ * **Nothing before the code reveals whether a number has an account, or
+ * whether a teacher added it** (Decisions #2, owner decision
+ * 2026-11-29). Sign-up asks the server nothing about the number until
+ * the code has been typed back; only then does verify say
+ * `existing_account`, to the person who holds the number. The role has
+ * no default and nothing locks it.
  *
- * * **The already-added notice names neither the teacher nor the
- *   batch** [BR2.3, AC1.12.2]. [SignupUiState.AlreadyAdded] holds
- *   neither value, so there is nothing here that could leak one even
- *   by accident. The board's example names both; that is the one place
- *   the board is not followed.
- * * **The role is locked, not hidden** [BR4.5, AC1.12.1]. A person
- *   whose teacher added them sees which role the seat carries and
- *   cannot change it; hiding the control would leave them unable to
- *   tell whether the system understood them.
- *
- * The address is required, in four parts: house, road, city and a
- * four-digit postcode (decided 2026-11-05). Send code waits for all
- * four, and the board's "Add your address" names what is missing.
+ * The address is optional and asked after the code (step 5).
  *
  * **Phone or email, and a password.** The account is keyed on one of
- * the two, chosen with a toggle; the already-added lookup applies to a
- * phone only, because teachers record students and guardians by number.
- * The password is chosen here, checked for length and match only, and
+ * the two, chosen with a toggle. The password is chosen here, checked for length and match only, and
  * sent after the code is verified. Both copies live in `remember`, never
  * in saved state.
  *
@@ -156,8 +142,6 @@ private const val CENTRE_NAME_MAX: Int = 120
  * @param onGoToLogin Called from "Log in"
  * @param onRetry Called when a retryable failure offers a retry
  * @param modifier Layout modifier from the caller
- * @param onLookup Called when the number field is left holding a
- *   well-formed number, to ask whether a teacher already added it
  * @param onNumberEdited Called on each edit of the number, so an answer
  *   given for the previous number stops applying to this one
  * @param onKindChange Called when Phone | Email changes
@@ -169,12 +153,10 @@ fun SignupScreen(
     onGoToLogin: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    onLookup: (String) -> Unit = {},
     onNumberEdited: () -> Unit = {},
     onKindChange: (IdentifierKind) -> Unit = {},
     availability: AvailabilityState = AvailabilityState.Idle,
     onUsernameEdited: (String) -> Unit = {},
-    onEmailLeft: (String) -> Unit = {},
 ) {
     // Typed fields survive a rotation or a language change [L-20]; the
     // passwords deliberately do not. The username is not a secret, so it
@@ -197,20 +179,7 @@ fun SignupScreen(
     // role is one the person may submit without having chosen.
     var chosenRole by remember { mutableStateOf<SignupRole?>(null) }
 
-    // The already-added answer outlives the states that follow it, so a
-    // form submitted from it keeps its locked role while it submits or
-    // fails. A new number (Empty) forgets it.
-    var added by remember { mutableStateOf<SignupUiState.AlreadyAdded?>(null) }
-    when (state) {
-        is SignupUiState.AlreadyAdded -> added = state
-        SignupUiState.Empty, SignupUiState.CheckingNumber -> added = null
-        else -> Unit
-    }
-    // Nothing is copied into the name field: the lookup carries no name
-    // [C-06], and copying its empty string erased a typed name.
-    val prefilled = added
-
-    val role = prefilled?.lockedRole ?: chosenRole
+    val role = chosenRole
     val failure = state as? SignupUiState.Failed
     val alreadyRegistered = failure?.messageKey == ALREADY_REGISTERED_KEY
 
@@ -235,7 +204,6 @@ fun SignupScreen(
                             step = step,
                             identifierRejected = identifierRejected,
                             state = state,
-                            prefilled = prefilled,
                             identifier =
                                 IdentifierInput(
                                     kind = kind,
@@ -250,8 +218,6 @@ fun SignupScreen(
                                         identifierRejected = false
                                         onNumberEdited()
                                     },
-                                    onPhoneLeft = onLookup,
-                                    onEmailLeft = onEmailLeft,
                                 ),
                             passwords =
                                 PasswordInput(
@@ -292,7 +258,7 @@ fun SignupScreen(
                                 canSend(state, role, name, phone, centreName),
                                 StepFields(role, name, phone, centreName, username, password, confirm),
                             ),
-                        offerLogin = prefilled == null && !alreadyRegistered,
+                        offerLogin = !alreadyRegistered,
                         onContinue = {
                             // A malformed number is named under the field,
                             // and the step stays.
@@ -398,7 +364,6 @@ private fun BackArrowButton(onBack: () -> Unit) {
  * The form: any notice, the role cards, and the three fields.
  *
  * @param state What to render
- * @param prefilled The already-added answer, while it applies
  * @param identifier The phone or email, and its kind
  * @param passwords The password and its second copy
  * @param username The username, its hint, and its edits
@@ -417,7 +382,6 @@ private fun Form(
     step: Int,
     identifierRejected: Boolean,
     state: SignupUiState,
-    prefilled: SignupUiState.AlreadyAdded?,
     identifier: IdentifierInput,
     passwords: PasswordInput,
     username: UsernameInput,
@@ -449,14 +413,13 @@ private fun Form(
     ) {
         Notices(
             codeSent = state is SignupUiState.CodeSent,
-            prefilled = prefilled != null,
             failure = generalFailure,
             onRetry = onRetry,
         )
 
         when (step) {
             STEP_ROLE -> {
-                RoleStep(role = role, locked = prefilled != null, onRoleChange = onRoleChange)
+                RoleStep(role = role, onRoleChange = onRoleChange)
                 return@Column
             }
             STEP_ACCOUNT -> {
@@ -484,15 +447,9 @@ private fun Form(
                 fieldModifier = Modifier.testTag(TAG_SIGNUP_NAME),
             )
         }
-        var emailFocused by remember { mutableStateOf(false) }
         val phoneField: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // A number a teacher added fixes the kind: the seat is on it.
-                IdentifierKindToggle(
-                    kind = identifier.kind,
-                    onKindChange = identifier.onKindChange,
-                    enabled = prefilled == null,
-                )
+                IdentifierKindToggle(kind = identifier.kind, onKindChange = identifier.onKindChange)
                 IdentifierField(
                     kind = identifier.kind,
                     value = identifier.value,
@@ -507,18 +464,7 @@ private fun Form(
                             },
                         ).takeIf { identifier.value.isEmpty() },
                     error = phoneError,
-                    onLeftWithValidNumber = identifier.onPhoneLeft,
-                    fieldModifier =
-                        Modifier
-                            .testTag(TAG_SIGNUP_PHONE)
-                            .onFocusChanged { focus ->
-                                // Leaving an email field runs the same
-                                // already-added lookup a number does [W9].
-                                if (emailFocused && !focus.isFocused && identifier.kind == IdentifierKind.EMAIL) {
-                                    identifier.onEmailLeft(identifier.value)
-                                }
-                                emailFocused = focus.isFocused
-                            },
+                    fieldModifier = Modifier.testTag(TAG_SIGNUP_PHONE),
                 )
                 // The taken number is named under the number, with the
                 // way to log in beside it (O1's error board).
@@ -612,18 +558,12 @@ private fun identifierErrorOf(
  * @property value What is typed
  * @property onKindChange Called when the toggle changes
  * @property onValueChange Called on each edit
- * @property onPhoneLeft Called when a phone field is left holding a
- *   well-formed number, for the already-added lookup
- * @property onEmailLeft Called when an email field is left, for the same
- *   lookup by email; the ViewModel judges the shape [W9]
  */
 private class IdentifierInput(
     val kind: IdentifierKind,
     val value: String,
     val onKindChange: (IdentifierKind) -> Unit,
     val onValueChange: (String) -> Unit,
-    val onPhoneLeft: (String) -> Unit,
-    val onEmailLeft: (String) -> Unit,
 )
 
 /**
@@ -663,29 +603,21 @@ private val PASSWORD_KEYS: Set<String> =
     setOf(PasswordRules.TOO_SHORT_KEY, PasswordRules.TOO_LONG_KEY, PasswordRules.MISMATCH_KEY)
 
 /**
- * The banners above the form: code sent, already added, or a failure
- * that is about no one field.
+ * The banners above the form: code sent, or a failure that is about no
+ * one field.
  *
  * @param codeSent Whether the code is on its way
- * @param prefilled Whether a teacher already added this number
  * @param failure A failure to show, or null
  * @param onRetry Called when the failure offers a retry
  */
 @Composable
 private fun Notices(
     codeSent: Boolean,
-    prefilled: Boolean,
     failure: SignupUiState.Failed?,
     onRetry: () -> Unit,
 ) {
     if (codeSent) {
         Banner(title = stringResource(R.string.signup_code_sent))
-    }
-    if (prefilled) {
-        Banner(
-            title = stringResource(R.string.signup_already_added_title),
-            body = stringResource(R.string.signup_already_added_body),
-        )
     }
     if (failure != null) {
         Banner(
@@ -706,13 +638,11 @@ private fun Notices(
  * "I am a", three role cards, and a line about the chosen role.
  *
  * @param role The selected role, or null
- * @param locked Whether a teacher's seat already fixed it
  * @param onRoleChange Called when a card is chosen
  */
 @Composable
 private fun RolePicker(
     role: SignupRole?,
-    locked: Boolean,
     onRoleChange: (SignupRole) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -728,13 +658,12 @@ private fun RolePicker(
                 RoleCard(
                     role = option,
                     selected = option == role,
-                    locked = locked,
                     onClick = { onRoleChange(option) },
                     modifier = Modifier.weight(1f),
                 )
             }
         }
-        if (role != null && !locked) {
+        if (role != null) {
             Text(
                 text = stringResource(helpOf(role)),
                 style = MaterialTheme.typography.bodySmall,
@@ -747,12 +676,8 @@ private fun RolePicker(
 /**
  * One 84dp role card: an icon above the role's name.
  *
- * Locked, every card is disabled; the chosen one keeps its highlight and
- * the others fade, so the person can still read which role it is.
- *
  * @param role The role this card offers
  * @param selected Whether it is the chosen role
- * @param locked Whether a teacher's seat already fixed the role
  * @param onClick Called when chosen
  * @param modifier The layout modifier
  */
@@ -760,7 +685,6 @@ private fun RolePicker(
 private fun RoleCard(
     role: SignupRole,
     selected: Boolean,
-    locked: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -770,7 +694,6 @@ private fun RoleCard(
         modifier =
             modifier
                 .height(84.dp)
-                .alpha(if (locked && !selected) LOCKED_ALPHA else 1f)
                 .background(if (selected) colors.primaryContainer else colors.surface, shape)
                 .border(
                     width = if (selected) 2.dp else 1.5.dp,
@@ -778,7 +701,6 @@ private fun RoleCard(
                     shape = shape,
                 ).selectable(
                     selected = selected,
-                    enabled = !locked,
                     role = Role.RadioButton,
                     onClick = onClick,
                 ),
@@ -915,8 +837,6 @@ private fun iconOf(role: SignupRole): ImageVector = when (role) {
     SignupRole.GUARDIAN -> RoleIcons.Guardian
 }
 
-/** How far the cards a locked role rules out are faded (O1). */
-private const val LOCKED_ALPHA = 0.45f
 
 /** The refusal of a number that already has an account. */
 private const val ALREADY_REGISTERED_KEY = "signup.number.already_registered"
@@ -926,7 +846,7 @@ private const val ALREADY_REGISTERED_KEY = "signup.number.already_registered"
  * decides the rest.
  *
  * @param state The screen's state
- * @param role The role chosen or locked, or null
+ * @param role The role chosen, or null
  * @param name The name typed
  * @param phone The number typed
  * @param address The address typed
@@ -988,7 +908,7 @@ private const val SIGNUP_STEPS: Int = 5
 /**
  * What a step's buttons read: the fields the steps check, together.
  *
- * @property role The role chosen or locked, or null
+ * @property role The role chosen, or null
  * @property name The name typed
  * @property phone The number or email typed
  * @property centreName The centre's name, with Coaching only
@@ -1078,18 +998,17 @@ private fun rejectedError(kind: IdentifierKind, rejected: Boolean): Int? =
 /**
  * Step 1: who the account is for, with no default.
  *
- * @param role The role chosen or locked, or null
- * @param locked Whether a teacher's seat fixed it
+ * @param role The role chosen, or null
  * @param onRoleChange Called when a role is chosen
  */
 @Composable
-private fun RoleStep(role: SignupRole?, locked: Boolean, onRoleChange: (SignupRole) -> Unit) {
+private fun RoleStep(role: SignupRole?, onRoleChange: (SignupRole) -> Unit) {
     Text(
         stringResource(R.string.fam_auth_signup_role_body),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    RolePicker(role = role, locked = locked, onRoleChange = onRoleChange)
+    RolePicker(role = role, onRoleChange = onRoleChange)
     Text(
         stringResource(R.string.fam_auth_signup_role_added),
         style = MaterialTheme.typography.bodySmall,

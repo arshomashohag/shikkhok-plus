@@ -5,8 +5,6 @@ import com.shikkhokplus.app.core.model.PostalAddress
 import com.shikkhokplus.app.feature.auth.AuthResult
 import com.shikkhokplus.app.feature.auth.SignupRepository
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 
@@ -30,42 +28,6 @@ import io.ktor.client.request.setBody
 class HttpSignupRepository(
     private val client: HttpClient,
 ) : SignupRepository {
-
-    /**
-     * Ask whether a teacher already recorded this number.
-     *
-     * **Unauthenticated by necessity**: the person asking has no
-     * account yet. The response is deliberately narrow — a flag, a
-     * correctable name, a role — and names neither teacher nor batch,
-     * because anything more makes this an oracle for who teaches whom,
-     * readable by anyone who can type a phone number [BR2.3, AC1.12.2].
-     *
-     * @param phone The number the person typed, never read from the SIM
-     * @return What the server will say about it
-     */
-    override suspend fun lookup(phone: String): AuthResult<AlreadyAddedDto> =
-        call {
-            client.get("/v1/accounts/already-added") {
-                parameter("phone", phone)
-            }
-        }
-
-    /**
-     * Ask whether a teacher already recorded this email [W9, Q4].
-     *
-     * **A query parameter, as the contract defines** (C2): the address is
-     * the person's own, typed by them, and the route is U2's. The answer
-     * is read exactly as the phone lookup's.
-     *
-     * @param email The address the person typed
-     * @return What the server will say about it
-     */
-    override suspend fun lookupEmail(email: String): AuthResult<AlreadyAddedDto> =
-        call {
-            client.get("/v1/accounts/already-added") {
-                parameter("email", email.trim())
-            }
-        }
 
     /**
      * Ask the public lookup whether a username could be taken [FR3.1].

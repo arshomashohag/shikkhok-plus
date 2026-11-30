@@ -48,12 +48,9 @@ import kotlin.test.assertEquals
  * control is still a broken screen, and that half is invisible to a
  * mapper test.
  *
- * Two of this unit's rules are assertable only here, because they are
- * about what the screen does NOT show:
- *
- * * the already-added notice names neither teacher nor batch
- *   [BR2.3, AC1.12.2];
- * * the role is locked rather than hidden [BR4.5, AC1.12.1].
+ * One rule is assertable only here, because it is about what the screen
+ * does NOT do: nothing before the code reveals whether the number has an
+ * account or was added by a teacher (Decisions #2).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -104,62 +101,6 @@ class SignupScreenTest {
         compose.onNodeWithText("Teacher").assertIsEnabled()
         compose.onNodeWithText("Student").assertIsEnabled()
         compose.onNodeWithText("Guardian").assertIsEnabled()
-    }
-
-    @Test
-    fun `an already-added number locks the role rather than hiding it`() {
-        render(
-            SignupUiState.AlreadyAdded(lockedRole = SignupRole.STUDENT),
-        )
-
-        // Present, so the person can see which role the seat carries —
-        // asserted as existence rather than display, because the
-        // already-added notice can push the chips below the fold on a
-        // short viewport and that is a layout fact, not the rule.
-        compose.onNodeWithText("Student").assertExists()
-        // Not changeable, which IS the rule [BR4.5]: locked, not hidden.
-        compose.onNodeWithText("Student").assertIsNotEnabled()
-        compose.onNodeWithText("Teacher").assertIsNotEnabled()
-    }
-
-    @Test
-    fun `an already-added number names neither the teacher nor the batch`() {
-        render(
-            SignupUiState.AlreadyAdded(lockedRole = SignupRole.STUDENT),
-        )
-
-        // The notice says a teacher added this number and stops there
-        // [AC1.12.2]. The state holds no teacher and no batch, so this
-        // asserts the screen invented neither.
-        compose
-            .onAllNodesWithText("Ms", substring = true)
-            .fetchSemanticsNodes()
-            .let { assertEquals(0, it.size) }
-        compose
-            .onAllNodesWithText("batch", substring = true, ignoreCase = true)
-            .fetchSemanticsNodes()
-            .let { assertEquals(0, it.size) }
-    }
-
-    @Test
-    fun `a typed name survives the already-added answer`() {
-        // Regression: the lookup answers as the person leaves the number
-        // field, after they may already have typed their name. The
-        // server's display_name is an empty string [C-06], and copying
-        // it into the field erased the typed name. Nothing is copied now.
-        var state: SignupUiState by mutableStateOf(SignupUiState.Empty)
-        compose.setContent {
-            SignupScreen(state = state, onSubmit = {}, onGoToLogin = {}, onRetry = {})
-        }
-        toDetails()
-        compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput("Rahim")
-
-        state = SignupUiState.AlreadyAdded(lockedRole = SignupRole.STUDENT)
-        compose.waitForIdle()
-
-        compose.onNodeWithText("Rahim").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Rahim").assertIsEnabled()
-        compose.onNodeWithText("A teacher has already added this number.").assertExists()
     }
 
     @Test
@@ -365,15 +306,6 @@ class SignupScreenTest {
         render(SignupUiState.Invalid(listOf(PasswordRules.MISMATCH_KEY)))
 
         compose.onNodeWithText("The two passwords are not the same.").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun `an already-added number keeps the toggle on phone`() {
-        render(SignupUiState.AlreadyAdded(lockedRole = SignupRole.STUDENT))
-        // The locked role counts as chosen; the toggle is on step 2.
-        next()
-
-        compose.onNodeWithTag(TAG_KIND_EMAIL).assertIsNotEnabled()
     }
 
     @Test

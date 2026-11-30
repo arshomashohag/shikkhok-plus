@@ -96,39 +96,6 @@ class AccountsDtoTest {
     }
 
     @Test
-    fun `the lookup response declares no teacher and no batch field`() {
-        // **The absences are the requirement** [BR2.3, AC1.12.2]. A
-        // field declared here is a field somebody will eventually ask
-        // the server to fill, so the bound is held on the TYPE rather
-        // than on one response's values. `display_name` is gone too: the
-        // server sends it as an empty string [C-06], and declaring it is
-        // what let the sign-up form copy that empty string over a typed
-        // name.
-        val declared =
-            AlreadyAddedDto.serializer().descriptor.let { descriptor ->
-                (0 until descriptor.elementsCount).map(descriptor::getElementName)
-            }
-
-        assertEquals(
-            listOf("already_added", "role"),
-            declared,
-        )
-    }
-
-    @Test
-    fun `the lookup tolerates a field a later server adds`() {
-        // `/v1/` endpoints stay additive and the app handles unknown
-        // fields rather than failing to parse [D-26]. Client and server
-        // version independently.
-        val dto =
-            json.decodeFromString<AlreadyAddedDto>(
-                """{"already_added":false,"something_new":"ignored"}""",
-            )
-
-        assertEquals(false, dto.alreadyAdded)
-    }
-
-    @Test
     fun `a signup response carries no token`() {
         // Signup does not authenticate: the person verifies through the
         // existing OTP flow, which carries the seven abuse controls
