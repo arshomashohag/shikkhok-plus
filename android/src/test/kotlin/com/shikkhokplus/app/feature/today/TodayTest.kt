@@ -77,7 +77,7 @@ class TodayTest {
     )
 
     @Test
-    fun `the next class offers Record, an exam class offers Marks, a recorded one neither`() {
+    fun `the next class offers Take attendance, an exam class offers Marks, a recorded one neither`() {
         val recorded = mutableListOf<String>()
         val marked = mutableListOf<String>()
         val state =
@@ -106,7 +106,7 @@ class TodayTest {
         }
 
         compose.onNodeWithText("Next · in 35 min").assertExists()
-        compose.onNodeWithText("Exam · Class test 2").assertExists()
+        compose.onNodeWithText("Exam · Class test 2", substring = true).assertExists()
         compose.onNodeWithTag(TAG_TODAY_RECORD).performScrollTo().performClick()
         compose.onNodeWithTag(TAG_TODAY_MARKS).performScrollTo().performClick()
 

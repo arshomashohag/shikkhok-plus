@@ -90,6 +90,7 @@ object TodayStateMapper {
                 startsInMinutes = dto.startsInMinutes,
                 examId = dto.examId,
                 examTitle = dto.examTitle,
+                endTime = dto.endTime?.take(HHMM),
             )
         }
 }
