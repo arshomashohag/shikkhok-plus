@@ -1,10 +1,12 @@
 package com.shikkhokplus.app.feature.expenses.ui
 
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
+import com.shikkhokplus.app.core.format.dayMonthYear
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,8 +47,8 @@ const val TAG_EXPENSES_EMPTY: String = "expenses_empty"
 /** The month's total. */
 const val TAG_EXPENSES_TOTAL: String = "expenses_total"
 
-/** The confirm button in the void dialog. */
-const val TAG_EXPENSES_VOID_CONFIRM: String = "expenses_void_confirm"
+/** The confirm button in the void confirmation: the shared confirmation's verb. */
+const val TAG_EXPENSES_VOID_CONFIRM: String = TAG_CONFIRM
 
 /** The reason field in the void dialog. */
 const val TAG_EXPENSES_VOID_REASON: String = "expenses_void_reason"
@@ -179,7 +181,7 @@ private fun ExpenseCard(row: ExpenseRow, onVoid: () -> Unit) {
                     text =
                         listOfNotNull(
                             stringResource(categoryLabel(row.category)),
-                            shortDate(row.spentOn),
+                            dayMonthYear(row.spentOn),
                             row.payee,
                         ).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
@@ -200,7 +202,7 @@ private fun ExpenseCard(row: ExpenseRow, onVoid: () -> Unit) {
         if (!row.voided) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextAction(
-                    text = stringResource(R.string.expenses_void),
+                    text = stringResource(R.string.expenses_void_open),
                     onClick = onVoid,
                     modifier = Modifier.testTag(expenseVoidTag(row.expenseId)),
                 )
@@ -210,7 +212,8 @@ private fun ExpenseCard(row: ExpenseRow, onVoid: () -> Unit) {
 }
 
 /**
- * Confirm a void, with an optional reason.
+ * Confirm a void (v2): "Void expense" in red, "Go back" beside it, and
+ * an optional reason. The expense stays listed, crossed out.
  *
  * @param row The expense
  * @param onConfirm Called with the typed reason
@@ -223,28 +226,21 @@ private fun VoidDialog(
     onDismiss: () -> Unit,
 ) {
     var reason by remember(row.expenseId) { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.expenses_void_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("${row.what} · ${Numerals.money(row.amount)}", style = MaterialTheme.typography.titleSmall)
-                Text(stringResource(R.string.expenses_void_body))
-                ShikkhokTextField(
-                    value = reason,
-                    onValueChange = { reason = it },
-                    label = stringResource(R.string.expenses_void_reason),
-                    fieldModifier = Modifier.testTag(TAG_EXPENSES_VOID_REASON),
-                )
-            }
-        },
-        confirmButton = {
-            TextAction(
-                text = stringResource(R.string.expenses_void),
-                onClick = { onConfirm(reason) },
-                modifier = Modifier.testTag(TAG_EXPENSES_VOID_CONFIRM),
+    ConfirmationSheet(
+        title = stringResource(R.string.expenses_void_title),
+        consequence =
+            stringResource(R.string.expenses_void_body_named, Numerals.freeText(row.what), Numerals.money(row.amount)),
+        confirmLabel = stringResource(R.string.expenses_void_confirm),
+        onConfirm = { onConfirm(reason) },
+        onDismiss = onDismiss,
+        destructive = true,
+        extra = {
+            ShikkhokTextField(
+                value = reason,
+                onValueChange = { reason = it },
+                label = stringResource(R.string.expenses_void_reason),
+                fieldModifier = Modifier.testTag(TAG_EXPENSES_VOID_REASON),
             )
         },
-        dismissButton = { TextAction(stringResource(R.string.action_cancel), onDismiss) },
     )
 }

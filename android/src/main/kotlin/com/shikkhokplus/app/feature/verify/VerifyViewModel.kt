@@ -42,7 +42,24 @@ class VerifyViewModel(
      * arrives. Started only by the person pulling [TC-8, D-9].
      */
     fun refresh() {
-        gate.run(viewModelScope) { _state.value = read() }
+        gate.run(viewModelScope) { _state.value = keepingCards(read()) }
+    }
+
+    /**
+     * A refresh that failed keeps the cards it had, marked stale, rather
+     * than replacing the queue with an error (v2): the teacher can still
+     * read what is waiting, and Approve stays off until a refresh lands.
+     *
+     * @param next What the refresh read
+     * @return The state to show
+     */
+    private fun keepingCards(next: VerifyUiState): VerifyUiState {
+        val shown = _state.value
+        return if (next is VerifyUiState.Failed && shown is VerifyUiState.Waiting) {
+            shown.copy(staleKey = next.messageKey)
+        } else {
+            next
+        }
     }
 
     private suspend fun read(): VerifyUiState =
@@ -59,6 +76,16 @@ class VerifyViewModel(
 
     /** The payment whose inline approval is in flight, or null. */
     val deciding: StateFlow<String?> = _deciding.asStateFlow()
+
+    private val _result = MutableStateFlow<DecisionResult?>(null)
+
+    /** The approval that just landed, for the result toast, or null. */
+    val result: StateFlow<DecisionResult?> = _result.asStateFlow()
+
+    /** The toast has been shown. */
+    fun acknowledgeResult() {
+        _result.value = null
+    }
 
     private val _decisionError = MutableStateFlow<String?>(null)
 
@@ -78,13 +105,18 @@ class VerifyViewModel(
      */
     fun approveAsReported(card: ReviewCard) {
         val writer = decisions ?: return
-        if (card.comparison != Comparison.MATCHES || card.duplicate != null || _deciding.value != null) return
+        if (card.primaryAction != PrimaryAction.APPROVE || _deciding.value != null) return
+        // Never against a stale queue: the figures on the card may have moved.
+        if ((_state.value as? VerifyUiState.Waiting)?.stale == true) return
         _deciding.value = card.submissionId
         _decisionError.value = null
         viewModelScope.launch {
             val body = PaymentApprovalBodyDto(receivedAmount = card.totalAmount)
             when (val result = writer.approve(card.submissionId, body)) {
-                is AuthResult.Ok -> _state.value = read()
+                is AuthResult.Ok -> {
+                    _result.value = VerifyStateMapper.toCard(result.value)?.let { DecisionResult(it, card.totalAmount) }
+                    _state.value = read()
+                }
                 is AuthResult.Refused -> {
                     _decisionError.value = result.envelope.error.messageKey
                     // Decided elsewhere meanwhile: show the queue as it is now.

@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.feature.collections.ui
 
+import com.shikkhokplus.app.core.format.monthYear
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -171,7 +172,7 @@ private fun Report(
         Chart(state.months, state.headlinePeriod, actions.onSelectMonth)
         state.headlinePeriod?.let { period ->
             Text(
-                stringResource(R.string.collections_by_batch, monthName(period, short = false)),
+                stringResource(R.string.collections_by_batch, monthYear(period)),
                 style = MaterialTheme.typography.titleSmall,
             )
             state.batchRows.forEach { row ->
@@ -210,7 +211,7 @@ private fun Tiles(state: CollectionsUiState.Loaded) {
         ShikkhokCard(Modifier.weight(1f).testTag(TAG_COLLECTIONS_COLLECTED)) {
             state.headlinePeriod?.let {
                 Text(
-                    stringResource(R.string.collections_collected_in, monthName(it)),
+                    stringResource(R.string.collections_collected_in, monthYear(it)),
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
@@ -260,7 +261,7 @@ private fun Chart(
         }
         inProgress?.let {
             Text(
-                "* " + stringResource(R.string.collections_in_progress_note, monthName(it.period, short = false)),
+                "* " + stringResource(R.string.collections_in_progress_note, monthYear(it.period)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

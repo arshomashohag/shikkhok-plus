@@ -501,18 +501,33 @@ sealed interface Destination {
 
     /** One payment under review, or already decided (R2 to R4). */
     data object PaymentReview : Destination {
-        override val route: String = "verify/{submissionId}"
+        override val route: String = "verify/{submissionId}?act={act}"
 
         /** The payment argument's name. */
         const val ARG_ID: String = "submissionId"
 
         /**
+         * What to open on arrival (v2): `approve` the approval sheet,
+         * `change` “Change this decision?”. Optional; nothing is sent
+         * without the teacher's own tap.
+         */
+        const val ARG_ACT: String = "act"
+
+        /** Opens the approval sheet on arrival. */
+        const val ACT_APPROVE: String = "approve"
+
+        /** Asks “Change this decision?” on arrival. */
+        const val ACT_CHANGE: String = "change"
+
+        /**
          * Build a concrete route.
          *
          * @param submissionId The payment
+         * @param act [ACT_APPROVE], [ACT_CHANGE] or null
          * @return The route to navigate to
          */
-        fun of(submissionId: String): String = "verify/$submissionId"
+        fun of(submissionId: String, act: String? = null): String =
+            if (act == null) "verify/$submissionId" else "verify/$submissionId?act=$act"
     }
 
     /** The reader's own inbox: fee reminders from their teachers. */

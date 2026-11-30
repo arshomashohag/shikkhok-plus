@@ -1,9 +1,11 @@
 package com.shikkhokplus.app.feature.paymentmethods.ui
 
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
+import com.shikkhokplus.app.core.format.Numerals
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +46,7 @@ const val TAG_METHODS_RETRY: String = "methods_retry"
 const val TAG_METHODS_EMPTY: String = "methods_empty"
 
 /** The confirm button in the removal dialog. */
-const val TAG_METHODS_REMOVE_CONFIRM: String = "methods_remove_confirm"
+const val TAG_METHODS_REMOVE_CONFIRM: String = TAG_CONFIRM
 
 /**
  * Tag for one method row.
@@ -145,27 +147,24 @@ fun PaymentMethodsScreen(
         }
     }
 
+    // Removing one is confirmed (v2): the method is named, the verb is
+    // red, and "Go back" keeps it.
     removing?.let { id ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text(stringResource(R.string.payment_methods_remove_title)) },
-            text = { Text(stringResource(R.string.payment_methods_remove_body)) },
-            confirmButton = {
-                TextAction(
-                    text = stringResource(R.string.payment_methods_remove),
-                    onClick = {
-                        removing = null
-                        onRemove(id)
-                    },
-                    modifier = Modifier.testTag(TAG_METHODS_REMOVE_CONFIRM),
-                )
+        val row = (state as? PaymentMethodsUiState.Loaded)?.rows?.firstOrNull { it.methodId == id }
+        ConfirmationSheet(
+            title = stringResource(R.string.payment_methods_remove_title),
+            consequence =
+                listOfNotNull(
+                    row?.let { "${Numerals.freeText(it.title)} · ${Numerals.freeText(it.detail)}" },
+                    stringResource(R.string.payment_methods_remove_body),
+                ).joinToString("\n"),
+            confirmLabel = stringResource(R.string.payment_methods_remove_confirm),
+            onConfirm = {
+                removing = null
+                onRemove(id)
             },
-            dismissButton = {
-                TextAction(
-                    text = stringResource(R.string.payment_methods_keep),
-                    onClick = { removing = null },
-                )
-            },
+            onDismiss = { removing = null },
+            destructive = true,
         )
     }
 }

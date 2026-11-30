@@ -25,7 +25,6 @@ import com.shikkhokplus.app.core.network.HttpMarksRepository
 import com.shikkhokplus.app.core.network.HttpRecordRepository
 import com.shikkhokplus.app.core.network.HttpScheduleRepository
 import com.shikkhokplus.app.core.network.HttpSessionsRepository
-import com.shikkhokplus.app.core.network.HttpVerificationRepository
 import com.shikkhokplus.app.core.queue.QueueStore
 import com.shikkhokplus.app.core.ui.WriteState
 import com.shikkhokplus.app.feature.attendance.AttendanceUiState
@@ -45,13 +44,6 @@ import com.shikkhokplus.app.feature.schedule.ui.ScheduleScreen
 import com.shikkhokplus.app.feature.sessions.SessionsViewModel
 import com.shikkhokplus.app.feature.sessions.ui.AddSessionDialog
 import com.shikkhokplus.app.feature.sessions.ui.SessionListScreen
-import com.shikkhokplus.app.feature.verify.PaymentReviewViewModel
-import com.shikkhokplus.app.feature.verify.VerifyViewModel
-import com.shikkhokplus.app.feature.verify.ui.PaymentReviewScreen
-import com.shikkhokplus.app.feature.verify.ui.ReviewActions
-import com.shikkhokplus.app.feature.verify.ui.SheetActions
-import com.shikkhokplus.app.feature.verify.ui.VerifyScreen
-import com.shikkhokplus.app.feature.verify.ui.QueueDecisions
 import io.ktor.client.HttpClient
 
 /**
@@ -73,71 +65,7 @@ internal fun NavGraphBuilder.teachingRoutes(
     queue: QueueStore,
     navController: NavHostController,
 ) {
-    composable(Destination.Verify.route) {
-        val model: VerifyViewModel =
-            viewModel {
-                HttpVerificationRepository(client).let { repository -> VerifyViewModel(repository, repository) }
-            }
-        val state by model.state.collectAsState()
-        val refreshing by model.refreshing.collectAsState()
-        val deciding by model.deciding.collectAsState()
-        val decisionError by model.decisionError.collectAsState()
-
-        LaunchedEffect(Unit) { model.load() }
-
-        // **The Money tab's first segment** (v2): a top-level screen, so
-        // no back arrow, the bell in the bar and the segments above.
-        TopLevel(client, navController) {
-            VerifyScreen(
-                state = state,
-                onBack = null,
-                onOpen = { navController.navigate(Destination.PaymentReview.of(it)) },
-                onRetry = model::retry,
-                refreshing = refreshing,
-                onRefresh = model::refresh,
-                decisions =
-                    QueueDecisions(onApprove = model::approveAsReported, deciding = deciding, errorKey = decisionError),
-                header = { MoneySegments(navController, Destination.Verify.route) },
-            )
-        }
-    }
-
-    composable(
-        route = Destination.PaymentReview.route,
-        arguments = listOf(navArgument(Destination.PaymentReview.ARG_ID) { type = NavType.StringType }),
-    ) { entry ->
-        val id = entry.arguments?.getString(Destination.PaymentReview.ARG_ID).orEmpty()
-        val model: PaymentReviewViewModel =
-            viewModel(key = "review-$id") { PaymentReviewViewModel(HttpVerificationRepository(client)) }
-        val state by model.state.collectAsState()
-        val sheet by model.sheet.collectAsState()
-
-        LaunchedEffect(id) { model.load(id) }
-
-        PaymentReviewScreen(
-            state = state,
-            sheet = sheet,
-            actions =
-                ReviewActions(
-                    onBack = { navController.popBackStack() },
-                    onApprove = model::approve,
-                    onApproveOther = model::openSheet,
-                    onReject = model::reject,
-                    onChangeDecision = model::changeDecision,
-                    onRetry = model::retry,
-                    onChoosePurpose = model::choosePurpose,
-                    sheet =
-                        SheetActions(
-                            onType = model::typeAmount,
-                            onDisposition = model::chooseDisposition,
-                            onChild = model::chooseChild,
-                            onNote = model::typeNote,
-                            onConfirm = model::confirmApproval,
-                            onDismiss = model::closeSheet,
-                        ),
-                ),
-        )
-    }
+    verifyRoutes(client, navController)
 
     composable(
         route = Destination.Sessions.route,

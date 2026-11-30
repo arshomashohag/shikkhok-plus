@@ -1,5 +1,12 @@
 package com.shikkhokplus.app.feature.verify
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
+import com.shikkhokplus.app.feature.verify.ui.TAG_REJECT_SHEET_CONFIRM
+import com.shikkhokplus.app.feature.verify.ui.TAG_REVIEW_CHECKS
+import com.shikkhokplus.app.feature.verify.ui.rejectReasonTag
+import kotlin.test.assertTrue
 import kotlin.test.assertIs
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -29,7 +36,6 @@ import com.shikkhokplus.app.feature.verify.ui.TAG_SHEET_CONFIRM
 import com.shikkhokplus.app.feature.verify.ui.TAG_SHEET_LINE
 import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_APPROVE
 import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_REJECT
-import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_REJECT_CONFIRM
 import com.shikkhokplus.app.feature.verify.ui.TAG_SHEET_TITLE
 import com.shikkhokplus.app.core.network.DuplicatePaymentDto
 import com.shikkhokplus.app.core.model.Money
@@ -73,23 +79,81 @@ class PaymentReviewScreenTest {
                 ),
         )
 
-    private fun render(state: ReviewUiState, sheet: ApprovalSheet? = null, log: MutableList<String>) {
+    private fun render(
+        state: ReviewUiState,
+        sheet: ApprovalSheet? = null,
+        log: MutableList<String>,
+        result: DecisionResult? = null,
+    ) {
         compose.setContent {
-            ShikkhokTheme { PaymentReviewScreen(state = state, sheet = sheet, actions = actions(log)) }
+            ShikkhokTheme {
+                PaymentReviewScreen(state = state, sheet = sheet, actions = actions(log), result = result)
+            }
         }
     }
 
     @Test
     fun `a pending payment offers approve reject and a different amount`() {
+        // v2: the decision is docked, so no scrolling; the filled button
+        // carries the amount, and Reject opens the reject sheet, whose
+        // "Reject payment" sends it.
         val log = mutableListOf<String>()
         render(ReviewUiState.Loaded(card()), log = log)
 
-        compose.onNodeWithTag(TAG_VERIFY_APPROVE).performScrollTo().performClick()
-        compose.onNodeWithTag(TAG_REVIEW_APPROVE_OTHER).performScrollTo().performClick()
-        compose.onNodeWithTag(TAG_VERIFY_REJECT).performScrollTo().performClick()
-        compose.onNodeWithTag(TAG_VERIFY_REJECT_CONFIRM).performClick()
+        compose.onNodeWithTag(TAG_VERIFY_APPROVE).assertTextContains("Approve ৳2,000").performClick()
+        compose.onNodeWithTag(TAG_REVIEW_APPROVE_OTHER).performClick()
+        compose.onNodeWithTag(TAG_VERIFY_REJECT).performClick()
+        compose.onNodeWithTag(TAG_REJECT_SHEET_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf("approve:", "other", "reject:"), log)
+    }
+
+    @Test
+    fun `a quick reason adds its sentence to the rejection note`() {
+        val log = mutableListOf<String>()
+        render(ReviewUiState.Loaded(card()), log = log)
+
+        compose.onNodeWithTag(TAG_VERIFY_REJECT).performClick()
+        compose.onNodeWithTag(rejectReasonTag(1)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag(TAG_REJECT_SHEET_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(listOf("reject:Not in my statement."), log)
+    }
+
+    @Test
+    fun `a short payment leads with approve part and its amount`() {
+        val log = mutableListOf<String>()
+        val short = assertNotNull(VerifyStateMapper.toCard(review(comparison = "short", total = "1500.00")))
+        render(ReviewUiState.Loaded(short), log = log)
+
+        compose.onNodeWithTag(TAG_VERIFY_APPROVE).assertTextContains("Approve part ৳1,500…").performClick()
+
+        assertEquals(listOf("other"), log)
+    }
+
+    @Test
+    fun `the checks come before the details`() {
+        render(ReviewUiState.Loaded(card()), log = mutableListOf())
+
+        val checks = compose.onNodeWithTag(TAG_REVIEW_CHECKS, useUnmergedTree = true).fetchSemanticsNode()
+        val details = compose.onNodeWithText("Details", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(
+            checks.positionInRoot.y < details.positionInRoot.y,
+            "checks at ${checks.positionInRoot.y}, details at ${details.positionInRoot.y}",
+        )
+        compose.onNodeWithText("Matches the Oct 2026 fee").assertExists()
+    }
+
+    @Test
+    fun `a decision that lands names the result and offers change decision`() {
+        val decided = card("approved")
+        render(
+            ReviewUiState.Loaded(decided),
+            log = mutableListOf(),
+            result = DecisionResult(decided, Money.of("2000.00")),
+        )
+
+        compose.onNodeWithText("Approved ৳2,000 for Rafsan, Tasnim · Oct 2026").assertExists()
     }
 
     @Test
@@ -110,8 +174,11 @@ class PaymentReviewScreenTest {
 
         compose.onNodeWithTag(TAG_REVIEW_DECISION_NOTE).assertExists()
         compose.onNodeWithTag(TAG_VERIFY_APPROVE).assertDoesNotExist()
-        compose.onNodeWithTag(TAG_REVIEW_CHANGE).performScrollTo().performClick()
-        assertEquals(listOf("change"), log)
+        // v2: "Change decision…" asks "Change this decision?" first; for a
+        // rejection, "Approve instead…" re-opens it and opens the sheet.
+        compose.onNodeWithTag(TAG_REVIEW_CHANGE).performClick()
+        compose.onNodeWithTag(TAG_CONFIRM).assertTextContains("Approve instead…").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("change", "other"), log)
     }
 
     @Test
@@ -161,8 +228,12 @@ class PaymentReviewScreenTest {
         val card = assertNotNull(VerifyStateMapper.toCard(review().copy(duplicateOf = duplicate)))
         render(ReviewUiState.Loaded(card), log = log)
 
-        compose.onNodeWithText("Reject as duplicate").performScrollTo().assertExists()
-        compose.onNodeWithText("Approve anyway").performScrollTo().performClick()
+        // v2: the red "Reject as duplicate…" leads; "Approve anyway ৳2,000"
+        // asks first, naming the earlier payment.
+        compose.onNodeWithTag(TAG_VERIFY_REJECT).assertTextContains("Reject as duplicate…")
+        compose.onNodeWithText("Approve anyway ৳2,000").performClick()
+        assertEquals(emptyList<String>(), log)
+        compose.onNodeWithTag(TAG_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf("approve:"), log)
     }

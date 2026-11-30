@@ -231,6 +231,8 @@ data class PaymentRejectionBodyDto(
  * @property purpose `extra` when the money is for one exam or other fee;
  *   omitted for the monthly fee
  * @property extraFeeId The fee, alongside `extra`
+ * @property paidOn The day the money changed hands, `yyyy-MM-dd`;
+ *   omitted means today, as the server reads it
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -243,4 +245,5 @@ data class RecordPaymentBodyDto(
     @EncodeDefault @SerialName("client_mutation_id") val clientMutationId: String? = null,
     @SerialName("purpose") val purpose: String? = null,
     @SerialName("extra_fee_id") val extraFeeId: String? = null,
+    @SerialName("paid_on") val paidOn: String? = null,
 )

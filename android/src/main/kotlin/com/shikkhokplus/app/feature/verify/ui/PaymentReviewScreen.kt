@@ -1,17 +1,29 @@
 package com.shikkhokplus.app.feature.verify.ui
 
+import com.shikkhokplus.app.core.format.dayMonthYear
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHostState
+import com.shikkhokplus.app.core.designsystem.ContentWidth
+import com.shikkhokplus.app.core.designsystem.DockedActionBar
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.Spacing
+import com.shikkhokplus.app.core.designsystem.asHeading
+import com.shikkhokplus.app.core.format.monthYear
+import com.shikkhokplus.app.feature.verify.DecisionResult
+import com.shikkhokplus.app.feature.verify.PrimaryAction
+import com.shikkhokplus.app.feature.verify.ReviewChild
 import com.shikkhokplus.app.core.network.MONTHLY_PURPOSE
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,10 +31,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,8 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shikkhokplus.app.R
-import com.shikkhokplus.app.core.designsystem.Banner
 import com.shikkhokplus.app.core.designsystem.BannerTone
+import com.shikkhokplus.app.core.designsystem.Banner
 import com.shikkhokplus.app.core.designsystem.BodyCompact
 import com.shikkhokplus.app.core.designsystem.DestructiveButton
 import com.shikkhokplus.app.core.designsystem.ErrorCard
@@ -53,20 +63,15 @@ import com.shikkhokplus.app.core.designsystem.PaymentStateChip
 import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.SecondaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokCard
-import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.SkeletonList
 import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.designsystem.rememberHaptics
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.format.dateTimeLabel
-import com.shikkhokplus.app.core.format.monthName
-import com.shikkhokplus.app.core.format.shortDate
 import com.shikkhokplus.app.core.ui.ago
 import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.verify.ApprovalSheet
-import com.shikkhokplus.app.feature.verify.DuplicateNote
 import com.shikkhokplus.app.feature.verify.MethodKind
-import com.shikkhokplus.app.feature.verify.REVIEW_NOTE_MAX
 import com.shikkhokplus.app.feature.verify.ReviewCard
 import com.shikkhokplus.app.feature.verify.ReviewMethod
 import com.shikkhokplus.app.feature.verify.ReviewStatus
@@ -123,13 +128,16 @@ fun purposeChoiceTag(choice: String): String = "review_purpose_$choice"
  * What the payment screen can do, grouped so the screen stays readable.
  *
  * @property onBack Leave the screen
- * @property onApprove Approve, with the note typed so far
- * @property onApproveOther Open the sheet, with the note typed so far
- * @property onReject Reject, with the note typed so far
+ * @property onApprove Approve as reported, with a note (none from the bar)
+ * @property onApproveOther Open the approval sheet, with a note
+ * @property onReject Reject, with the note the reject sheet composed
  * @property onChangeDecision Offer a decided payment's actions again
+ *   (the server's `correcting: true`)
  * @property onRetry Read the payment again
  * @property sheet What the approval sheet can do
  * @property onChoosePurpose Try the payment against `monthly` or a fee
+ * @property onOpenSeat Open the seat a one-child payment is for, or null
+ * @property onResultShown The result toast has been shown
  */
 class ReviewActions(
     val onBack: () -> Unit,
@@ -140,10 +148,31 @@ class ReviewActions(
     val onRetry: () -> Unit,
     val sheet: SheetActions,
     val onChoosePurpose: (String) -> Unit = {},
+    val onOpenSeat: ((ReviewChild) -> Unit)? = null,
+    val onResultShown: () -> Unit = {},
 )
 
+/** What a payment opened with `act` does on arrival. */
+enum class ReviewStart {
+    /** Nothing: the payment, as it is. */
+    NONE,
+
+    /** The approval sheet, for a pending payment. */
+    APPROVE,
+
+    /** “Change this decision?”, for a decided one. */
+    CHANGE,
+}
+
 /**
- * R2 and R3: one payment, to check or already decided.
+ * R2 and R3: one payment, to check or already decided (v2).
+ *
+ * **The match checks come before the details**, and the docked buttons
+ * follow the server's flags: a match leads with "Approve ৳1,200"; a short
+ * payment with "Approve part ৳800…", which opens the approval sheet; a
+ * reused TrxID with the red "Reject as duplicate…", approving it being
+ * the deliberate "Approve anyway", which asks first (audit P9). A
+ * decision ends in a toast naming the result, with "Change decision…".
  *
  * Every figure and the comparison are the server's; nothing here
  * subtracts or splits money [TC-9].
@@ -152,6 +181,8 @@ class ReviewActions(
  * @param sheet The approval sheet, while open
  * @param actions What the screen can do
  * @param modifier The layout modifier
+ * @param result The decision that just landed, for the toast, or null
+ * @param start What to open on arrival
  */
 @Composable
 fun PaymentReviewScreen(
@@ -159,13 +190,26 @@ fun PaymentReviewScreen(
     sheet: ApprovalSheet?,
     actions: ReviewActions,
     modifier: Modifier = Modifier,
+    result: DecisionResult? = null,
+    start: ReviewStart = ReviewStart.NONE,
 ) {
-    val decided = (state as? ReviewUiState.Loaded)?.card?.status?.let { it != ReviewStatus.PENDING } == true
-    DecisionHaptics(state as? ReviewUiState.Loaded)
+    val loaded = state as? ReviewUiState.Loaded
+    val decided = loaded?.card?.status?.let { it != ReviewStatus.PENDING } == true
+    var asking by rememberSaveable { mutableStateOf<Ask?>(null) }
+    var rejecting by rememberSaveable { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    DecisionHaptics(loaded)
+    DecisionToast(result, snackbar, actions.onResultShown) { asking = Ask.REDECIDE }
+    StartWith(loaded, start, actions) { asking = it }
     ListScreenScaffold(
         title = stringResource(if (decided) R.string.verify_detail_title_decided else R.string.verify_detail_title),
         onBack = actions.onBack,
         modifier = modifier,
+        snackbarHostState = snackbar,
+        contentWidth = ContentWidth.Readable,
+        bottomBar = {
+            loaded?.let { DockedDecision(it, actions, onAsk = { ask -> asking = ask }, onReject = { rejecting = true }) }
+        },
     ) {
         when (state) {
             ReviewUiState.Loading -> SkeletonList(rows = 3)
@@ -179,13 +223,207 @@ fun PaymentReviewScreen(
             is ReviewUiState.Loaded -> Loaded(state, actions)
         }
     }
-    if (state is ReviewUiState.Loaded) {
-        sheet?.let { ApprovalSheetView(it, state.busy, state.errorKey, actions.sheet) }
+    if (loaded == null) return
+    // A landed decision, or a conflict that re-read the payment, closes
+    // the reject sheet; a failure keeps it open with the error inside.
+    LaunchedEffect(loaded.canDecide) { if (!loaded.canDecide) rejecting = false }
+    sheet?.let { ApprovalSheetView(it, loaded.busy, loaded.errorKey, actions.sheet) }
+    if (rejecting && loaded.canDecide) {
+        RejectSheet(
+            card = loaded.card,
+            busy = loaded.busy,
+            errorKey = loaded.errorKey,
+            onConfirm = actions.onReject,
+            onDismiss = { rejecting = false },
+        )
+    }
+    when (asking) {
+        Ask.ANYWAY ->
+            AnywayConfirm(
+                card = loaded.card,
+                onConfirm = {
+                    asking = null
+                    actions.onApprove("")
+                },
+                onDismiss = { asking = null },
+            )
+        Ask.REDECIDE ->
+            if (decided) {
+                RedecideConfirm(
+                    status = loaded.card.status,
+                    onConfirm = {
+                        asking = null
+                        val wasApproved = loaded.card.status == ReviewStatus.APPROVED
+                        actions.onChangeDecision()
+                        if (wasApproved) rejecting = true else actions.onApproveOther("")
+                    },
+                    onDismiss = { asking = null },
+                )
+            } else {
+                asking = null
+            }
+        null -> Unit
+    }
+}
+
+/** The confirmations the screen may be asking. */
+private enum class Ask {
+    /** "Approve a reused TrxID?" */
+    ANYWAY,
+
+    /** “Change this decision?” */
+    REDECIDE,
+}
+
+/**
+ * Act on `act` once the payment has loaded: open the approval sheet on
+ * a pending payment, or ask “Change this decision?” on a decided one.
+ * Nothing is sent without the teacher's own tap.
+ *
+ * @param loaded The payment, or null while loading
+ * @param start What to open
+ * @param actions What the screen can do
+ * @param onAsk Called to ask a confirmation
+ */
+@Composable
+private fun StartWith(
+    loaded: ReviewUiState.Loaded?,
+    start: ReviewStart,
+    actions: ReviewActions,
+    onAsk: (Ask) -> Unit,
+) {
+    var done by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(loaded != null) {
+        if (done || loaded == null) return@LaunchedEffect
+        done = true
+        when {
+            start == ReviewStart.APPROVE && loaded.canDecide -> actions.onApproveOther("")
+            start == ReviewStart.CHANGE && loaded.card.status != ReviewStatus.PENDING -> onAsk(Ask.REDECIDE)
+            else -> Unit
+        }
     }
 }
 
 /**
- * The loaded payment: who sent what, then the decision or its record.
+ * The decision, docked at the bottom in thumb reach (audit P9).
+ *
+ * @param state The loaded payment
+ * @param actions What the screen can do
+ * @param onAsk Called to ask a confirmation first
+ * @param onReject Called to open the reject sheet
+ */
+@Composable
+private fun DockedDecision(
+    state: ReviewUiState.Loaded,
+    actions: ReviewActions,
+    onAsk: (Ask) -> Unit,
+    onReject: () -> Unit,
+) {
+    val card = state.card
+    val seat = card.children.singleOrNull()?.takeIf { actions.onOpenSeat != null }
+    val openSeat: @Composable () -> Unit = {
+        seat?.let { child ->
+            TextAction(
+                stringResource(R.string.verify_open_seat),
+                { actions.onOpenSeat?.invoke(child) },
+                Modifier.testTag(TAG_REVIEW_OPEN_SEAT),
+            )
+        }
+    }
+    if (!state.canDecide) {
+        DockedActionBar {
+            SecondaryButton(
+                text = stringResource(R.string.verify_change_decision),
+                onClick = { onAsk(Ask.REDECIDE) },
+                modifier = Modifier.weight(1f).testTag(TAG_REVIEW_CHANGE),
+            )
+            openSeat()
+        }
+        return
+    }
+    val busy = state.busy
+    DockedActionBar(
+        above = {
+            if (card.primaryAction == PrimaryAction.REJECT_DUPLICATE) {
+                DestructiveButton(
+                    text = primaryLabel(card),
+                    onClick = onReject,
+                    enabled = !busy,
+                    filled = true,
+                    modifier = Modifier.fillMaxWidth().testTag(TAG_VERIFY_REJECT),
+                )
+            } else {
+                PrimaryButton(
+                    text = primaryLabel(card),
+                    onClick = {
+                        if (card.primaryAction == PrimaryAction.APPROVE) actions.onApprove("") else actions.onApproveOther("")
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().testTag(TAG_VERIFY_APPROVE),
+                )
+            }
+        },
+    ) {
+        when (card.primaryAction) {
+            PrimaryAction.REJECT_DUPLICATE -> {
+                SecondaryButton(
+                    text = stringResource(R.string.verify_approve_anyway_amount, Numerals.money(card.totalAmount)),
+                    onClick = { onAsk(Ask.ANYWAY) },
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f).testTag(TAG_VERIFY_APPROVE),
+                )
+                ApprovePart(busy, actions)
+            }
+            PrimaryAction.APPROVE -> {
+                ApprovePart(busy, actions)
+                RejectOpen(busy, onReject)
+            }
+            PrimaryAction.APPROVE_PART, PrimaryAction.APPROVE_OVER -> {
+                RejectOpen(busy, onReject)
+                openSeat()
+            }
+        }
+    }
+}
+
+/**
+ * "Approve part…": the approval sheet, for any amount.
+ *
+ * @param busy Whether a decision is in flight
+ * @param actions What the screen can do
+ */
+@Composable
+private fun RowScope.ApprovePart(busy: Boolean, actions: ReviewActions) {
+    TextAction(
+        stringResource(R.string.verify_approve_part_open),
+        { actions.onApproveOther("") },
+        Modifier.weight(1f).testTag(TAG_REVIEW_APPROVE_OTHER),
+        enabled = !busy,
+    )
+}
+
+/**
+ * "Reject…": the reject sheet, which names the verb itself.
+ *
+ * @param busy Whether a decision is in flight
+ * @param onReject Opens the sheet
+ */
+@Composable
+private fun RowScope.RejectOpen(busy: Boolean, onReject: () -> Unit) {
+    DestructiveButton(
+        text = stringResource(R.string.verify_reject_open),
+        onClick = onReject,
+        enabled = !busy,
+        modifier = Modifier.weight(1f).testTag(TAG_VERIFY_REJECT),
+    )
+}
+
+/** "Open seat", on a one-child payment. Not user-visible text. */
+const val TAG_REVIEW_OPEN_SEAT: String = "review_open_seat"
+
+/**
+ * The loaded payment: the summary, what it is for, the checks, then the
+ * details and, once decided, the decision's record.
  *
  * @param state The loaded payment
  * @param actions What the screen can do
@@ -193,73 +431,25 @@ fun PaymentReviewScreen(
 @Composable
 private fun Loaded(state: ReviewUiState.Loaded, actions: ReviewActions) {
     val card = state.card
-    var note by rememberSaveable { mutableStateOf("") }
-    var rejecting by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(bottom = Spacing.section),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         state.errorKey?.let { key ->
-            Banner(
+            InlineErrorBanner(
                 title = stringResource(MessageKeys.resolve(key)),
-                tone = BannerTone.ERROR,
                 modifier = Modifier.testTag(TAG_VERIFY_ERROR),
             )
         }
         Summary(card)
-        Facts(card)
         Purpose(state, actions.onChoosePurpose)
-        card.duplicate?.let { Duplicate(it) }
-            ?: Text(
-                stringResource(R.string.verify_no_duplicate),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        // The controls give way to the decision when it lands, and back
-        // when the teacher chooses to change it: a fade rather than a
-        // jump, so the eye follows the card that replaced the buttons.
-        AnimatedContent(
-            targetState = state.canDecide,
-            transitionSpec = { fadeIn(tween(Motion.ENTER_MS)) togetherWith fadeOut(tween(Motion.EXIT_MS)) },
-            label = "decision",
-        ) { deciding ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (deciding) {
-                    DecideControls(state, note, { note = it }, { rejecting = true }, actions)
-                } else {
-                    Decision(card)
-                    TextAction(
-                        stringResource(R.string.verify_change_decision),
-                        actions.onChangeDecision,
-                        Modifier.fillMaxWidth().testTag(TAG_REVIEW_CHANGE),
-                    )
-                }
-            }
-        }
-    }
-    if (rejecting) {
-        AlertDialog(
-            onDismissRequest = { rejecting = false },
-            title = { Text(stringResource(R.string.verify_reject_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.verify_reject_body,
-                        Numerals.freeText(card.displayName),
-                        Numerals.money(card.totalAmount),
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        rejecting = false
-                        actions.onReject(note)
-                    },
-                    modifier = Modifier.testTag(TAG_VERIFY_REJECT_CONFIRM),
-                ) { Text(stringResource(R.string.verify_reject), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { rejecting = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
+        Checks(card)
+        Facts(card)
+        AnimatedVisibility(
+            visible = !state.canDecide,
+            enter = fadeIn(tween(Motion.ENTER_MS)),
+            exit = fadeOut(tween(Motion.EXIT_MS)),
+        ) { Decision(card) }
     }
 }
 
@@ -307,7 +497,7 @@ private fun Purpose(state: ReviewUiState.Loaded, onChoose: (String) -> Unit) {
                 PurposeChoice(
                     choice = fee.extraFeeId,
                     label = Numerals.freeText(fee.label),
-                    detail = stringResource(R.string.extra_fees_due, shortDate(fee.dueOn)),
+                    detail = stringResource(R.string.extra_fees_due, dayMonthYear(fee.dueOn)),
                     selected = purpose.applied?.extraFeeId == fee.extraFeeId,
                     familyChose = purpose.requested?.extraFeeId == fee.extraFeeId,
                     enabled = !state.busy,
@@ -358,74 +548,6 @@ private fun PurposeChoice(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-    }
-}
-
-/**
- * Approve, reject or approve a different amount, with a note to the
- * family.
- *
- * @param state The loaded payment
- * @param note The note typed so far
- * @param onNote Called with the edited note
- * @param onAskReject Opens the reject confirmation
- * @param actions What the screen can do
- */
-@Composable
-private fun DecideControls(
-    state: ReviewUiState.Loaded,
-    note: String,
-    onNote: (String) -> Unit,
-    onAskReject: () -> Unit,
-    actions: ReviewActions,
-) {
-    ShikkhokTextField(
-        value = note,
-        onValueChange = { onNote(it.take(REVIEW_NOTE_MAX)) },
-        label = stringResource(R.string.verify_note_to_them),
-        singleLine = false,
-        minLines = 2,
-        fieldModifier = Modifier.testTag(TAG_REVIEW_NOTE),
-    )
-    TextAction(
-        stringResource(R.string.verify_approve_other),
-        { actions.onApproveOther(note) },
-        Modifier.fillMaxWidth().testTag(TAG_REVIEW_APPROVE_OTHER),
-        enabled = !state.busy,
-    )
-    // **A reused transaction ID turns the defaults round** (T4 "Error ·
-    // duplicate"): rejecting is the filled, likely choice and approving
-    // is the deliberate one, so a teacher tapping the big button out of
-    // habit does not approve the same money twice.
-    if (state.card.duplicate != null) {
-        DestructiveButton(
-            text = stringResource(R.string.verify_reject_duplicate),
-            onClick = onAskReject,
-            enabled = !state.busy,
-            filled = true,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_VERIFY_REJECT),
-        )
-        SecondaryButton(
-            text = stringResource(R.string.verify_approve_anyway),
-            onClick = { actions.onApprove(note) },
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_VERIFY_APPROVE),
-        )
-        return
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DestructiveButton(
-            text = stringResource(R.string.verify_reject),
-            onClick = onAskReject,
-            enabled = !state.busy,
-            modifier = Modifier.testTag(TAG_VERIFY_REJECT),
-        )
-        PrimaryButton(
-            text = stringResource(R.string.verify_approve),
-            onClick = { actions.onApprove(note) },
-            enabled = !state.busy,
-            modifier = Modifier.weight(1f).testTag(TAG_VERIFY_APPROVE),
-        )
     }
 }
 
@@ -483,7 +605,6 @@ private fun Summary(card: ReviewCard) {
             }
         }
         Text(Numerals.money(card.totalAmount), style = MoneyLead)
-        ComparisonChip(card)
         card.children.forEach { child ->
             Row(
                 Modifier
@@ -496,7 +617,7 @@ private fun Summary(card: ReviewCard) {
                     stringResource(
                         R.string.verify_child_line,
                         Numerals.freeText(child.displayName),
-                        monthName(child.period, short = false),
+                        monthYear(child.period),
                     ),
                     style = BodyCompact,
                 )
@@ -537,6 +658,11 @@ private fun StatusChip(status: ReviewStatus) {
 @Composable
 private fun Facts(card: ReviewCard) {
     ShikkhokCard {
+        Text(
+            stringResource(R.string.verify_details),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.asHeading(),
+        )
         card.submitterPhone?.let { phone ->
             val shown = Numerals.phone(phone)
             Fact(stringResource(R.string.verify_sent_by)) {
@@ -564,7 +690,7 @@ private fun Facts(card: ReviewCard) {
         card.fromAccount?.let { account ->
             Fact(stringResource(R.string.verify_paid_from)) { Text(Numerals.freeText(account), style = BodyCompact) }
         }
-        Fact(stringResource(R.string.verify_paid_on)) { Text(shortDate(card.paidOn), style = BodyCompact) }
+        Fact(stringResource(R.string.verify_paid_on)) { Text(dayMonthYear(card.paidOn), style = BodyCompact) }
         Fact(stringResource(R.string.verify_submitted)) {
             Text("${dateTimeLabel(card.submittedAt)} · ${ago(card.submittedAt)}", style = BodyCompact)
         }
@@ -614,37 +740,6 @@ private fun methodLine(method: ReviewMethod): String {
 }
 
 /**
- * The warning that a reference was used before.
- *
- * @param duplicate The earlier payment
- */
-@Composable
-private fun Duplicate(duplicate: DuplicateNote) {
-    Banner(
-        title = stringResource(R.string.verify_duplicate_title),
-        // With the date it was decided (T4), so the teacher can find it
-        // in their own SMS history.
-        body =
-            duplicate.decidedAt?.let { at ->
-                stringResource(
-                    R.string.verify_duplicate_body_dated,
-                    Numerals.freeText(duplicate.displayName),
-                    stringResource(decisionLabel(duplicate.statusKey)),
-                    Numerals.money(duplicate.amount),
-                    shortDate(at.take(ISO_DATE_LENGTH)),
-                )
-            } ?: stringResource(
-                R.string.verify_duplicate_body,
-                Numerals.freeText(duplicate.displayName),
-                stringResource(decisionLabel(duplicate.statusKey)),
-                Numerals.money(duplicate.amount),
-            ),
-        tone = BannerTone.ERROR,
-        modifier = Modifier.testTag(TAG_VERIFY_DUPLICATE),
-    )
-}
-
-/**
  * A decided payment's record: who decided when, and the note they left.
  *
  * @param card The decided payment
@@ -679,5 +774,4 @@ private fun Decision(card: ReviewCard) {
     }
 }
 
-/** `yyyy-MM-dd`, the date part of an ISO timestamp. */
-private const val ISO_DATE_LENGTH = 10
+

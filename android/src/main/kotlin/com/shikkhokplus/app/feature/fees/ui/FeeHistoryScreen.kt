@@ -371,7 +371,7 @@ private fun ExtraFeesSection(fees: List<ExtraFeeRow>) {
  * @param status The server's status
  * @return The string resource
  */
-private fun extraFeeStatusLabel(status: String): Int =
+internal fun extraFeeStatusLabel(status: String): Int =
     when (status) {
         "paid" -> R.string.fees_status_paid
         "partly_paid" -> R.string.fees_status_partly_paid

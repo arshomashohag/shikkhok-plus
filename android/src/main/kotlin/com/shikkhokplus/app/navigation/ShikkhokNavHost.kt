@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.navigation
 
+import com.shikkhokplus.app.feature.fees.ui.SeatTab
 import com.shikkhokplus.app.core.offline.keptBy
 import com.shikkhokplus.app.core.offline.OfflineDuesRepository
 import com.shikkhokplus.app.core.offline.LocalOfflineCopies
@@ -322,6 +323,11 @@ private fun ShikkhokGraph(
                             onRemind = model::remind,
                             onDismissRemind = model::dismissRemind,
                             onRefresh = model::refresh,
+                            onOpenSeat = { row ->
+                                navController.navigate(
+                                    Destination.FeeHistory.of(row.enrollmentId, "TEACHER", row.displayName, row.batchName),
+                                )
+                            },
                         ),
                     refreshing = refreshing,
                     header = { MoneySegments(navController, Destination.Dues.route) },
@@ -518,6 +524,13 @@ private fun ShikkhokGraph(
                 feeReaderOrStudent(
                     entry.arguments?.getString(Destination.FeeHistory.ARG_READER),
                 )
+
+            // A teacher reads one seat screen with Fee history and
+            // Progress (v2); this route opens it on Fee history.
+            if (reader == FeeReader.TEACHER) {
+                TeacherSeatRoute(seat, child, batch, SeatTab.FEES, client, navController)
+                return@composable
+            }
 
             // Only the teacher's reader gets the write: a family screen is
             // built without one and so cannot offer "Record payment".

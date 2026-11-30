@@ -1,5 +1,9 @@
 package com.shikkhokplus.app.feature.expenses.ui
 
+import com.shikkhokplus.app.core.designsystem.DockedActionBar
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.format.dhakaTodayIso
+import com.shikkhokplus.app.feature.fees.ui.MoneyDateField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -90,6 +94,7 @@ data class RecordExpenseActions(
  * @param state What to render
  * @param actions What the controls call
  * @param modifier Layout modifier from the caller
+ * @param today Today in Dhaka, the latest day the date offers
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -97,13 +102,33 @@ fun RecordExpenseScreen(
     state: RecordExpenseUiState,
     actions: RecordExpenseActions,
     modifier: Modifier = Modifier,
+    today: String = dhakaTodayIso(),
 ) {
-    var picking by remember { mutableStateOf(false) }
-
     ScreenScaffold(
         title = stringResource(R.string.expenses_record),
         modifier = modifier,
         onBack = actions.onCancel,
+        // The save is docked in thumb reach (audit P9).
+        bottomBar = {
+            DockedActionBar(
+                above = {
+                    if (!state.canSave && state.failureKey == null) {
+                        Text(
+                            stringResource(R.string.expenses_blocked),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+            ) {
+                PrimaryButton(
+                    text = stringResource(R.string.expenses_save),
+                    onClick = actions.onSave,
+                    enabled = state.canSave,
+                    modifier = Modifier.weight(1f).testTag(TAG_EXPENSE_SAVE),
+                )
+            }
+        },
     ) {
         Text(stringResource(R.string.expenses_category), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,11 +155,13 @@ fun RecordExpenseScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             fieldModifier = Modifier.testTag(TAG_EXPENSE_AMOUNT),
         )
-        Text(stringResource(R.string.expenses_spent_on), style = MaterialTheme.typography.labelLarge)
-        SecondaryButton(
-            text = shortDate(state.spentOn),
-            onClick = { picking = true },
-            modifier = Modifier.fillMaxWidth().testTag(TAG_EXPENSE_DATE),
+        MoneyDateField(
+            label = stringResource(R.string.expenses_spent_on),
+            iso = state.spentOn,
+            latest = today,
+            onPick = actions.onSpentOn,
+            help = stringResource(R.string.expenses_date_help),
+            buttonModifier = Modifier.testTag(TAG_EXPENSE_DATE),
         )
         ShikkhokTextField(
             value = state.payee,
@@ -147,40 +174,11 @@ fun RecordExpenseScreen(
             label = stringResource(R.string.expenses_note),
         )
         state.failureKey?.let {
-            Banner(
+            InlineErrorBanner(
                 title = stringResource(MessageKeys.resolve(it)),
-                tone = BannerTone.ERROR,
+                onRetry = actions.onSave.takeIf { state.canSave },
                 modifier = Modifier.testTag(TAG_EXPENSE_FAILURE),
             )
         }
-        PrimaryButton(
-            text = stringResource(R.string.expenses_save),
-            onClick = actions.onSave,
-            enabled = state.canSave,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_EXPENSE_SAVE),
-        )
-        SecondaryButton(
-            text = stringResource(R.string.action_cancel),
-            onClick = actions.onCancel,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-
-    if (picking) {
-        val picker = rememberDatePickerState(initialSelectedDateMillis = isoToUtcMillis(state.spentOn))
-        DatePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        picker.selectedDateMillis?.let { actions.onSpentOn(isoDate(it)) }
-                        picking = false
-                    },
-                ) { Text(stringResource(R.string.action_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        ) { DatePicker(state = picker) }
     }
 }

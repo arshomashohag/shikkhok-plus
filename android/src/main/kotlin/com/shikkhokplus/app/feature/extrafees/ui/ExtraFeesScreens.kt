@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.feature.extrafees.ui
 
+import com.shikkhokplus.app.core.format.dayMonthYear
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -41,7 +42,6 @@ import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.format.isoDate
 import com.shikkhokplus.app.core.format.isoToUtcMillis
-import com.shikkhokplus.app.core.format.shortDate
 import com.shikkhokplus.app.core.network.ExtraFeeDetailDto
 import com.shikkhokplus.app.core.network.ExtraFeeStudentDto
 import com.shikkhokplus.app.core.network.ExtraFeeSummaryDto
@@ -186,7 +186,7 @@ private fun FeeCard(fee: ExtraFeeSummaryDto, onOpen: () -> Unit) {
 private fun kindLine(kind: FeeKind, dueOn: String, examTitle: String?): String =
     listOfNotNull(
         stringResource(kindLabel(kind)),
-        stringResource(R.string.extra_fees_due, shortDate(dueOn)),
+        stringResource(R.string.extra_fees_due, dayMonthYear(dueOn)),
         examTitle?.let { stringResource(R.string.extra_fees_for_exam, Numerals.freeText(it)) },
     ).joinToString(" · ")
 
@@ -292,7 +292,7 @@ fun RaiseFeeScreen(
             fieldModifier = Modifier.testTag(TAG_RAISE_AMOUNT),
         )
         Text(stringResource(R.string.extra_fees_form_due), style = MaterialTheme.typography.labelLarge)
-        SecondaryButton(text = shortDate(state.dueOn), onClick = { picking = true }, modifier = Modifier.fillMaxWidth())
+        SecondaryButton(text = dayMonthYear(state.dueOn), onClick = { picking = true }, modifier = Modifier.fillMaxWidth())
         Text(stringResource(R.string.extra_fees_form_students), style = MaterialTheme.typography.labelLarge)
         state.students.forEach { student ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -385,7 +385,7 @@ fun ExtraFeeDetailScreen(
     val fee = (state as? ExtraFeeDetailUiState.Loaded)?.fee
     ScreenScaffold(
         title = fee?.let { Numerals.freeText(it.label) } ?: stringResource(R.string.extra_fees_title),
-        subtitle = fee?.let { stringResource(R.string.extra_fees_due, shortDate(it.dueOn)) },
+        subtitle = fee?.let { stringResource(R.string.extra_fees_due, dayMonthYear(it.dueOn)) },
         modifier = modifier,
         onBack = onBack,
     ) {
