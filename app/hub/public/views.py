@@ -316,7 +316,11 @@ class HubOwnerPage(BaseModel):
     :ivar bio: The biography
     :ivar qualifications: The qualifications
     :ivar teaching_mode: How the owner teaches
-    :ivar street_address: A centre's address; always None for a tutor
+    :ivar street_address: A centre's street address, as its owner chose to
+        show it (owner decision, 2026-11-29); always None for a tutor, whose
+        address would be a home -- ``hub_public_owner`` publishes it only
+        for an organisation [0040], and ``0036``'s trigger refuses to store
+        one for anybody else
     :ivar public_contact_phone: The number the owner chose to publish
     :ivar batches: The owner's published batches
     :ivar images: The owner's own approved photos, by position; never a
@@ -378,6 +382,9 @@ class HubBatchPage(BaseModel):
     :ivar now_covering: The topic last logged for a held class, when the
         owner shows it [0052]; None otherwise, and for a topic holding a
         phone number
+    :ivar street_address: The batch's centre's street address, read from
+        the same column of ``hub_public_owner`` as the owner page's and
+        under the same rule: always None for a tutor
     :ivar nearby: Up to three other owners' batches teaching one of this
         batch's subjects, nearest first by the owners' places, else in the
         same area, then the same district [Task 10]; each owner card's
@@ -396,6 +403,7 @@ class HubBatchPage(BaseModel):
     interest_open: bool = False
     nearby: list[HubBatchResult] = []
     now_covering: PublicTopic | None = None
+    street_address: str | None = None
 
 
 class AreaOption(BaseModel):

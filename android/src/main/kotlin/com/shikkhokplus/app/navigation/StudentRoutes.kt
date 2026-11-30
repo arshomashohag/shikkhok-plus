@@ -2,10 +2,6 @@ package com.shikkhokplus.app.navigation
 
 import com.shikkhokplus.app.core.offline.OfflineStudentRepository
 import com.shikkhokplus.app.core.offline.LocalOfflineCopies
-import com.shikkhokplus.app.feature.pay.ui.PayScreen
-import com.shikkhokplus.app.feature.pay.ui.PayActions
-import com.shikkhokplus.app.feature.pay.PayViewModel
-import com.shikkhokplus.app.core.network.HttpPayRepository
 import com.shikkhokplus.app.core.network.HttpInboxRepository
 import com.shikkhokplus.app.feature.inbox.InboxDetailViewModel
 import com.shikkhokplus.app.feature.inbox.InboxTarget
@@ -25,14 +21,13 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.shikkhokplus.app.core.network.HttpStudentRepository
+import com.shikkhokplus.app.core.network.HttpSeatDuesRepository
+import com.shikkhokplus.app.feature.familyfees.SeatDuesViewModel
 import com.shikkhokplus.app.feature.fees.FeeReader
 import com.shikkhokplus.app.feature.marks.MarksheetReader
 import com.shikkhokplus.app.feature.student.MyBatchesViewModel
 import com.shikkhokplus.app.feature.student.FamilyReader
 import com.shikkhokplus.app.feature.student.ui.MyBatchesScreen
-import com.shikkhokplus.app.core.designsystem.ProfileButton
-import androidx.compose.ui.res.stringResource
-import com.shikkhokplus.app.R
 import io.ktor.client.HttpClient
 
 /**
@@ -44,12 +39,13 @@ import io.ktor.client.HttpClient
  *
  * @param client The authenticated HTTP client
  * @param navController The controller to navigate with
- * @param bottomBar The student's tab bar, shown on S1
+ * @param bottomBar A screen-level bar on S1; none by default, because the
+ *   shell draws the tabs (AppShell)
  */
 internal fun NavGraphBuilder.studentRoutes(
     client: HttpClient,
     navController: NavHostController,
-    bottomBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     composable(Destination.MyBatches.route) {
         val copies = LocalOfflineCopies.current
@@ -60,17 +56,28 @@ internal fun NavGraphBuilder.studentRoutes(
                 MyBatchesViewModel(copies?.let { OfflineStudentRepository(network, it, reader) } ?: network)
             }
         val state by model.state.collectAsState()
+        val dues: SeatDuesViewModel = viewModel { SeatDuesViewModel(HttpSeatDuesRepository(client)) }
+        val duesState by dues.state.collectAsState()
 
-        LaunchedEffect(Unit) { model.load() }
+        LaunchedEffect(Unit) {
+            model.load()
+            dues.load()
+        }
 
-        MyBatchesScreen(
-            state = state,
-            onOpen = { seat -> navController.navigate(Destination.StudentBatch.of(seat)) },
-            onRetry = model::retry,
-            bottomBar = bottomBar,
-            barActions = { FamilyBarActions(client, navController) },
-            onPay = { navController.navigate(Destination.Pay.of()) },
-        )
+        // v2: the student has a bar (My batches · Fees · More), so More is
+        // a tab, and the bell comes from TopLevel as on every home.
+        TopLevel(client, navController) {
+            MyBatchesScreen(
+                state = state,
+                onOpen = { seat -> navController.navigate(Destination.StudentBatch.of(seat)) },
+                onRetry = model::retry,
+                bottomBar = bottomBar,
+                // THAT seat's pay flow, at `me/fee-pay?seat=` (audit P1).
+                onPay = { seat -> navController.navigate(Destination.Pay.of(seat)) },
+                dues = duesState,
+                onSeeFees = { navController.openTopLevel(Destination.FamilyFees.route) },
+            )
+        }
     }
 
     composable(
@@ -85,26 +92,7 @@ internal fun NavGraphBuilder.studentRoutes(
             ),
     ) { entry ->
         val seat = entry.arguments?.getString(Destination.Pay.ARG_SEAT)
-        val model: PayViewModel = viewModel { PayViewModel(HttpPayRepository(client)) }
-        val state by model.state.collectAsState()
-
-        LaunchedEffect(seat) { model.load(seat) }
-
-        PayScreen(
-            state = state,
-            actions =
-                PayActions(
-                    onClose = { navController.popBackStack() },
-                    onChoose = model::choose,
-                    onBack = model::back,
-                    onBatch = model::chooseBatch,
-                    onToggleChild = model::toggleChild,
-                    onChooseFee = model::chooseFee,
-                    onType = model::type,
-                    onSend = model::send,
-                    onRetry = { model.load(seat) },
-                ),
-        )
+        PayFlowRoute(client, navController, FamilyReader.SELF, seat, key = "pay-${seat.orEmpty()}")
     }
 
     composable(Destination.Inbox.route) {
@@ -118,7 +106,7 @@ internal fun NavGraphBuilder.studentRoutes(
             state = state,
             onBack = { navController.popBackStack() },
             onRetry = model::open,
-            onSelect = { message -> model.select(message) { navController.navigate(it.route()) } },
+            onSelect = { message -> model.select(message) { target -> navController.openInboxTarget(target) } },
             onMarkAllRead = model::markAllRead,
             refreshing = refreshing,
             onRefresh = model::refresh,
@@ -149,20 +137,6 @@ internal fun NavGraphBuilder.studentRoutes(
     familyRoutes(client, navController)
 }
 
-
-/**
- * The bar's end at a student's or guardian's home (S1, G1): the inbox
- * bell and the profile button that opens More (S4, G4). Families have
- * no bottom bar; this is how they reach their account.
- *
- * @param client The authenticated HTTP client
- * @param navController The app's controller
- */
-@Composable
-internal fun FamilyBarActions(client: HttpClient, navController: NavHostController) {
-    InboxBellFor(client) { navController.navigate(Destination.Inbox.route) }
-    ProfileButton(stringResource(R.string.nav_more)) { navController.navigate(Destination.Profile.route) }
-}
 
 /**
  * The inbox bell, reading its own unread count each time the home
@@ -206,3 +180,16 @@ internal fun InboxTarget.route(): String =
         InboxTarget.HubMyEnquiries -> Destination.HubMyEnquiries.route
         is InboxTarget.Payment -> Destination.PaymentReview.of(submissionId)
     }
+
+/**
+ * Open what an inbox item points at.
+ *
+ * **"Payments to verify" opens the Money tab, as a tab** (v2): Verify is
+ * a top-level screen now, so pushing it would stack a second copy of a
+ * tab on top of the inbox.
+ *
+ * @param target What the item points at
+ */
+internal fun NavHostController.openInboxTarget(target: InboxTarget) {
+    if (target == InboxTarget.Verify) openTopLevel(Destination.Verify.route) else navigate(target.route())
+}

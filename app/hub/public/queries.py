@@ -1179,6 +1179,7 @@ def batch_page(
         interest_open=enquirable,
         nearby=_nearby(session, row, list(batch.subject_tags), locale),
         now_covering=_now_covering(session, batch.batch_id),
+        street_address=row.street_address,
     )
 
 

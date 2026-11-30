@@ -37,11 +37,8 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "hub_name": {"en": "ShikkhokPlus Hub", "bn": "শিক্ষকপ্লাস হাব"},
     "other_language": {"en": "বাংলা", "bn": "English"},
     "skip_to_content": {"en": "Skip to content", "bn": "মূল লেখায় যান"},
-    "hub_label": {"en": "Hub", "bn": "হাব"},
     "nav_label": {"en": "Main", "bn": "প্রধান"},
     "nav_find": {"en": "Find a tutor", "bn": "শিক্ষক খুঁজুন"},
-    "nav_about": {"en": "About ShikkhokPlus", "bn": "শিক্ষকপ্লাস সম্পর্কে"},
-    "open_app": {"en": "Open the app", "bn": "অ্যাপ খুলুন"},
     "footer_label": {"en": "Footer", "bn": "ফুটার"},
     "footer_faq": {"en": "FAQ", "bn": "প্রশ্নোত্তর"},
     "footer_web_app": {"en": "Web app", "bn": "ওয়েব অ্যাপ"},
@@ -54,7 +51,7 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
         "bn": "যেসব শিক্ষক ও কোচিং সেন্টার নিজেরাই তাদের ব্যাচ তালিকাভুক্ত "
         "করেছেন। বিষয়, ক্লাসের সময় আর দেখানো থাকলে ফি, সব এক জায়গায়।",
     },
-    "browse_by_class": {"en": "Browse by class:", "bn": "শ্রেণি অনুযায়ী দেখুন:"},
+    "browse_by_class": {"en": "Browse by class", "bn": "শ্রেণি অনুযায়ী দেখুন"},
     "listed_heading": {
         "en": "Listed on ShikkhokPlus",
         "bn": "শিক্ষকপ্লাসে তালিকাভুক্ত",
@@ -75,15 +72,17 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     },
     "how_2_title": {"en": "Compare batches", "bn": "ব্যাচ মিলিয়ে দেখুন"},
     "how_2_body": {
-        "en": "See each batch's class times, how it is taught and whether "
-        "admissions are open.",
-        "bn": "প্রতিটি ব্যাচের ক্লাসের সময়, পড়ানোর ধরন আর ভর্তি খোলা আছে কি না দেখুন।",
+        "en": "See class days and times, the monthly fee where shown, open "
+        "seats and, once enough families have written them, reviews.",
+        "bn": "ক্লাসের দিন ও সময়, দেখানো থাকলে মাসিক ফি, খালি আসন, আর যথেষ্ট "
+        "পরিবার লিখলে রিভিউ দেখুন।",
     },
-    "how_3_title": {"en": "Get to know the teacher", "bn": "শিক্ষককে জানুন"},
+    "how_3_title": {"en": "Send a join request", "bn": "যোগ দিতে অনুরোধ করুন"},
     "how_3_body": {
-        "en": "Read about their qualifications and how they teach, and see "
-        "their other batches.",
-        "bn": "তাদের যোগ্যতা ও পড়ানোর ধরন জানুন, আর তাদের অন্য ব্যাচগুলোও দেখুন।",
+        "en": "Send it from the batch page. You'll sign in to ShikkhokPlus to "
+        "send it, and the teacher replies in the app.",
+        "bn": "ব্যাচের পাতা থেকে পাঠান। পাঠাতে আপনাকে শিক্ষকপ্লাসে সাইন ইন করতে "
+        "হবে, আর শিক্ষক অ্যাপেই উত্তর দেবেন।",
     },
     "trust_1_title": {
         "en": "Listed only by choice",
@@ -110,15 +109,9 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
         "bn": "শিক্ষকপ্লাস অ্যাপ থেকে আপনার পাতা প্রকাশ করুন আর কোন ব্যাচগুলো "
         "দেখাবেন বেছে নিন, যাতে কাছের পরিবারগুলো আপনাকে খুঁজে পায়।",
     },
-    "teach_link": {
-        "en": "List my batches",
-        "bn": "আমার ব্যাচ তালিকাভুক্ত করুন",
-    },
     # Cards and the two detail pages, as the hub design lays them out.
     "see_batches": {"en": "See batches", "bn": "ব্যাচগুলো দেখুন"},
     "per_month": {"en": "per month", "bn": "প্রতি মাসে"},
-    "details_heading": {"en": "Details", "bn": "বিস্তারিত"},
-    "where_heading": {"en": "When and where", "bn": "কখন ও কোথায়"},
     "batch_area": {"en": "Area", "bn": "এলাকা"},
     # Seats [0048]: the owner's own two numbers, never counted from a
     # roster, and the day they last changed them.
@@ -136,7 +129,6 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
         "bn": "শিক্ষক আসনের তথ্য হালনাগাদ করেছেন {date}",
     },
     "owner_kind": {"en": "Listed as", "bn": "ধরন"},
-    "batch_offered_by": {"en": "by {name}", "bn": "{name}-এর ব্যাচ"},
     "about_teacher": {"en": "About the teacher", "bn": "শিক্ষক পরিচিতি"},
     "about_organisation": {"en": "About the centre", "bn": "সেন্টার পরিচিতি"},
     "owner_page_link": {"en": "See {name}'s page", "bn": "{name}-এর পাতা দেখুন"},
@@ -157,14 +149,6 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     },
     "search_button": {"en": "Search", "bn": "খুঁজুন"},
     "search_results": {"en": "{total} found", "bn": "{total}টি পাওয়া গেছে"},
-    "search_none": {
-        "en": "Nothing matched. Try fewer words.",
-        "bn": "কিছু মেলেনি। কম শব্দ দিয়ে চেষ্টা করুন।",
-    },
-    "search_filtered": {
-        "en": "Some filters are applied.",
-        "bn": "কিছু ফিল্টার চালু আছে।",
-    },
     "search_clear_filters": {"en": "Clear filters", "bn": "ফিল্টার মুছুন"},
     "search_district": {"en": "District", "bn": "জেলা"},
     "search_any_district": {"en": "All districts", "bn": "সব জেলা"},
@@ -181,12 +165,12 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "search_days": {"en": "Days", "bn": "দিন"},
     "search_time": {"en": "Time", "bn": "সময়"},
     "search_any_time": {"en": "Any time", "bn": "যেকোনো সময়"},
-    "search_time_morning": {"en": "Morning (before 12 pm)", "bn": "সকাল (১২টার আগে)"},
+    "search_time_morning": {"en": "Morning (before 12 pm)", "bn": "সকাল (12টার আগে)"},
     "search_time_afternoon": {
         "en": "Afternoon (12 to 5 pm)",
-        "bn": "দুপুর-বিকেল (১২টা থেকে ৫টা)",
+        "bn": "দুপুর-বিকেল (12টা থেকে 5টা)",
     },
-    "search_time_evening": {"en": "Evening (from 5 pm)", "bn": "সন্ধ্যা (৫টা থেকে)"},
+    "search_time_evening": {"en": "Evening (from 5 pm)", "bn": "সন্ধ্যা (5টা থেকে)"},
     "search_fee": {"en": "Fee per month", "bn": "মাসিক ফি"},
     "search_any_fee": {"en": "Any fee", "bn": "যেকোনো ফি"},
     "search_fee_upto": {"en": "Up to {amount}", "bn": "{amount} পর্যন্ত"},
@@ -245,6 +229,8 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "owner_qualifications": {"en": "Qualifications", "bn": "যোগ্যতা"},
     "owner_teaching_mode": {"en": "How they teach", "bn": "পড়ানোর ধরন"},
     "owner_address": {"en": "Address", "bn": "ঠিকানা"},
+    # Beside a centre's street address: the hub's own map around the centre.
+    "directions": {"en": "Directions", "bn": "কীভাবে যাবেন"},
     "owner_contact": {"en": "Contact", "bn": "যোগাযোগ"},
     "owner_batches": {"en": "Batches", "bn": "ব্যাচসমূহ"},
     "owner_no_batches": {
@@ -269,10 +255,6 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "batch_schedule": {"en": "Class times", "bn": "ক্লাসের সময়"},
     "batch_teachers": {"en": "Taught by", "bn": "যিনি পড়ান"},
     "batch_syllabus": {"en": "Syllabus", "bn": "সিলেবাস"},
-    "batch_all_of_owner": {
-        "en": "All batches of {name}",
-        "bn": "{name}-এর সব ব্যাচ",
-    },
     # Photos.
     "photos": {"en": "Photos", "bn": "ছবি"},
     "photo_awaiting_review": {
@@ -286,19 +268,16 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "enquiry_link": {"en": "Ask to join", "bn": "ভর্তির অনুরোধ পাঠান"},
     # Interest in a batch [0049]: shown even when admissions are closed.
     "interest_link": {
-        "en": "I'm interested: share my number",
-        "bn": "আমি আগ্রহী: আমার নম্বর শেয়ার করুন",
+        "en": "I'm interested · share my number",
+        "bn": "আমি আগ্রহী · আমার নম্বর শেয়ার করুন",
     },
     "interest_note": {
-        "en": "Signed in, you share the phone number on your account with the "
-        "teacher, so they can call you when a seat opens.",
-        "bn": "সাইন ইন করে আপনার অ্যাকাউন্টের ফোন নম্বর শিক্ষকের সঙ্গে শেয়ার করুন, "
-        "যাতে আসন খালি হলে তাঁরা আপনাকে ফোন করতে পারেন।",
+        "en": "Not ready to ask for a seat? The teacher gets the phone number "
+        "on your account so they can call you. You'll sign in first.",
+        "bn": "এখনই আসন চাইতে চান না? শিক্ষক আপনার অ্যাকাউন্টের ফোন নম্বর পাবেন, "
+        "যাতে আপনাকে ফোন করতে পারেন। আগে সাইন ইন করতে হবে।",
     },
-    "enquiry_link_batch": {
-        "en": "Ask to join this class",
-        "bn": "এই ক্লাসে ভর্তির অনুরোধ পাঠান",
-    },
+    "enquiry_link_batch": {"en": "Ask to join", "bn": "ভর্তির অনুরোধ পাঠান"},
     "report_photo": {"en": "Report this photo", "bn": "এই ছবিটি রিপোর্ট করুন"},
     "preview_banner": {
         "en": "Preview — not public yet",
@@ -306,8 +285,10 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     },
     "not_found_title": {"en": "Page not found", "bn": "পাতাটি পাওয়া যায়নি"},
     "not_found_body": {
-        "en": "This page is not on ShikkhokPlus, or is not public.",
-        "bn": "এই পাতাটি শিক্ষকপ্লাসে নেই, অথবা প্রকাশিত নয়।",
+        "en": "This page is not on ShikkhokPlus, or it is not public any "
+        "more. A teacher may have hidden a batch or taken their page down.",
+        "bn": "এই পাতাটি শিক্ষকপ্লাসে নেই, অথবা এখন আর প্রকাশিত নয়। শিক্ষক হয়তো "
+        "কোনো ব্যাচ লুকিয়েছেন বা নিজের পাতা সরিয়ে নিয়েছেন।",
     },
     "not_found_search": {"en": "Search the hub", "bn": "হাবে খুঁজুন"},
     "too_many_title": {"en": "Too many requests", "bn": "অনেক বেশি অনুরোধ"},
@@ -333,6 +314,274 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "reply_heading": {"en": "Reply from the teacher", "bn": "শিক্ষকের উত্তর"},
     "report_review": {"en": "Report this review", "bn": "এই রিভিউটি রিপোর্ট করুন"},
     "report_reply": {"en": "Report this reply", "bn": "এই উত্তরটি রিপোর্ট করুন"},
+    # The report form for a visitor with no account (owner decision,
+    # 2026-11-29). It names the kind of thing reported, never the thing.
+    "report_form_title": {"en": "Report a problem", "bn": "সমস্যা জানান"},
+    "report_about_owner_listing": {
+        "en": "You are reporting a tutor's or coaching centre's page.",
+        "bn": "আপনি একজন শিক্ষক বা কোচিং সেন্টারের পাতা রিপোর্ট করছেন।",
+    },
+    "report_about_batch_listing": {
+        "en": "You are reporting a class page.",
+        "bn": "আপনি একটি ক্লাসের পাতা রিপোর্ট করছেন।",
+    },
+    "report_about_review": {
+        "en": "You are reporting a review.",
+        "bn": "আপনি একটি রিভিউ রিপোর্ট করছেন।",
+    },
+    "report_about_reply": {
+        "en": "You are reporting a reply to a review.",
+        "bn": "আপনি একটি রিভিউয়ের উত্তর রিপোর্ট করছেন।",
+    },
+    "report_form_lead": {
+        "en": "You don't need an account. Your report goes to the "
+        "ShikkhokPlus moderators, not to the tutor or centre.",
+        "bn": "এর জন্য অ্যাকাউন্ট লাগবে না। আপনার রিপোর্ট শিক্ষকপ্লাসের "
+        "মডারেটরদের কাছে যাবে, শিক্ষক বা সেন্টারের কাছে নয়।",
+    },
+    "report_reason_label": {"en": "What is wrong?", "bn": "সমস্যাটি কী?"},
+    "report_reason_child_safety": {
+        "en": "A child's safety or privacy is at risk",
+        "bn": "কোনো শিশুর নিরাপত্তা বা গোপনীয়তা ঝুঁকিতে আছে",
+    },
+    "report_reason_wrong_information": {
+        "en": "The information is wrong",
+        "bn": "তথ্য ভুল",
+    },
+    "report_reason_offensive": {
+        "en": "It is offensive",
+        "bn": "এটি আপত্তিকর",
+    },
+    "report_reason_spam": {"en": "It is spam", "bn": "এটি স্প্যাম"},
+    "report_reason_other": {"en": "Something else", "bn": "অন্য কিছু"},
+    "report_details_label": {
+        "en": "Details (optional)",
+        "bn": "বিস্তারিত (ঐচ্ছিক)",
+    },
+    "report_details_help": {
+        "en": "Up to 500 characters. Please don't put a phone number here.",
+        "bn": "সর্বোচ্চ 500 অক্ষর। এখানে কোনো ফোন নম্বর লিখবেন না।",
+    },
+    "report_contact_label": {
+        "en": "Your phone number or email (optional)",
+        "bn": "আপনার ফোন নম্বর বা ইমেইল (ঐচ্ছিক)",
+    },
+    "report_contact_help": {
+        "en": "It is never shown to the tutor or centre, and it is deleted "
+        "when your report has been dealt with, or after 90 days at most.",
+        "bn": "এটি শিক্ষক বা সেন্টারকে কখনো দেখানো হয় না, এবং আপনার রিপোর্টের "
+        "নিষ্পত্তি হলে, বা সর্বোচ্চ 90 দিন পরে, মুছে ফেলা হয়।",
+    },
+    "report_submit": {"en": "Send report", "bn": "রিপোর্ট পাঠান"},
+    "report_signed_in": {
+        "en": "Have a ShikkhokPlus account? Report while signed in",
+        "bn": "শিক্ষকপ্লাস অ্যাকাউন্ট আছে? সাইন ইন করে রিপোর্ট করুন",
+    },
+    "report_back": {"en": "Back to the hub", "bn": "হাবে ফিরে যান"},
+    "report_thanks_title": {"en": "Thank you", "bn": "ধন্যবাদ"},
+    "report_thanks": {
+        "en": "Your report has been sent to the ShikkhokPlus moderators.",
+        "bn": "আপনার রিপোর্ট শিক্ষকপ্লাসের মডারেটরদের কাছে পাঠানো হয়েছে।",
+    },
+    "report_invalid_target": {
+        "en": "This link can't be used to report anything. Go back to the "
+        "page and use its report link.",
+        "bn": "এই লিংক দিয়ে কিছু রিপোর্ট করা যায় না। পাতায় ফিরে গিয়ে সেখানকার "
+        "রিপোর্ট লিংক ব্যবহার করুন।",
+    },
+    "report_not_found": {
+        "en": "This can't be reported. It may already have been taken down.",
+        "bn": "এটি রিপোর্ট করা যায় না। হয়তো এটি আগেই সরিয়ে নেওয়া হয়েছে।",
+    },
+    "report_check_form": {
+        "en": "Please check the form: choose what is wrong, keep the details "
+        "under 500 characters, and give one Bangladeshi mobile number or "
+        "one email address, or leave the contact empty.",
+        "bn": "ফর্মটি একবার দেখে নিন: সমস্যাটি বেছে নিন, বিস্তারিত 500 অক্ষরের "
+        "মধ্যে রাখুন, আর একটি বাংলাদেশি মোবাইল নম্বর বা একটি ইমেইল দিন, অথবা "
+        "যোগাযোগের ঘর খালি রাখুন।",
+    },
+    "report_phone_in_details": {
+        "en": "Please take the phone number out of the details. To leave a "
+        "number, use the contact box.",
+        "bn": "বিস্তারিত থেকে ফোন নম্বরটি সরিয়ে দিন। নম্বর দিতে চাইলে যোগাযোগের "
+        "ঘরটি ব্যবহার করুন।",
+    },
+    "report_too_many": {
+        "en": "Too many reports have been sent from your network. Please try "
+        "again later.",
+        "bn": "আপনার নেটওয়ার্ক থেকে অনেক বেশি রিপোর্ট পাঠানো হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।",
+    },
+    "report_wrong_origin": {
+        "en": "This form must be sent from its own page. Please open the "
+        "report link again.",
+        "bn": "ফর্মটি তার নিজের পাতা থেকেই পাঠাতে হবে। রিপোর্ট লিংকটি আবার খুলুন।",
+    },
+    # The shared header and footer (redesign v2): the same chrome as the
+    # site's, with a menu that opens with no script below 720 pixels.
+    "nav_teachers": {"en": "For teachers", "bn": "শিক্ষকদের জন্য"},
+    "sign_in": {"en": "Sign in", "bn": "সাইন ইন"},
+    "menu": {"en": "Menu", "bn": "মেনু"},
+    "menu_label": {"en": "Main menu", "bn": "প্রধান মেনু"},
+    "language_label": {"en": "Language", "bn": "ভাষা"},
+    "footer_note": {
+        "en": "ShikkhokPlus · No student's name, photo, marks or attendance is "
+        "ever shown.",
+        "bn": "শিক্ষকপ্লাস · কোনো শিক্ষার্থীর নাম, ছবি, নম্বর বা হাজিরা কখনও দেখানো হয় না।",
+    },
+    # Results (redesign v2): the count says what was searched, the filters
+    # sit behind one disclosure on a phone, and the map is a view of the
+    # same list.
+    "results_batches": {"en": "{total} batches", "bn": "{total}টি ব্যাচ"},
+    "results_batches_one": {"en": "1 batch", "bn": "1টি ব্যাচ"},
+    "results_teachers": {
+        "en": "{total} tutors and centres",
+        "bn": "{total}টি শিক্ষক ও সেন্টার",
+    },
+    "results_teachers_one": {
+        "en": "1 tutor or centre",
+        "bn": "1টি শিক্ষক বা সেন্টার",
+    },
+    "results_for": {"en": "for “{query}”", "bn": "“{query}”-এর জন্য"},
+    "filters": {"en": "Filters", "bn": "ফিল্টার"},
+    "filters_count": {"en": "Filters ({count})", "bn": "ফিল্টার ({count})"},
+    "filters_apply": {"en": "Show results", "bn": "ফল দেখুন"},
+    "filters_applied": {"en": "Applied filters", "bn": "চালু ফিল্টার"},
+    "filters_remove": {
+        "en": "Remove filter: {label}",
+        "bn": "ফিল্টার সরান: {label}",
+    },
+    "days_hint": {
+        "en": "Any day if none is picked.",
+        "bn": "কোনোটি বেছে না নিলে যেকোনো দিন।",
+    },
+    "fee_hint": {
+        "en": "Batches that don't show a fee are left out.",
+        "bn": "যেসব ব্যাচ ফি দেখায় না, সেগুলো বাদ পড়ে।",
+    },
+    "view_label": {"en": "View", "bn": "দেখার ধরন"},
+    "view_list": {"en": "List", "bn": "তালিকা"},
+    "view_map": {"en": "Map", "bn": "মানচিত্র"},
+    "result_number": {"en": "Result {number}: ", "bn": "ফল {number}: "},
+    "map_pin": {"en": "Pin {numbers}: {names}", "bn": "পিন {numbers}: {names}"},
+    "map_count": {
+        "en": "{shown} of {total} on the map",
+        "bn": "{total}টির মধ্যে {shown}টি মানচিত্রে",
+    },
+    "map_keyboard": {
+        "en": "Each pin's number is its result's number in the list.",
+        "bn": "প্রতিটি পিনের নম্বর তালিকায় সেই ফলের নম্বর।",
+    },
+    # Zero results, by cause (redesign v2). A page names the filter that
+    # is applied when it is the only one, and offers the one-tap fixes it
+    # can build from the search itself; it never guesses past that.
+    "empty_landing_title": {
+        "en": "No tutors or centres have listed yet",
+        "bn": "এখনও কোনো শিক্ষক বা সেন্টার তালিকাভুক্ত হননি",
+    },
+    "empty_landing_body": {
+        "en": "Teachers publish their own pages from the ShikkhokPlus app. "
+        "Check back soon.",
+        "bn": "শিক্ষকেরা শিক্ষকপ্লাস অ্যাপ থেকে নিজেদের পাতা প্রকাশ করেন। কিছুদিন পরে আবার দেখুন।",
+    },
+    "empty_query_title": {
+        "en": "Nothing matches “{query}”",
+        "bn": "“{query}”-এর সঙ্গে কিছু মেলেনি",
+    },
+    "empty_query_body": {
+        "en": "Check the spelling, or try the subject in Bangla or English.",
+        "bn": "বানান দেখে নিন, অথবা বিষয়টি বাংলায় বা ইংরেজিতে লিখে চেষ্টা করুন।",
+    },
+    "empty_km_title": {
+        "en": "Nothing within {km} km of you",
+        "bn": "আপনার {km} কিমি-র মধ্যে কিছু নেই",
+    },
+    "empty_fee_title": {
+        "en": "Nothing up to {amount} a month",
+        "bn": "মাসে {amount} পর্যন্ত কিছু নেই",
+    },
+    "empty_area_title": {
+        "en": "No one in {area} has listed yet",
+        "bn": "{area}-এ এখনও কেউ তালিকাভুক্ত হননি",
+    },
+    "empty_level_title": {
+        "en": "Nothing for {level} yet",
+        "bn": "{level}-এর জন্য এখনও কিছু নেই",
+    },
+    "empty_subject_title": {
+        "en": "Nothing for {subject} yet",
+        "bn": "{subject}-এর জন্য এখনও কিছু নেই",
+    },
+    "empty_days_title": {
+        "en": "No classes on {days}",
+        "bn": "{days} দিনে কোনো ক্লাস নেই",
+    },
+    "empty_time_title": {
+        "en": "No classes at this time: {time}",
+        "bn": "এই সময়ে কোনো ক্লাস নেই: {time}",
+    },
+    "empty_one_body": {
+        "en": "This is the only filter applied, so it is what is leaving the "
+        "list empty.",
+        "bn": "শুধু এই ফিল্টারটিই চালু আছে, তাই এটির কারণেই তালিকা ফাঁকা।",
+    },
+    "empty_many_title": {
+        "en": "Nothing matches all of these filters",
+        "bn": "সব ফিল্টার মিলিয়ে কিছু পাওয়া যায়নি",
+    },
+    "empty_many_body": {
+        "en": "Remove one to see more.",
+        "bn": "আরও দেখতে একটি সরিয়ে দিন।",
+    },
+    "fix_widen_km": {"en": "Widen to {km} km", "bn": "{km} কিমি পর্যন্ত বাড়ান"},
+    "fix_raise_fee": {"en": "Raise to {amount}", "bn": "{amount} পর্যন্ত বাড়ান"},
+    "fix_whole_district": {
+        "en": "Search all of {name}",
+        "bn": "পুরো {name}-এ খুঁজুন",
+    },
+    "fix_all_districts": {"en": "Search every district", "bn": "সব জেলায় খুঁজুন"},
+    "fix_remove": {"en": "Remove: {label}", "bn": "সরান: {label}"},
+    "fix_clear_query": {"en": "Clear the search words", "bn": "খোঁজার শব্দ মুছুন"},
+    # The detail pages (redesign v2).
+    "batch_kicker": {"en": "Batch", "bn": "ব্যাচ"},
+    "when_what_heading": {"en": "When and what", "bn": "কখন ও কী"},
+    "place_heading": {"en": "Where", "bn": "কোথায়"},
+    "about_batch_heading": {"en": "About this batch", "bn": "এই ব্যাচ সম্পর্কে"},
+    "join_heading": {"en": "Fee, seats and joining", "bn": "ফি, আসন ও ভর্তি"},
+    "join_heading_no_seats": {"en": "Fee and joining", "bn": "ফি ও ভর্তি"},
+    "join_note": {
+        "en": "You'll sign in to ShikkhokPlus to send this",
+        "bn": "পাঠাতে আপনাকে শিক্ষকপ্লাসে সাইন ইন করতে হবে",
+    },
+    "admissions_open": {"en": "Admissions open", "bn": "ভর্তি চলছে"},
+    "admissions_waitlist": {"en": "Waitlist", "bn": "অপেক্ষমাণ তালিকা"},
+    "admissions_closed": {"en": "Admissions closed", "bn": "ভর্তি বন্ধ"},
+    "photos_note": {
+        "en": "Photos are checked before they appear and never show a student.",
+        "bn": "ছবি প্রকাশের আগে যাচাই করা হয়, আর কোনো ছবিতে শিক্ষার্থী থাকে না।",
+    },
+    "teachers_note": {
+        "en": "Teachers are named only when they agreed to it.",
+        "bn": "শিক্ষকদের নাম দেখানো হয় শুধু তাঁরা রাজি হলে।",
+    },
+    "owner_see_batches": {
+        "en": "See {count} batches",
+        "bn": "{count}টি ব্যাচ দেখুন",
+    },
+    "owner_see_batch": {"en": "See 1 batch", "bn": "1টি ব্যাচ দেখুন"},
+    "call": {"en": "Call", "bn": "ফোন করুন"},
+    "call_label": {
+        "en": "Call {name}, {phone}",
+        "bn": "{name}-কে ফোন করুন, {phone}",
+    },
+    "not_found_label": {
+        "en": "Search for a tutor or batch",
+        "bn": "শিক্ষক বা ব্যাচ খুঁজুন",
+    },
+    "not_found_home": {
+        "en": "Go to ShikkhokPlus home",
+        "bn": "শিক্ষকপ্লাসের প্রথম পাতায় যান",
+    },
     "sort_label": {"en": "Sort by", "bn": "সাজানোর ক্রম"},
     "sort_relevance": {"en": "Best match", "bn": "সবচেয়ে মানানসই"},
     "sort_rating": {"en": "Rating", "bn": "রেটিং"},

@@ -118,11 +118,13 @@ def test_d5_adds_no_public_route() -> None:
     [0028], to fourteen with password sign-in and setup [0032], to
     fifteen with the public username lookup [U1: BR3.5], and to nineteen
     with the public hub's four pages [H2], and to twenty with its page-view
-    counting image [0050], none of which is D5's.
+    counting image [0050], and to twenty-three with reporting a hub page
+    without an account [0055], none of which is D5's, and back to
+    twenty-two when the already-added lookup was removed (2026-11-30).
 
     :return: None
     """
-    assert len(PUBLIC_ROUTES) == 20
+    assert len(PUBLIC_ROUTES) == 22
     assert ("GET", "/v1/me/dues") not in PUBLIC_ROUTES
     assert ("GET", "/v1/me/overview") not in PUBLIC_ROUTES
 
@@ -236,7 +238,8 @@ def test_d5_adds_no_migration_and_no_governance_entry() -> None:
     52 since ``0042`` added ``hub_feedback``, 54 since ``0043`` added
     ``listing_media`` and ``media_object_task``, 56 since ``0045``
     added ``review`` and ``review_reply``, 57 since ``0047`` added
-    ``listing_enquiry`` and 58 since ``0050`` added ``hub_page_view``;
+    ``listing_enquiry``, 58 since ``0050`` added ``hub_page_view`` and
+    59 since ``0055`` added ``hub_report_guest_contact``;
     D5 itself added none.
     Stated as an absence because a
     materialised rollup is the obvious optimisation and it would
@@ -246,9 +249,9 @@ def test_d5_adds_no_migration_and_no_governance_entry() -> None:
     """
     from app.governance.dispositions import DISPOSITIONS
 
-    assert len(DISPOSITIONS) == 58, (
+    assert len(DISPOSITIONS) == 59, (
         f"the governance manifest holds {len(DISPOSITIONS)} entries, not "
-        "58. D5 creates no table, so it adds no disposition [BR4.2]."
+        "59. D5 creates no table, so it adds no disposition [BR4.2]."
     )
 
 

@@ -204,7 +204,9 @@ def test_lens_exempt_count_and_reviewable_entry() -> None:
     # +4 join requests [H5], +4 interest [0049]
     assert len(LENS_EXEMPT_AUTHENTICATED) == 43
     assert ("GET", "/v1/hub/reviewable") not in PUBLIC_ROUTES
-    assert len(PUBLIC_ROUTES) == 20
+    # +3 reporting a hub page without an account [0055], -1 the
+    # already-added lookup (2026-11-30)
+    assert len(PUBLIC_ROUTES) == 22
 
 
 def test_teacher_review_routes_take_the_teacher_lens(app: FastAPI) -> None:

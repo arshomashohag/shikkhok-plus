@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -132,8 +132,11 @@ it.each(['Rahim.Uddin', '01711234567', 'rina@example.com'])(
     renderScreen(<SignIn />)
     await typeAndSubmit(login, 'wrong one')
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(translateMessage('en', 'auth.password.wrong'))
-    expect(alert).toHaveTextContent(en('web_auth_password_wrong_hint'))
+    // Exactly the server's words, the same for every login.
+    expect(alert).toHaveTextContent(translateMessage('en', 'auth.password.wrong'), {
+      normalizeWhitespace: true,
+    })
+    expect(alert.textContent).toBe(translateMessage('en', 'auth.password.wrong'))
   },
 )
 
@@ -153,8 +156,9 @@ it('passes nothing typed to the code flow: its links carry no route state', asyn
   )
   await typeAndSubmit('Rahim.Uddin', 'wrong one')
   await screen.findByRole('alert')
-  const links = screen.getAllByRole('link', { name: /Get a code|Forgot password/ })
-  expect(links).toHaveLength(3)
+  // One way to the code flow, for a forgotten password and a first sign-in alike.
+  const links = screen.getAllByRole('link', { name: /code/i })
+  expect(links).toHaveLength(1)
   await userEvent.click(links[0]!)
   expect(screen.getByTestId('route-state')).toHaveTextContent('null')
 })
@@ -165,10 +169,15 @@ it('a wrong password shows the server’s words and a way to the code flow', asy
   await typeAndSubmit('01711234567', 'wrong one')
   const alert = await screen.findByRole('alert')
   expect(alert).toHaveTextContent("That phone or email and password don't match.")
-  expect(alert).toHaveTextContent('First time signing in with a password, or forgot it?')
-  expect(screen.getAllByRole('link', { name: 'Get a code' })[0]).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Get a code instead' })).toHaveAttribute(
     'href',
     '/signin/code',
+  )
+  // Focus is on the password again, which names the refusal.
+  expect(screen.getByLabelText('Password')).toHaveFocus()
+  expect(screen.getByLabelText('Password')).toHaveAttribute(
+    'aria-describedby',
+    'password-help signin-error',
   )
   // The typed password does not linger on screen, and nothing is stored.
   expect(screen.getByLabelText('Password')).toHaveValue('')
@@ -180,8 +189,8 @@ it('too many wrong passwords says so, with the same way to the code flow', async
   renderScreen(<SignIn />)
   await typeAndSubmit('01711234567', 'wrong again')
   const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent('Too many tries. Wait a while, or log in with a code instead.')
-  expect(alert).toHaveTextContent('Get a code')
+  expect(alert).toHaveTextContent('Too many tries. Wait a while, or sign in with a code instead.')
+  expect(screen.getByRole('link', { name: 'Get a code instead' })).toBeInTheDocument()
 })
 
 it('a network-wide ceiling shows its own words and no code-flow hint', async () => {
@@ -193,13 +202,50 @@ it('a network-wide ceiling shows its own words and no code-flow hint', async () 
   expect(alert).not.toHaveTextContent('forgot it?')
 })
 
-it('offers the code flow for a forgotten or first password', () => {
+it('offers one way to the code flow, for a forgotten or first password', () => {
   renderScreen(<SignIn />)
-  expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Get a code instead' })).toHaveAttribute(
     'href',
     '/signin/code',
   )
-  expect(screen.getByText(/Signing in for the first time since passwords arrived/)).toBeVisible()
+  expect(screen.getByText(/Forgot your password, or signing in for the first time/)).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Forgot password?' })).toBeNull()
+})
+
+it('shows and hides the password, keeping what was typed', async () => {
+  renderScreen(<SignIn />)
+  const field = screen.getByLabelText('Password')
+  await userEvent.type(field, 'nodi-paar')
+  const toggle = screen.getByRole('button', { name: 'Show password' })
+  expect(toggle).toHaveAttribute('aria-controls', 'password')
+  await userEvent.click(toggle)
+  expect(field).toHaveAttribute('type', 'text')
+  expect(field).toHaveValue('nodi-paar')
+  await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+  expect(field).toHaveAttribute('type', 'password')
+})
+
+it('says Sign in, never Log in, and offers EN | বাংলা and Help', async () => {
+  renderScreen(<SignIn />)
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sign in')
+  expect(document.body).not.toHaveTextContent(/log in/i)
+  const language = screen.getByRole('group', { name: 'Language' })
+  expect(within(language).getByRole('button', { name: 'EN' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(within(language).getByRole('button', { name: 'বাংলা' })).toHaveAttribute('lang', 'bn')
+  await userEvent.click(screen.getByRole('button', { name: 'Help' }))
+  const sheet = screen.getByRole('dialog', { name: 'Need help signing in?' })
+  expect(within(sheet).getByRole('link', { name: /I didn't get a code/ })).toHaveAttribute(
+    'href',
+    '/signin/code',
+  )
+  // A person to call comes first, dialling the settled help line.
+  const call = within(sheet).getByRole('link', { name: /Call for help/ })
+  expect(call).toHaveAttribute('href', 'tel:+8801995835189')
+  expect(call).toHaveTextContent('+880 1995-835189')
+  expect(within(sheet).getAllByRole('link')[0]).toBe(call)
 })
 
 // ------------------------------------------------- two-step verification
@@ -295,4 +341,16 @@ it('starts again by itself when the five minutes run out on screen', async () =>
     ),
   ).toBeInTheDocument()
   expect(screen.getByLabelText('Password')).toBeInTheDocument()
+})
+
+it('shows who is signing in and the time left, and ties a wrong code to the field', async () => {
+  serveMfa(() => mfaError(400, 'mfa.code_wrong'))
+  const field = await toMfaStep()
+  expect(screen.getByText('Signing in as')).toBeInTheDocument()
+  expect(screen.getByText('01711234567')).toBeInTheDocument()
+  expect(screen.getByRole('timer')).toHaveTextContent(/^[45]:\d\d left$/)
+  await userEvent.type(field, '123456')
+  const error = await screen.findByRole('alert')
+  expect(error).toHaveAttribute('id', 'mfa-code-error')
+  expect(field).toHaveAttribute('aria-describedby', 'mfa-code-help mfa-code-error')
 })

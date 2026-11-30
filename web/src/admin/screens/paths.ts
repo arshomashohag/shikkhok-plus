@@ -6,7 +6,9 @@ const id = encodeURIComponent
 export const adminPaths = {
   overview: () => '/',
   teachers: () => '/teachers',
-  hub: () => '/hub',
+  /** A moderation queue; reports, the first, have no `?tab=`. */
+  hub: (tab?: 'report' | 'media' | 'review' | 'listing') =>
+    tab && tab !== 'report' ? `/hub?tab=${tab}` : '/hub',
   people: () => '/help',
   tickets: (filter: { status?: HelpStatus | null; ref?: string | null } = {}) => {
     const q = new URLSearchParams()

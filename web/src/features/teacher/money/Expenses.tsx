@@ -3,11 +3,14 @@
  * `/money-summary`: the month's money in and out and what is owed today.
  *
  * Every total and the surplus-or-deficit verdict come from the server.
+ * Months carry their year; an expense's date defaults to today in Dhaka,
+ * never UTC's today. A voided expense stays listed, crossed out, and the
+ * void is confirmed with the verb named ("Void expense" / "Go back").
  */
-import { useCallback, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../../../api/errors'
-import { formatMonth, formatShortDate } from '../../../core/format'
+import { formatMonthYear, formatShortDate } from '../../../core/format'
 import { useResource } from '../../../core/useResource'
 import { useT } from '../../../i18n/i18n'
 import {
@@ -23,6 +26,7 @@ import {
 import { WarningIcon } from '../../../ui/icons'
 import { mutationId } from '../classes/api'
 import { paths } from '../paths'
+import { dhakaToday } from './format'
 import {
   EXPENSE_CATEGORIES,
   EXPENSE_WHAT_MAX,
@@ -39,30 +43,37 @@ import {
   type ExpenseInput,
   type ExpenseRow,
 } from './spending'
+import { MoneyTabs } from './MoneyTabs'
 
-function MonthPicker({ month, onMonth }: { month: string; onMonth: (m: string) => void }) {
-  const { lang } = useT()
+/** A month and its neighbours, each named with its year. */
+export function MonthPicker({ month, onMonth }: { month: string; onMonth: (m: string) => void }) {
+  const { t, lang } = useT()
+  const last = month >= currentMonth()
   return (
-    <div className="button-row" style={{ alignItems: 'center', marginBottom: 12 }}>
+    <div className="money-month-nav">
       <button
         type="button"
-        className="btn btn-text btn-small"
-        aria-label={formatMonth(shiftMonth(month, -1), lang)}
+        className="icon-btn"
+        aria-label={t('web_money_prev_month', formatMonthYear(shiftMonth(month, -1), lang))}
         onClick={() => onMonth(shiftMonth(month, -1))}
       >
-        ‹
+        <span aria-hidden="true">‹</span>
       </button>
-      <span className="title grow" style={{ textAlign: 'center' }}>
-        {formatMonth(month, lang)}
-      </span>
+      <h2 className="title" aria-live="polite" style={{ margin: 0 }}>
+        {formatMonthYear(month, lang)}
+      </h2>
       <button
         type="button"
-        className="btn btn-text btn-small"
-        aria-label={formatMonth(shiftMonth(month, 1), lang)}
-        disabled={month >= currentMonth()}
+        className="icon-btn"
+        aria-label={
+          last
+            ? t('web_money_next_month_none')
+            : t('web_money_next_month', formatMonthYear(shiftMonth(month, 1), lang))
+        }
+        disabled={last}
         onClick={() => onMonth(shiftMonth(month, 1))}
       >
-        ›
+        <span aria-hidden="true">›</span>
       </button>
     </div>
   )
@@ -77,9 +88,10 @@ function errorText(e: unknown, t: (k: string) => string, message: (k: string) =>
 
 function RecordSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { t, message } = useT()
-  const [opened] = useState<ExpenseInput>(() =>
-    openExpense(mutationId(), new Date().toISOString().slice(0, 10)),
-  )
+  // Today in Dhaka: UTC's today is yesterday between midnight and 6 am.
+  const [today] = useState(dhakaToday)
+  const [opened] = useState<ExpenseInput>(() => openExpense(mutationId(), today))
+  const id = useId()
   const [input, setInput] = useState<ExpenseInput>(opened)
   const dirty = JSON.stringify(input) !== JSON.stringify(opened)
   const [busy, setBusy] = useState(false)
@@ -103,20 +115,23 @@ function RecordSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
 
   return (
     <Sheet title={t('expenses_record')} onClose={onClose} dirty={dirty}>
-      <div className="field" style={{ marginTop: 0 }}>
-        <label htmlFor="exp-cat">{t('expenses_category')}</label>
-        <select
-          id="exp-cat"
-          value={input.category}
-          onChange={(e) => set({ category: e.target.value as ExpenseInput['category'] })}
-        >
+      <fieldset className="field" style={{ marginTop: 0 }}>
+        <legend>{t('expenses_category')}</legend>
+        <div className="chips">
           {EXPENSE_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
+            <label key={c} className="chip chip-filter record-channel">
+              <input
+                type="radio"
+                name={`${id}-cat`}
+                value={c}
+                checked={input.category === c}
+                onChange={() => set({ category: c })}
+              />
               {t(`expenses_cat_${c}`)}
-            </option>
+            </label>
           ))}
-        </select>
-      </div>
+        </div>
+      </fieldset>
       <div className="field">
         <label htmlFor="exp-what">{t('expenses_what')}</label>
         <input
@@ -128,21 +143,34 @@ function RecordSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       </div>
       <div className="field">
         <label htmlFor="exp-amount">{t('expenses_amount')}</label>
-        <input
-          id="exp-amount"
-          inputMode="decimal"
-          value={input.typed}
-          onChange={(e) => set({ typed: e.target.value })}
-        />
+        <div className="money-input">
+          <span aria-hidden="true">৳</span>
+          <input
+            id="exp-amount"
+            inputMode="decimal"
+            autoComplete="off"
+            value={input.typed}
+            aria-describedby="exp-amount-help"
+            onChange={(e) => set({ typed: e.target.value })}
+          />
+        </div>
+        <span className="help" id="exp-amount-help">
+          {t('web_expenses_amount_help')}
+        </span>
       </div>
       <div className="field">
         <label htmlFor="exp-date">{t('expenses_spent_on')}</label>
         <input
           id="exp-date"
           type="date"
+          max={today}
           value={input.spentOn}
+          aria-describedby="exp-date-help"
           onChange={(e) => set({ spentOn: e.target.value })}
         />
+        <span className="help" id="exp-date-help">
+          {t('web_expenses_date_help')}
+        </span>
       </div>
       <div className="field">
         <label htmlFor="exp-payee">{t('expenses_payee')}</label>
@@ -170,11 +198,17 @@ function RecordSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           type="button"
           className="btn btn-primary grow"
           disabled={!body || busy}
+          aria-describedby={body ? undefined : 'exp-blocked'}
           onClick={() => void save()}
         >
           {t('expenses_save')}
         </button>
       </div>
+      {body ? null : (
+        <p className="meta" id="exp-blocked">
+          {t('web_expenses_blocked')}
+        </p>
+      )}
     </Sheet>
   )
 }
@@ -207,11 +241,8 @@ function VoidSheet({
   }
 
   return (
-    <Sheet title={t('expenses_void_title')} onClose={onClose}>
-      <p className="meta">
-        {row.what} · {row.amount.format()}
-      </p>
-      <p className="meta">{t('expenses_void_body')}</p>
+    <Sheet title={t('expenses_void_title')} onClose={onClose} dirty={reason.trim() !== ''}>
+      <p className="meta">{t('web_expenses_void_body', row.what, row.amount.format())}</p>
       <div className="field">
         <label htmlFor="void-reason">{t('expenses_void_reason')}</label>
         <input id="void-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -222,17 +253,17 @@ function VoidSheet({
           <span>{failure}</span>
         </div>
       ) : null}
-      <div className="button-row">
-        <button type="button" className="btn btn-outline" onClick={onClose}>
-          {t('action_cancel')}
-        </button>
+      <div className="button-row money-stack">
         <button
           type="button"
-          className="btn btn-danger-filled grow"
+          className="btn btn-destructive btn-money"
           disabled={busy}
           onClick={() => void confirm()}
         >
-          {t('expenses_void')}
+          {t('web_expenses_void_confirm')}
+        </button>
+        <button type="button" className="btn btn-text btn-money" onClick={onClose}>
+          {t('web_money_go_back')}
         </button>
       </div>
     </Sheet>
@@ -270,6 +301,7 @@ export function Expenses() {
           </>
         }
       />
+      <MoneyTabs />
       <MonthPicker month={month} onMonth={setMonth} />
       {resource.state === 'loading' ? (
         <Loading />
@@ -281,13 +313,20 @@ export function Expenses() {
             <StaleBanner error={resource.error} loadedAt={resource.loadedAt} />
           ) : null}
           {resource.data.rows.length === 0 ? (
-            <EmptyState title={t('expenses_title')} body={t('expenses_empty')} action={add} />
+            <EmptyState
+              title={t('web_expenses_empty_title')}
+              body={t('expenses_empty')}
+              action={add}
+            />
           ) : (
             <>
               <div className="card">
                 <div className="hero-amount" style={{ margin: 0 }}>
                   {t('expenses_month_total', resource.data.total.format())}
                 </div>
+                <p className="meta" style={{ margin: 0 }}>
+                  {t('web_expenses_voided_not_counted')}
+                </p>
               </div>
               <ul className="card flush list" style={{ marginTop: 12 }}>
                 {resource.data.rows.map((row) => (
@@ -305,8 +344,8 @@ export function Expenses() {
                       </div>
                       {row.voided ? (
                         <div className="meta">
-                          {t('expenses_voided')}
-                          {row.voidReason ? ` · ${row.voidReason}` : ''}
+                          <span className="chip chip-neutral">{t('expenses_voided')}</span>
+                          {row.voidReason ? ` ${row.voidReason}` : ''}
                         </div>
                       ) : null}
                     </div>
@@ -319,10 +358,11 @@ export function Expenses() {
                     {row.voided ? null : (
                       <button
                         type="button"
-                        className="btn btn-text btn-small"
+                        className="btn btn-text btn-small money-danger-text"
+                        aria-label={t('web_expenses_void_row', row.what)}
                         onClick={() => setVoiding(row)}
                       >
-                        {t('expenses_void')}
+                        {t('web_expenses_void_open')}
                       </button>
                     )}
                   </li>
@@ -360,6 +400,7 @@ export function Expenses() {
           onClose={() => setVoiding(null)}
           onVoided={() => {
             setVoiding(null)
+            setSnack(t('web_expenses_voided_toast', voiding.what))
             reload()
           }}
         />
@@ -388,6 +429,7 @@ export function MoneySummaryScreen() {
           </Link>
         }
       />
+      <MoneyTabs />
       <MonthPicker month={month} onMonth={setMonth} />
       {resource.state === 'loading' ? (
         <Loading />
@@ -398,38 +440,42 @@ export function MoneySummaryScreen() {
           {resource.error ? (
             <StaleBanner error={resource.error} loadedAt={resource.loadedAt} />
           ) : null}
-          <div className="card" aria-label={formatMonth(month, lang)}>
-            <dl className="money-lines" style={{ margin: 0 }}>
-              <div>
-                <dt>{t('summary_collected')}</dt>
-                <dd className="amount">{resource.data.collected.total.format()}</dd>
+          <section className="money-tiles" aria-label={formatMonthYear(month, lang)}>
+            <div className="card">
+              <div className="label">{t('summary_collected')}</div>
+              <div className="hero-amount">{resource.data.collected.total.format()}</div>
+              <div className="meta">
+                {[
+                  `${t('summary_monthly')} ${resource.data.collected.monthly.format()}`,
+                  `${t('summary_exam')} ${resource.data.collected.exam.format()}`,
+                  `${t('summary_other')} ${resource.data.collected.other.format()}`,
+                ].join(' · ')}
               </div>
-              <div>
-                <dt>{t('summary_spent')}</dt>
-                <dd className="amount">{resource.data.spentTotal.format()}</dd>
+            </div>
+            <div className="card">
+              <div className="label">{t('summary_spent')}</div>
+              <div className="hero-amount">{resource.data.spentTotal.format()}</div>
+              <div className="meta">{t('web_expenses_voided_not_counted')}</div>
+            </div>
+            <div className="card">
+              <div className="label">{t(`summary_${resource.data.netKind}`)}</div>
+              <div className="hero-amount">{resource.data.net.format()}</div>
+            </div>
+            <div className="card">
+              <div className="label">{t('summary_owed_today')}</div>
+              <div className="meta">
+                {t('summary_owed_monthly')}{' '}
+                <span className="amount">{resource.data.owedMonthly.format()}</span>
               </div>
-              <div className="money-lines-total">
-                <dt>{t(`summary_${resource.data.netKind}`)}</dt>
-                <dd className="amount">{resource.data.net.format()}</dd>
+              <div className="meta">
+                {t('summary_owed_extra')}{' '}
+                <span className="amount">{resource.data.owedExtra.format()}</span>
               </div>
-            </dl>
-          </div>
-          <Section title={t('summary_collected')}>
-            <dl className="card money-lines">
-              <div>
-                <dt>{t('summary_monthly')}</dt>
-                <dd className="amount">{resource.data.collected.monthly.format()}</dd>
-              </div>
-              <div>
-                <dt>{t('summary_exam')}</dt>
-                <dd className="amount">{resource.data.collected.exam.format()}</dd>
-              </div>
-              <div>
-                <dt>{t('summary_other')}</dt>
-                <dd className="amount">{resource.data.collected.other.format()}</dd>
-              </div>
-            </dl>
-          </Section>
+              <Link className="btn btn-text btn-small" to={paths.dues()}>
+                {t('web_summary_see_dues')}
+              </Link>
+            </div>
+          </section>
           {resource.data.spentByCategory.length > 0 ? (
             <Section title={t('summary_spent')}>
               <dl className="card money-lines">
@@ -442,18 +488,7 @@ export function MoneySummaryScreen() {
               </dl>
             </Section>
           ) : null}
-          <Section title={t('summary_owed_today')}>
-            <dl className="card money-lines">
-              <div>
-                <dt>{t('summary_owed_monthly')}</dt>
-                <dd className="amount">{resource.data.owedMonthly.format()}</dd>
-              </div>
-              <div>
-                <dt>{t('summary_owed_extra')}</dt>
-                <dd className="amount">{resource.data.owedExtra.format()}</dd>
-              </div>
-            </dl>
-          </Section>
+
           {resource.data.fees.length > 0 ? (
             <Section title={t('summary_per_fee')}>
               <ul className="card flush list">

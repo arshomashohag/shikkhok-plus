@@ -12,6 +12,9 @@ enum class BatchTab {
     /** The batch's classes. */
     CLASSES,
 
+    /** The batch's fees: the month's collection and its extra fees. */
+    FEES,
+
     /** The batch's exams, grouped by where they stand. */
     EXAMS,
 

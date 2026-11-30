@@ -165,19 +165,6 @@ sealed interface Destination {
         ): String = "batches/$id/roster?name=${java.net.URLEncoder.encode(name, "UTF-8")}"
     }
 
-    /** The add-a-student form, scoped to one class. */
-    data object AddStudent : Destination {
-        override val route: String = "batches/{batchId}/roster/add"
-
-        /**
-         * Build a concrete route for one class.
-         *
-         * @param id The batch to add into
-         * @return The route to navigate to
-         */
-        fun of(id: String): String = "batches/$id/roster/add"
-    }
-
     /**
      * One class's sessions, for attendance and the topic log.
      *
@@ -277,6 +264,44 @@ sealed interface Destination {
          * @return The route to navigate to
          */
         fun of(sessionId: String): String = "sessions/$sessionId/attendance"
+    }
+
+    /**
+     * One class (T-Class-M): record it, plan it, or read it, as the
+     * server's flags say. A real destination rather than an overlay on
+     * the batch screen, so Today, the calendar and a link all open it
+     * and it survives the process being recreated (audit P13).
+     *
+     * The date and the batch's name travel beside the ids because the
+     * class endpoint does not return the flags or the name; the date is
+     * a guess the screen checks.
+     */
+    data object BatchClass : Destination {
+        override val route: String = "batches/{batchId}/classes/{sessionId}?date={date}&name={batchName}"
+
+        /** The batch argument's name. */
+        const val ARG_BATCH: String = "batchId"
+
+        /** The class argument's name. */
+        const val ARG_SESSION: String = "sessionId"
+
+        /** The date argument's name. */
+        const val ARG_DATE: String = "date"
+
+        /** The batch name argument's name. */
+        const val ARG_NAME: String = "batchName"
+
+        /**
+         * Build a concrete route for one class.
+         *
+         * @param batchId The class's batch
+         * @param sessionId The class
+         * @param date Its date, `YYYY-MM-DD`, if known
+         * @param batchName The teacher's name for the batch, for the title
+         * @return The route to navigate to
+         */
+        fun of(batchId: String, sessionId: String, date: String? = null, batchName: String = ""): String =
+            "batches/$batchId/classes/$sessionId?date=${date.orEmpty()}&name=${queryEncode(batchName)}"
     }
 
     /** One class's exams. */
@@ -501,18 +526,33 @@ sealed interface Destination {
 
     /** One payment under review, or already decided (R2 to R4). */
     data object PaymentReview : Destination {
-        override val route: String = "verify/{submissionId}"
+        override val route: String = "verify/{submissionId}?act={act}"
 
         /** The payment argument's name. */
         const val ARG_ID: String = "submissionId"
 
         /**
+         * What to open on arrival (v2): `approve` the approval sheet,
+         * `change` “Change this decision?”. Optional; nothing is sent
+         * without the teacher's own tap.
+         */
+        const val ARG_ACT: String = "act"
+
+        /** Opens the approval sheet on arrival. */
+        const val ACT_APPROVE: String = "approve"
+
+        /** Asks “Change this decision?” on arrival. */
+        const val ACT_CHANGE: String = "change"
+
+        /**
          * Build a concrete route.
          *
          * @param submissionId The payment
+         * @param act [ACT_APPROVE], [ACT_CHANGE] or null
          * @return The route to navigate to
          */
-        fun of(submissionId: String): String = "verify/$submissionId"
+        fun of(submissionId: String, act: String? = null): String =
+            if (act == null) "verify/$submissionId" else "verify/$submissionId?act=$act"
     }
 
     /** The reader's own inbox: fee reminders from their teachers. */
@@ -577,9 +617,16 @@ sealed interface Destination {
         fun of(seat: String): String = "children/$seat/pay"
     }
 
-    /** Pay a fee (S3), optionally opened on one seat's fee. */
+    /**
+     * Pay a fee (S3), optionally opened on one seat's fee.
+     *
+     * **`me/fee-pay`, not `me/pay`** (audit P1). The concrete route this
+     * built with no seat was `me/pay`, exactly [MyPay]'s route, and
+     * Navigation prefers the exact match: a student's Pay opened the
+     * centre teacher's salary screen, whose endpoint refuses a student.
+     */
     data object Pay : Destination {
-        override val route: String = "me/pay?seat={seat}"
+        override val route: String = "me/fee-pay?seat={seat}"
 
         /** The optional seat argument's name. */
         const val ARG_SEAT: String = "seat"
@@ -591,7 +638,19 @@ sealed interface Destination {
          * @return The route to navigate to
          */
         fun of(enrollmentId: String? = null): String =
-            if (enrollmentId == null) "me/pay" else "me/pay?seat=$enrollmentId"
+            if (enrollmentId == null) "me/fee-pay" else "me/fee-pay?seat=$enrollmentId"
+    }
+
+    /**
+     * The family's Fees tab (v2: student "My batches · Fees · More",
+     * guardian "Children · Fees · More"): what is owed, one tap from home.
+     *
+     * Per seat: what is owed, payments waiting and not accepted, and
+     * "Pay ৳X" where the server lists the seat as payable. The route
+     * name is the web's (`/fees`).
+     */
+    data object FamilyFees : Destination {
+        override val route: String = "fees"
     }
 
     /** One of the student's batches (S2). */
@@ -1010,18 +1069,22 @@ sealed interface Destination {
 
     /** One assigned class: its roster's attendance and its topic. */
     data object MyClass : Destination {
-        override val route: String = "me/classes/{sessionId}"
+        override val route: String = "me/classes/{sessionId}?name={className}"
 
         /** The class argument's name. */
         const val ARG_SESSION: String = "sessionId"
+
+        /** The class name argument's name, for the app bar (CT-Class-M). */
+        const val ARG_NAME: String = "className"
 
         /**
          * Build a concrete route.
          *
          * @param sessionId The class
+         * @param name The class as the list named it, such as "রসায়ন · Batch C"
          * @return The route to navigate to
          */
-        fun of(sessionId: String): String = "me/classes/$sessionId"
+        fun of(sessionId: String, name: String = ""): String = "me/classes/$sessionId?name=${queryEncode(name)}"
     }
 
     /** The exams a centre asked me to mark. */

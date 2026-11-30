@@ -16,10 +16,15 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -57,7 +62,13 @@ const val TAG_BATCH_EDIT: String = "batch_edit"
 const val TAG_BATCH_INFO: String = "batch_info"
 
 /**
- * T7: one batch, with its students, classes, exams and notices as tabs.
+ * T7: one batch, with its students, classes, fees, exams and notices as
+ * tabs (T-Batch-*-M).
+ *
+ * **Five tabs that scroll rather than shrink**: a scrollable tab row whose
+ * labels may wrap, so "শিক্ষার্থী" at the largest text size is read in
+ * full rather than cut (audit P10), and a swipe between tabs as M3 tabs
+ * conventionally offer.
  *
  * @param batchName The batch's name, known before the header loads
  * @param header The batch summary, or null until read
@@ -67,11 +78,9 @@ const val TAG_BATCH_INFO: String = "batch_info"
  * @param onAdd Called by the add button, for the open tab
  * @param onSchedule Called to edit the batch's class days and time
  * @param onEdit Called to edit the batch's name, subjects and fee
- * @param onExtraFees Called to open the batch's exam and other fees, or
- *   null where the chip is not drawn
  * @param modifier The layout modifier
  * @param showAdd Whether to draw the add button for the open tab
- * @param content The open tab's contents
+ * @param content A tab's contents, for whichever tab is on screen
  */
 @Composable
 fun BatchDetailScreen(
@@ -83,11 +92,16 @@ fun BatchDetailScreen(
     onAdd: () -> Unit,
     onSchedule: () -> Unit,
     onEdit: () -> Unit = {},
-    onExtraFees: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    showAdd: Boolean = tab != BatchTab.NOTICES,
-    content: @Composable () -> Unit,
+    showAdd: Boolean = tab != BatchTab.NOTICES && tab != BatchTab.FEES,
+    content: @Composable (BatchTab) -> Unit,
 ) {
+    val pager = rememberPagerState(initialPage = tab.ordinal) { BatchTab.entries.size }
+    LaunchedEffect(tab) { if (pager.currentPage != tab.ordinal) pager.animateScrollToPage(tab.ordinal) }
+    LaunchedEffect(pager.settledPage) {
+        val settled = BatchTab.entries[pager.settledPage]
+        if (settled != tab) onSelect(settled)
+    }
     ListScreenScaffold(
         title = Numerals.freeText(header?.name ?: batchName),
         subtitle = header?.let { feeLine(it) },
@@ -103,24 +117,30 @@ fun BatchDetailScreen(
         },
         modifier = modifier,
         header = {
-            header?.let { InfoTags(it, onSchedule, onExtraFees) }
+            header?.let { InfoTags(it, onSchedule) }
             Tabs(tab, onSelect)
         },
     ) {
         Box(Modifier.fillMaxSize()) {
-            content()
+            HorizontalPager(pager, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top, key = { it }) { page ->
+                // Only the tab on screen draws its contents; a neighbour
+                // half-swiped in waits for the swipe to settle.
+                if (page == tab.ordinal) content(BatchTab.entries[page])
+            }
             // **No add button where the tab has its own** (T7): Notices
             // writes from its inline composer, and an empty roster's
             // "Add first student" is the one action on screen.
+            // The icon is drawn, not typed: "+  " glued to a label read
+            // as "plus" to TalkBack and split oddly in Bangla (audit).
             if (showAdd) ExtendedFloatingActionButton(
+                text = { Text(stringResource(addLabel(tab)), style = MaterialTheme.typography.titleSmall) },
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, Modifier.size(20.dp)) },
                 onClick = onAdd,
                 shape = MaterialTheme.shapes.large,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp).testTag(TAG_BATCH_FAB),
-            ) {
-                Text("+  " + stringResource(addLabel(tab)), style = MaterialTheme.typography.titleSmall)
-            }
+            )
         }
     }
 }
@@ -164,11 +184,10 @@ private fun ordinal(day: Int): String {
  *
  * @param header The batch summary
  * @param onSchedule Called to edit the class days and time
- * @param onExtraFees Called to open the exam and other fees, or null
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InfoTags(header: BatchHeader, onSchedule: () -> Unit, onExtraFees: (() -> Unit)?) {
+private fun InfoTags(header: BatchHeader, onSchedule: () -> Unit) {
     // **One icon in the bar** (T7): the schedule is edited from its own
     // chip, so the bar keeps only Edit. With no class days yet the chip
     // reads "Schedule", so the way in never disappears.
@@ -181,8 +200,10 @@ private fun InfoTags(header: BatchHeader, onSchedule: () -> Unit, onExtraFees: (
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        // A 48dp target around the 28dp chip (audit P8).
         Row(
             Modifier
+                .minimumInteractiveComponentSize()
                 .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .clickable(onClickLabel = stringResource(R.string.batch_schedule), onClick = onSchedule)
@@ -206,21 +227,6 @@ private fun InfoTags(header: BatchHeader, onSchedule: () -> Unit, onExtraFees: (
                 modifier = Modifier.size(14.dp),
             )
         }
-        onExtraFees?.let { open ->
-            Text(
-                stringResource(R.string.extra_fees_open),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier =
-                    Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .clickable(onClick = open)
-                        .heightIn(min = 28.dp)
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                        .testTag(TAG_BATCH_EXTRA_FEES),
-            )
-        }
         header.subjects.filter { it.isNotBlank() }.forEach { tag ->
             Text(
                 Numerals.freeText(tag),
@@ -238,15 +244,16 @@ private fun InfoTags(header: BatchHeader, onSchedule: () -> Unit, onExtraFees: (
 }
 
 /**
- * The four tabs, with the open one underlined in the primary colour.
+ * The five tabs, with the open one underlined in the primary colour.
  *
  * @param tab The open tab
  * @param onSelect Called with a tab
  */
 @Composable
 private fun Tabs(tab: BatchTab, onSelect: (BatchTab) -> Unit) {
-    TabRow(
+    ScrollableTabRow(
         selectedTabIndex = tab.ordinal,
+        edgePadding = 0.dp,
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.primary,
         indicator = { positions ->
@@ -265,14 +272,13 @@ private fun Tabs(tab: BatchTab, onSelect: (BatchTab) -> Unit) {
                 unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.heightIn(min = 48.dp).testTag(TAG_BATCH_TAB),
             ) {
-                // One line, with the board's narrow side padding: four
-                // tabs share a phone's width, and M3's default padding
-                // wrapped "Students" onto two lines.
+                // **May wrap, never cut**: the row scrolls, so a long
+                // label at a large text size takes its room (audit P10).
                 Text(
                     stringResource(tabLabel(each)),
                     style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    softWrap = false,
+                    maxLines = 2,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
                 )
             }
@@ -290,6 +296,7 @@ private fun tabLabel(tab: BatchTab): Int =
     when (tab) {
         BatchTab.STUDENTS -> R.string.batch_tab_students
         BatchTab.CLASSES -> R.string.batch_tab_classes
+        BatchTab.FEES -> R.string.batch_tab_fees
         BatchTab.EXAMS -> R.string.batch_tab_exams
         BatchTab.NOTICES -> R.string.batch_tab_notices
     }
@@ -304,6 +311,7 @@ private fun addLabel(tab: BatchTab): Int =
     when (tab) {
         BatchTab.STUDENTS -> R.string.batch_add_student
         BatchTab.CLASSES -> R.string.batch_add_class
+        BatchTab.FEES -> R.string.batch_fees_raise
         BatchTab.EXAMS -> R.string.batch_new_exam
         BatchTab.NOTICES -> R.string.batch_write_notice
     }

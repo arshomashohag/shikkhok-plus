@@ -55,6 +55,22 @@ class ClassSubjects(private val records: RecordRepository) {
         (records.subjects(batchId) as? AuthResult.Ok)?.value.orEmpty()
 
     /**
+     * The last topic logged in this batch before this class, for "Continue:
+     * ..." -- the record sheet's suggestion, on the class screen. The
+     * server's classes and topics, picked by their own date and time.
+     *
+     * @param batchId The batch
+     * @param sessionId The class being recorded, which is never its own suggestion
+     * @return The topic, or null when there is none or it cannot be read
+     */
+    suspend fun lastTopic(batchId: String, sessionId: String): String? =
+        (records.sessions(batchId) as? AuthResult.Ok)
+            ?.value
+            ?.filter { it.sessionId != sessionId && it.topicLogged && !it.topic.isNullOrBlank() }
+            ?.maxByOrNull { "${it.date}T${it.startTime}" }
+            ?.topic
+
+    /**
      * Set the chosen subject, if it differs from the class's own.
      *
      * @param sessionId The class

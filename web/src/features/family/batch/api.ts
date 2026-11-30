@@ -31,6 +31,21 @@ export const readProgress = (reader: Reader, seat: string, signal?: AbortSignal)
     { signal },
   )
 
+/** The seat's dashboard (attendance, exams, fee months), for Progress's attendance. */
+export const readFamilyDashboard = (
+  reader: Reader,
+  seat: string,
+  range: '6m' | 'year' | 'all',
+  signal?: AbortSignal,
+) =>
+  request<Schemas['DashboardResponse']>(
+    'GET',
+    reader === 'me'
+      ? `/v1/me/enrollments/${enc(seat)}/dashboard`
+      : `/v1/children/${enc(seat)}/dashboard`,
+    { signal, query: { range } },
+  )
+
 /** The guardian's "latest run" sentence. There is no student endpoint for it. */
 export const readProgressSummary = (seat: string, signal?: AbortSignal) =>
   request<Schemas['ProgressSummaryResponse'] | null>(

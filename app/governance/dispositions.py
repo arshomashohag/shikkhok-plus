@@ -815,7 +815,25 @@ DISPOSITIONS: Final[dict[str, TableGovernance]] = {
             "with the reason they chose and an optional short note. It "
             "goes when that reader deletes their account, and a complaint "
             "about a review or a reply also goes when that review goes, "
-            "whoever's deletion removes it."
+            "whoever's deletion removes it. A complaint filed without an "
+            "account names nobody: it holds the page, the reason and the "
+            "note only, with no address, device or account, and is kept "
+            "as the record of what moderation was asked to look at."
+        ),
+    ),
+    # [0055] The one personal field a guest's report can carry, kept apart
+    # so it can live shorter than the report it belongs to.
+    "hub_report_guest_contact": TableGovernance(
+        disposition=Disposition.HARD_DELETE,
+        retention=RetentionClass.DAYS_90,
+        basis=(
+            "A phone number or an email address that someone reporting a "
+            "public hub page without an account chose to leave, so the "
+            "platform can reach them about that report. Never shown to "
+            "platform administrators, who see only that a contact was "
+            "given. It is deleted when the report is decided, 90 days after "
+            "it was given in any case, and when an account with the same "
+            "number or address is deleted."
         ),
     ),
     "hub_page_view": TableGovernance(

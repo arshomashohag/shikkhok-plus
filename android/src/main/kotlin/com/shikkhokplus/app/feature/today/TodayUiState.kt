@@ -1,6 +1,7 @@
 package com.shikkhokplus.app.feature.today
 
 import com.shikkhokplus.app.core.model.Money
+import com.shikkhokplus.app.feature.dues.DuesSummary
 import com.shikkhokplus.app.feature.verify.ReviewCard
 
 /** Where a class stands today, as the server says. */
@@ -47,6 +48,7 @@ data class OwedSummary(
  * @property startsInMinutes Minutes until it starts, by the server's clock
  * @property examId An exam this batch sits today
  * @property examTitle That exam's title
+ * @property endTime `HH:MM`, where set
  */
 data class ClassRow(
     val sessionId: String,
@@ -61,6 +63,7 @@ data class ClassRow(
     val startsInMinutes: Int?,
     val examId: String?,
     val examTitle: String?,
+    val endTime: String? = null,
 )
 
 /** Everything T1 renders. */
@@ -87,6 +90,9 @@ sealed interface TodayUiState {
      * @property toVerify The first few of them
      * @property offline True when this is the day read earlier in the
      *   session, shown because the latest read could not reach the server
+     * @property dues The dues summary read beside the day, for the
+     *   outstanding card's late, 1-30 days and "not late yet" bar; null
+     *   when it could not be read, and the card then shows the total alone
      */
     data class Loaded(
         val date: String,
@@ -95,6 +101,7 @@ sealed interface TodayUiState {
         val toVerifyCount: Int,
         val toVerify: List<ReviewCard>,
         val offline: Boolean = false,
+        val dues: DuesSummary? = null,
     ) : TodayUiState
 
     /**

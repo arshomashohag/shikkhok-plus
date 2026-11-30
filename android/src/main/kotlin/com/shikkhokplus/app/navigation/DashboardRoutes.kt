@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.navigation
 
+import com.shikkhokplus.app.feature.fees.ui.SeatTab
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -16,6 +17,7 @@ import com.shikkhokplus.app.feature.dashboard.DashboardViewModel
 import com.shikkhokplus.app.feature.dashboard.ui.DashboardActions
 import com.shikkhokplus.app.feature.dashboard.ui.DashboardScreen
 import com.shikkhokplus.app.feature.fees.FeeReader
+import com.shikkhokplus.app.feature.marks.MarksheetReader
 import io.ktor.client.HttpClient
 
 /**
@@ -57,6 +59,11 @@ internal fun NavGraphBuilder.dashboardRoutes(
                 ?: DashboardReader.STUDENT
         val child = args?.getString(Destination.Dashboard.ARG_CHILD).orEmpty()
         val batch = args?.getString(Destination.Dashboard.ARG_BATCH).orEmpty()
+        // A teacher's progress is the seat screen's Progress tab (v2).
+        if (reader == DashboardReader.TEACHER) {
+            TeacherSeatRoute(seat, child, batch, SeatTab.PROGRESS, client, navController)
+            return@composable
+        }
         val model: DashboardViewModel =
             viewModel(key = "dashboard-${reader.name}-$seat") { DashboardViewModel(HttpDashboardRepository(client)) }
         val state by model.state.collectAsState()
@@ -88,10 +95,26 @@ internal fun NavGraphBuilder.dashboardRoutes(
                     },
                     onRetry = model::retry,
                     onBack = { navController.popBackStack() },
+                    // Progress is one screen (v2): its exam rows open the
+                    // marksheet, for the readers who have one.
+                    onExam =
+                        marksheetReaderOf(reader)?.let { marksheet ->
+                            { examId: String ->
+                                val shown = (state as? DashboardUiState.Loaded)?.seat ?: seat
+                                navController.navigate(Destination.Marksheet.of(examId, shown, marksheet.name))
+                            }
+                        },
                 ),
         )
     }
 }
+
+private fun marksheetReaderOf(reader: DashboardReader): MarksheetReader? =
+    when (reader) {
+        DashboardReader.TEACHER -> null
+        DashboardReader.STUDENT -> MarksheetReader.SELF
+        DashboardReader.GUARDIAN -> MarksheetReader.CHILD
+    }
 
 private fun feeReaderOf(reader: DashboardReader): FeeReader =
     when (reader) {

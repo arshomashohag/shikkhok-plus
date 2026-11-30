@@ -164,6 +164,30 @@ export function requestOf(
   }
 }
 
+/** What the form still needs before it can be sent, in the order it is filled. */
+export type Missing = 'transaction_id' | 'from_account' | 'amount' | 'paid_on' | 'seats'
+
+/**
+ * Everything the form still lacks, so "Send for checking" can say why it
+ * is not ready rather than sitting greyed out [v2]. Format only: an
+ * amount that does not parse is missing; whether it is the right amount
+ * is the teacher's to judge.
+ */
+export function missingFor(
+  selected: readonly string[],
+  choice: PayChoice,
+  form: PayForm,
+): Missing[] {
+  const kind = choice.kind === 'method' ? choice.method.kind : null
+  const out: Missing[] = []
+  if (selected.length === 0) out.push('seats')
+  if (kind === 'mobile' && form.transactionId.trim() === '') out.push('transaction_id')
+  if (kind === 'bank' && form.fromAccount.trim() === '') out.push('from_account')
+  if (Money.fromTyped(form.amount) === null) out.push('amount')
+  if (form.paidOn.trim() === '') out.push('paid_on')
+  return out
+}
+
 export interface PaymentAttempt {
   /** The request without its key, to tell whether a retry is the same payment. */
   payment: string

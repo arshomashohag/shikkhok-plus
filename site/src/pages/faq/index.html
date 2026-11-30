@@ -6,11 +6,21 @@
 -->
 <div class="wrap page-head">
   <h1>Questions and answers</h1>
-  <p class="intro">Short, straight answers. If yours is not here, <a href="/#contact">write to us</a>.</p>
+  <p class="intro">Short, straight answers, grouped by who is asking. If yours is not here, <a href="/#contact">write to us</a> in Bangla or English.</p>
 </div>
 
-<section class="faq" aria-label="Questions">
-  <div class="wrap faq-list">
+<div class="wrap faq">
+  <nav class="jump" aria-label="Jump to a group">
+    <a href="#g-start">Getting started</a>
+    <a href="#g-teach">Tutors and centres</a>
+    <a href="#g-fam">Students and guardians</a>
+    <a href="#g-hub">Find a tutor</a>
+    <a href="#g-priv">Privacy and your account</a>
+  </nav>
+  <div class="faq-groups">
+  <section id="g-start" class="faq-group" aria-labelledby="g-start-title">
+    <h2 id="g-start-title">Getting started</h2>
+    <div class="card faq-list">
 
     <details id="cost">
       <summary>Is ShikkhokPlus free?</summary>
@@ -41,11 +51,27 @@
       </div>
     </details>
 
-    <details id="added">
-      <summary>My teacher added me. What do I do?</summary>
+    <details id="android-web">
+      <summary>Should I use the Android app or the web app?</summary>
       <div class="answer">
-        <p>Sign in with the phone number your teacher used. The app shows that you have already been added, with your name filled in as your teacher typed it — you can correct it. Then accept the invitation.</p>
-        <p>Being added never gives anyone access by itself: nothing is shared until you accept. If you decline, the teacher sees that you declined, which often just means they typed a wrong number.</p>
+        <p>Either, or both: they use the same account and show the same records. The Android app is made for the classroom and copes with a dropped connection while you take attendance. The web app runs in any modern browser on a computer or phone, can be installed from the address bar to open in its own window, and suits a bigger screen for timetables, dues and payroll.</p>
+        <p>The web app mirrors the Android app screen by screen. Where a feature reaches one before the other, the app says so plainly rather than showing a half-built screen.</p>
+      </div>
+    </details>
+
+    </div>
+  </section>
+
+  <section id="g-teach" class="faq-group" aria-labelledby="g-teach-title">
+    <h2 id="g-teach-title">Tutors and centres</h2>
+    <div class="card faq-list">
+
+    <details id="payments">
+      <summary>How do fee payments work? Does ShikkhokPlus handle money?</summary>
+      <div class="answer">
+        <p>No — ShikkhokPlus never holds, moves or takes a share of any money. Families pay the teacher or centre directly, by bKash, Nagad, Rocket, a bank transfer or cash.</p>
+        <p>A student or guardian then reports the payment in the app with the amount and transaction ID. The teacher checks it against their own account and approves it, approves part of it, or rejects it with a note. Until then it shows as being verified, and once decided the dues update for both sides. If a payment is rejected the fee stays owed, and the family can see the teacher's note and send it again.</p>
+        <p>Teachers add the numbers or accounts they accept payment on, so families know where to pay, and can record cash they were handed.</p>
       </div>
     </details>
 
@@ -72,39 +98,27 @@
       </div>
     </details>
 
-    <details id="payments">
-      <summary>How do fee payments work? Does ShikkhokPlus handle money?</summary>
-      <div class="answer">
-        <p>No — ShikkhokPlus never holds, moves or takes a share of any money. Families pay the teacher or centre directly, by bKash, Nagad, Rocket, a bank transfer or cash.</p>
-        <p>A student or guardian then reports the payment in the app with the amount and transaction ID. The teacher checks it against their own account and approves it, approves part of it, or rejects it with a note. Until then it shows as being verified, and once decided the dues update for both sides. If a payment is rejected the fee stays owed, and the family can see the teacher's note and send it again.</p>
-        <p>Teachers add the numbers or accounts they accept payment on, so families know where to pay, and can record cash they were handed.</p>
-      </div>
-    </details>
-
-    <details id="android-web">
-      <summary>Should I use the Android app or the web app?</summary>
-      <div class="answer">
-        <p>Either, or both: they use the same account and show the same records. The Android app is made for the classroom and copes with a dropped connection while you take attendance. The web app runs in any modern browser on a computer or phone, can be installed from the address bar to open in its own window, and suits a bigger screen for timetables, dues and payroll.</p>
-        <p>The web app mirrors the Android app screen by screen. Where a feature reaches one before the other, the app says so plainly rather than showing a half-built screen.</p>
-      </div>
-    </details>
-
     <details id="offline">
       <summary>Does it work without internet?</summary>
       <div class="answer">
-        <p>Partly, and it always tells you which.</p>
-        <ul>
-          <li><strong>Android:</strong> attendance and class topics you record without a connection are kept on the phone, clearly marked as not yet sent, and sent by themselves when you are back online. Screens you loaded earlier stay readable.</li>
-          <li><strong>Everything else needs a connection</strong> — approving or sending a payment, marks, fees and account changes. If a change cannot be sent, the app says so and offers to try again; it never pretends it was saved.</li>
-          <li><strong>Web app:</strong> it opens without a connection and says that it needs one. It does not keep your records in the browser, so nothing about a child is left behind on a shared computer.</li>
-        </ul>
+        <p>On Android, attendance and class topics are kept on your phone if the connection drops, and send when you're back online. Fees and everything else need a connection.</p>
+        <p>What is waiting to be sent is clearly marked as not yet sent. If a change cannot be sent, the app says so and offers to try again; it never pretends it was saved.</p>
+        <p>The web app opens without a connection and says that it needs one. It does not keep your records in the browser, so nothing about a child is left behind on a shared computer.</p>
       </div>
     </details>
 
-    <details id="languages">
-      <summary>Which languages does it support?</summary>
+    </div>
+  </section>
+
+  <section id="g-fam" class="faq-group" aria-labelledby="g-fam-title">
+    <h2 id="g-fam-title">Students and guardians</h2>
+    <div class="card faq-list">
+
+    <details id="added">
+      <summary>My teacher added me. What do I do?</summary>
       <div class="answer">
-        <p>Bangla and English, throughout. The Android app follows your phone's language; the web app has a language choice in Settings. Names, topics and notes can be written in either language.</p>
+        <p>Sign in with the phone number your teacher used. The app shows that you have already been added, with your name filled in as your teacher typed it — you can correct it. Then accept the invitation.</p>
+        <p>Being added never gives anyone access by itself: nothing is shared until you accept. If you decline, the teacher sees that you declined, which often just means they typed a wrong number.</p>
       </div>
     </details>
 
@@ -115,6 +129,65 @@
         <p>A teacher <strong>cannot</strong> see a student's own profile, a guardian's details, or anything a student or guardian writes about themselves. That separation is enforced by the database itself, not by a setting someone could forget. Where join requests are offered, the one exception is a request a guardian chooses to send to a teacher or centre: they see what it says, and the guardian's phone number or email address only if the guardian chose to share it. Our application, not the database, keeps that exception to them. There is no administrator view of student data either.</p>
       </div>
     </details>
+
+    <details id="one-account">
+      <summary>Can I teach and also follow my own child with one account?</summary>
+      <div class="answer">
+        <p>Yes. One account can be a tutor with their own batches, a teacher or manager at one or more centres, and a guardian, all at once. Switch between them inside the app; each shows only what that role should see.</p>
+      </div>
+    </details>
+
+    </div>
+  </section>
+
+  <section id="g-hub" class="faq-group" aria-labelledby="g-hub-title">
+    <h2 id="g-hub-title">Find a tutor</h2>
+    <div class="card faq-list">
+
+    <details id="ask-to-join">
+      <summary>What happens when I tap Ask to join?</summary>
+      <div class="answer">
+        <p>You sign in to ShikkhokPlus, or create a free account, then tell the teacher who the seat is for: the student's name, their class and a message if you like. The teacher sees only that, plus your phone number or email address if you choose to share it, and replies in the app.</p>
+        <p>Searching and reading tutors' and batches' pages needs no account.</p>
+      </div>
+    </details>
+
+    <details id="interest">
+      <summary>What does I'm interested share?</summary>
+      <div class="answer">
+        <p>Only the phone number on your account, for that one batch, so the teacher can call you about a seat. No student is named. You sign in first.</p>
+      </div>
+    </details>
+
+    <details id="list-batches">
+      <summary>How do I list my batches?</summary>
+      <div class="answer">
+        <p>In the app, open More → Hub listing, write your page, choose which batches to show and publish. Photos are checked before they appear and never show a student.</p>
+        <p>A coaching centre can show its street address on its page; a tutor shows only their area. Teachers at a centre are named only when they agree to it.</p>
+      </div>
+    </details>
+
+    <details id="reviews">
+      <summary>How do reviews work, and why can't I see a rating?</summary>
+      <div class="answer">
+        <p>Reviews of a batch come only from verified guardians of its students, are checked before they appear, and never show a name: each is signed only with how long the child has been enrolled and the month.</p>
+        <p>A batch shows its rating once it has 3 published reviews. Below that, every batch reads the same, whatever its count.</p>
+      </div>
+    </details>
+
+    <details id="near-me">
+      <summary>Is my location stored when I search near me?</summary>
+      <div class="answer">
+        <p>No. Your location is rounded to about a kilometre on your device before it is sent, and it is never stored. A teacher's pin on the map is an area they chose, never an address.</p>
+      </div>
+    </details>
+
+    </div>
+  </section>
+
+  <section id="g-priv" class="faq-group" aria-labelledby="g-priv-title">
+    <h2 id="g-priv-title">Privacy and your account</h2>
+    <div class="card faq-list">
 
     <details id="security">
       <summary>How is our data kept safe?</summary>
@@ -137,10 +210,10 @@
       </div>
     </details>
 
-    <details id="one-account">
-      <summary>Can I teach and also follow my own child with one account?</summary>
+    <details id="languages">
+      <summary>Which languages does it support?</summary>
       <div class="answer">
-        <p>Yes. One account can be a tutor with their own batches, a teacher or manager at one or more centres, and a guardian, all at once. Switch between them inside the app; each shows only what that role should see.</p>
+        <p>Bangla and English, throughout. The Android app follows your phone's language; the web app has a language choice in Settings. Names, topics and notes can be written in either language.</p>
       </div>
     </details>
 
@@ -151,5 +224,15 @@
       </div>
     </details>
 
+    </div>
+  </section>
+
+  <section class="card get-card faq-stuck" aria-labelledby="stuck-title">
+    <div>
+      <h2 id="stuck-title">Still stuck?</h2>
+      <p>Signed in, ask in More → Help centre and the reply appears there. Otherwise, email us — we reply in Bangla or English.</p>
+    </div>
+    <a class="btn btn-tonal btn-lg" href="mailto:{{CONTACT_EMAIL}}">Email us</a>
+  </section>
   </div>
-</section>
+</div>

@@ -7,6 +7,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearTokens, readTokens } from '../../api/tokens'
 import { translate, translateMessage } from '../../i18n/i18n'
+import { render } from '@testing-library/react'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
+import { I18nProvider } from '../../i18n/i18n'
+import { SessionProvider } from '../../session/session'
 import { json, renderScreen } from '../../test/render'
 import { PasswordCode } from './PasswordCode'
 
@@ -59,14 +63,14 @@ async function toChooseStep() {
   await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
   // The same words whether or not the number has an account [D-33].
   expect(await screen.findByText(/If this number has an account/)).toBeInTheDocument()
-  await userEvent.type(screen.getByLabelText('Enter the code'), '123456')
+  await userEvent.type(screen.getByLabelText('6-digit code'), '123456')
   return screen.findByLabelText('New password')
 }
 
 async function choose(password: string, confirm = password) {
   await userEvent.type(screen.getByLabelText('New password'), password)
   await userEvent.type(screen.getByLabelText('Type the password again'), confirm)
-  await userEvent.click(screen.getByRole('button', { name: 'Save password and log in' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save password and sign in' }))
 }
 
 it('starts empty with its Phone | Email toggle, whatever route state arrives [FR10.1]', () => {
@@ -75,8 +79,11 @@ it('starts empty with its Phone | Email toggle, whatever route state arrives [FR
     pathname: '/signin/code',
     state: { kind: 'email', typed: 'rina@example.com' },
   })
-  expect(screen.getByRole('group', { name: 'Log in with' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Phone' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('group', { name: 'Sign in with' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Mobile number' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   expect(screen.getByLabelText('Mobile number')).toHaveValue('')
 })
 
@@ -109,7 +116,7 @@ it('works the same with an email address', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
   expect(await screen.findByText(/If this address has an account/)).toBeInTheDocument()
   expect(screen.getByText('rina@example.com')).toBeInTheDocument()
-  await userEvent.type(screen.getByLabelText('Enter the code'), '123456')
+  await userEvent.type(screen.getByLabelText('6-digit code'), '123456')
   await screen.findByLabelText('New password')
   await choose('a new long password')
   await waitFor(() => expect(readTokens()?.access).toBe('A'))
@@ -168,7 +175,7 @@ it('asks for the authenticator code too when verify says two-step is on', async 
   expect(readTokens()).toBeNull()
 
   await userEvent.type(screen.getByLabelText('Authenticator code'), '654321')
-  await userEvent.click(screen.getByRole('button', { name: 'Save password and log in' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save password and sign in' }))
   await waitFor(() => expect(readTokens()?.access).toBe('A'))
   expect(bodyOf('/v1/auth/password/setup', 1)).toEqual({
     token: 'SETUP-1',
@@ -221,7 +228,7 @@ describe('the Replace step from the code flow', () => {
     renderScreen(<PasswordCode />)
     await userEvent.type(screen.getByLabelText('Mobile number'), '01711234567')
     await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
-    await userEvent.type(await screen.findByLabelText('Enter the code'), '123456')
+    await userEvent.type(await screen.findByLabelText('6-digit code'), '123456')
     return screen.findByTestId('replace-username')
   }
 
@@ -235,7 +242,7 @@ describe('the Replace step from the code flow', () => {
     )
     expect(document.body.textContent).not.toContain('someone_else_entirely')
     expect(document.activeElement).toBe(screen.getByLabelText('Username'))
-    expect(screen.queryByLabelText('Enter the code')).toBeNull()
+    expect(screen.queryByLabelText('6-digit code')).toBeNull()
   })
 
   it('retries with the same code and the replacement, then chooses a password', async () => {
@@ -259,7 +266,7 @@ describe('the Replace step from the code flow', () => {
     await toReplace()
     await userEvent.type(screen.getByLabelText('Username'), 'rahim_math')
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    const code = await screen.findByLabelText('Enter the code')
+    const code = await screen.findByLabelText('6-digit code')
     expect(code).toHaveValue('')
     expect(screen.getByRole('alert')).toHaveTextContent(
       translateMessage('en', 'auth.otp.no_tries_left'),
@@ -275,8 +282,53 @@ it('a wrong code says so and stays on the code step', async () => {
   renderScreen(<PasswordCode />)
   await userEvent.type(screen.getByLabelText('Mobile number'), '01711234567')
   await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
-  await userEvent.type(await screen.findByLabelText('Enter the code'), '000000')
+  await userEvent.type(await screen.findByLabelText('6-digit code'), '000000')
   expect(await screen.findByRole('alert')).toHaveTextContent('This code has expired')
-  expect(screen.getByLabelText('Enter the code')).toHaveValue('')
+  expect(screen.getByLabelText('6-digit code')).toHaveValue('')
   expect(called('/v1/auth/password/setup')).toHaveLength(0)
+})
+
+it('keeps its step in the address, so Back returns to the number with the code forgotten', async () => {
+  serve(() => json(200, TOKENS))
+  function Probe() {
+    const navigate = useNavigate()
+    const { search } = useLocation()
+    return (
+      <>
+        <span data-testid="search">{search}</span>
+        <button type="button" onClick={() => void navigate(-1)}>
+          browser-back
+        </button>
+      </>
+    )
+  }
+  render(
+    <I18nProvider lang="en">
+      <SessionProvider>
+        <MemoryRouter initialEntries={['/signin/code']}>
+          <PasswordCode />
+          <Probe />
+        </MemoryRouter>
+      </SessionProvider>
+    </I18nProvider>,
+  )
+  expect(screen.getByText('Sign in with a code · Step 1 of 3')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Mobile number'), '01711234567')
+  await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  await screen.findByLabelText('6-digit code')
+  expect(screen.getByTestId('search')).toHaveTextContent('?step=code')
+  expect(screen.getByTestId('search')).not.toHaveTextContent('0171')
+  await userEvent.click(screen.getByRole('button', { name: 'browser-back' }))
+  expect(await screen.findByLabelText('Mobile number')).toBeInTheDocument()
+  expect(screen.queryByLabelText('6-digit code')).toBeNull()
+})
+
+it('never says whether an account exists, before or after Send code', async () => {
+  serve(() => json(200, TOKENS))
+  renderScreen(<PasswordCode />)
+  expect(screen.getByText(/we never say whether an account exists/)).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Mobile number'), '01711234567')
+  await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  expect(await screen.findByText(/If this number has an account/)).toBeInTheDocument()
+  expect(screen.getByLabelText('6-digit code')).toHaveAttribute('autocomplete', 'one-time-code')
 })

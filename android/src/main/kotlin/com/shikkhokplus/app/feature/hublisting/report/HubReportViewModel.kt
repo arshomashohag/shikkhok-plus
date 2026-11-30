@@ -72,6 +72,9 @@ enum class ReportReason(val wire: String) {
     /** It is misleading. */
     MISLEADING("misleading"),
 
+    /** It is spam or advertising (added with guest reports, 0055). */
+    SPAM("spam"),
+
     /** Something else. */
     OTHER("other"),
 }

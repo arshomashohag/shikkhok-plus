@@ -14,11 +14,11 @@ export const moneyRoutes: TeacherRoute[] = [
   },
   {
     path: '/seats/:enrollmentId/fees',
-    element: lazyScreen(() => import('./SeatFees'), 'SeatFees'),
+    element: lazyScreen(() => import('./Seat'), 'SeatFees'),
   },
   {
     path: '/seats/:enrollmentId/progress',
-    element: lazyScreen(() => import('./SeatProgress'), 'SeatProgress'),
+    element: lazyScreen(() => import('./Seat'), 'SeatProgress'),
   },
   {
     path: '/payment-methods',

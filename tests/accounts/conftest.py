@@ -1,4 +1,4 @@
-"""Fixtures for D1's signup, lookup and decision suites.
+"""Fixtures for D1's signup and decision suites.
 
 The client fixture matches the one U4 built for ``GET /v1/me``: a real
 application against the **restricted** engine, so every assertion here

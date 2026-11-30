@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -145,10 +148,11 @@ fun GuardianHomeScreen(
 ) {
     val loaded = state as? GuardianUiState.Loaded
     ScreenScaffold(
-        // **Pinned, with no title** (G1): the switcher and the shown
-        // child stay put while the page scrolls, so whose figures these
-        // are never scrolls out of sight. The other states keep the title.
-        title = if (loaded != null) "" else stringResource(R.string.guardian_home_title),
+        // **"Children", in every state** (v2, audit P14): the bar is the
+        // screen's title for TalkBack, and an empty one left the home with
+        // no heading at all. The switcher and the shown child are pinned
+        // under it, so whose figures these are never scrolls out of sight.
+        title = stringResource(R.string.nav_children),
         modifier = modifier,
         bottomBar = bottomBar,
         actions = barActions,
@@ -295,6 +299,7 @@ private fun Switcher(state: GuardianUiState.Loaded, onSelect: (Int) -> Unit) {
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(30.dp))
             .padding(4.dp)
+            .selectableGroup()
             .testTag(TAG_GUARDIAN_SWITCHER),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -308,7 +313,9 @@ private fun Switcher(state: GuardianUiState.Loaded, onSelect: (Int) -> Unit) {
                         if (on) MaterialTheme.colorScheme.primary else Color.Transparent,
                         RoundedCornerShape(26.dp),
                     )
-                    .clickable { onSelect(index) }
+                    // A real tab for TalkBack: which child is shown is
+                    // announced as selected, not only drawn filled.
+                    .selectable(selected = on, role = Role.Tab) { onSelect(index) }
                     .testTag(TAG_GUARDIAN_CHIP),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,

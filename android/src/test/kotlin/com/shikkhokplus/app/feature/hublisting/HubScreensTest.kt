@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.feature.hublisting
 
+import com.shikkhokplus.app.feature.hublisting.ui.TAG_HUB_PUBLISH_REASON
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -91,7 +92,8 @@ class HubScreensTest {
             )
         }
 
-        compose.onNodeWithTag(TAG_HUB_PUBLISH).performScrollTo().assertIsEnabled().performClick()
+        // Publish is docked (v2), so it is on screen without scrolling.
+        compose.onNodeWithTag(TAG_HUB_PUBLISH).assertIsEnabled().performClick()
         compose.mainClock.advanceTimeBy(SHEET_SETTLE_MILLIS)
         compose.onNodeWithTag(TAG_HUB_CONFIRM_PUBLISH).assertIsNotEnabled()
         compose.onNodeWithTag(TAG_HUB_AGREE).tap()
@@ -106,7 +108,8 @@ class HubScreensTest {
         compose.setContent {
             HubListingScreen(listingState(owner(publishable = false)), HubListingActions())
         }
-        compose.onNodeWithTag(TAG_HUB_PUBLISH).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(TAG_HUB_PUBLISH).assertIsNotEnabled()
+        compose.onNodeWithTag(TAG_HUB_PUBLISH_REASON).assertExists()
     }
 
     @Test
@@ -182,7 +185,7 @@ class HubScreensTest {
         compose.setContent {
             HubListingScreen(listingState(owner(status = "published", publishable = true)), HubListingActions())
         }
-        compose.onNodeWithTag(TAG_HUB_UNPUBLISH).performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag(TAG_HUB_UNPUBLISH).assertIsEnabled()
         compose.onNodeWithTag(TAG_HUB_PUBLISH).assertDoesNotExist()
     }
 

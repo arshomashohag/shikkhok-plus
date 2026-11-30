@@ -245,3 +245,158 @@ button.calendar-day {
 .conflict-cols .card {
   border: 1px solid var(--outline-variant);
 }
+
+/*
+ * Record class, redesign v2: everyone starts Present and the teacher taps
+ * the exceptions. Each seat has a P and an A button, at least 44 px, named
+ * "Present, <student>" and "Absent, <student>"; the pressed one is filled.
+ * The counter and Save stay docked at the bottom while the roster scrolls.
+ */
+.att-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 60px;
+  padding: var(--s2) var(--s3) var(--s2) var(--s4);
+  border-top: 1px solid var(--outline-variant);
+}
+.attendance-list > .att-row:first-child {
+  border-top: 0;
+}
+.att-row .grow {
+  flex: 1;
+  min-width: 0;
+}
+.att-row .seat-name {
+  display: block;
+}
+.att-word.absent {
+  color: var(--on-error-container);
+  font-weight: 600;
+}
+.att-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 0.875rem;
+}
+.att {
+  flex: none;
+  display: inline-flex;
+  gap: var(--s1);
+}
+.att button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--outline);
+  border-radius: var(--r-field);
+  background: var(--surface);
+  color: var(--on-surface);
+  font-weight: 700;
+  cursor: pointer;
+}
+.att button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.att .att-p[aria-pressed='true'] {
+  border-color: var(--on-paid-container);
+  background: var(--on-paid-container);
+  color: var(--paid-container);
+}
+.att .att-a[aria-pressed='true'] {
+  border-color: var(--error);
+  background: var(--error);
+  color: var(--on-overdue-fill);
+}
+.att-row:has(.att-a[aria-pressed='true']) {
+  background: var(--error-container);
+}
+@media (max-width: 399px) {
+  .att-avatar {
+    display: none;
+  }
+  .att-row {
+    padding-left: var(--s3);
+  }
+}
+.keys-hint {
+  display: none;
+}
+@media (min-width: 900px) {
+  .keys-hint {
+    display: block;
+  }
+}
+.note-toggle {
+  margin-top: var(--s2);
+}
+.save-dock {
+  z-index: 5;
+}
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s4);
+  margin-bottom: var(--s2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tally-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.tally .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.tally-item.present .dot {
+  background: var(--on-paid-container);
+}
+.tally-item.absent .dot {
+  background: var(--error);
+}
+.read-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+}
+.att-read .seat-pill b {
+  font-weight: 800;
+}
+
+/* The class's overflow menu: Move, Cancel (red), Close. */
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(-1 * var(--s4));
+}
+.menu-item {
+  min-height: 52px;
+  padding: 0 var(--s4);
+  border: 0;
+  border-top: 1px solid var(--outline-variant);
+  background: transparent;
+  color: var(--on-surface);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item:hover {
+  background: var(--surface-container);
+}
+.menu-item.danger {
+  color: var(--error);
+}
+.upcoming-row {
+  flex-wrap: wrap;
+}
+.upcoming-row .row-actions {
+  display: flex;
+  gap: var(--s2);
+}

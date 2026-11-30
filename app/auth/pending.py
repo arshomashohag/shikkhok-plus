@@ -89,10 +89,10 @@ class SignupDraft:
     email: str | None
     role: str
     self_name: str
-    address_house: str
-    address_road: str
-    address_city: str
-    address_postcode: str
+    address_house: str | None
+    address_road: str | None
+    address_city: str | None
+    address_postcode: str | None
     centre_name: str | None
     username: str | None = None
 
@@ -137,10 +137,10 @@ def save_draft(
     identifier: Identifier,
     role: str,
     self_name: str,
-    address_house: str,
-    address_road: str,
-    address_city: str,
-    address_postcode: str,
+    address_house: str | None,
+    address_road: str | None,
+    address_city: str | None,
+    address_postcode: str | None,
     centre_name: str | None,
     now: dt.datetime,
     username: str | None = None,
@@ -266,6 +266,25 @@ def take_bound_draft(
         centre_name=row.centre_name,
         username=row.username,
     )
+
+
+def has_draft(session: Session, *, identifier: Identifier) -> bool:
+    """Whether a signup draft is waiting for this destination.
+
+    Read by the verify route **before** the code is checked and reported
+    only **after** it is accepted, so the answer reaches only the person
+    who just proved they hold the number or address (owner decision
+    2026-11-29: "already in use" after the code, never before it).
+
+    :param session: The session to read through
+    :param identifier: The number or address being verified
+    :return: True when a draft exists for it
+    """
+    found = session.execute(
+        sa.text(f"SELECT 1 FROM pending_signup WHERE {identifier.column} = :value"),  # noqa: S608
+        {"value": identifier.value},
+    ).first()
+    return found is not None
 
 
 def discard(session: Session, *, identifier: Identifier) -> None:

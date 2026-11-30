@@ -1,12 +1,18 @@
 /**
- * The platform at a glance. Every figure is an aggregate the server
- * computed; nothing here counts, compares or derives a figure, except
- * the width of a bar, and the number beside the bar is always written.
+ * The platform at a glance. First what needs a decision: each moderation
+ * queue's length (the queues the server returned, `../counts.tsx`) and
+ * the help tickets waiting on support, each linking to its list. Then
+ * every figure the server aggregated; nothing here compares or derives a
+ * figure, except the width of a bar, and the number beside the bar is
+ * always written.
  */
 import { formatDateTime } from '../../core/format'
 import { useResource } from '../../core/useResource'
 import { useT } from '../../i18n/i18n'
+import { Link } from 'react-router'
 import { Loading, Section, StaleBanner } from '../../ui/components'
+import { ChevronIcon } from '../../ui/icons'
+import { useQueueCounts, type QueueKind } from '../counts'
 import { readOverview } from './api'
 import { AdminFailure, AdminFrame, Stat } from './AdminFrame'
 import { formatCount, PLATFORM_KEY, platformUsage, share } from './mappers'
@@ -18,14 +24,15 @@ export function AdminOverview() {
 
   if (resource.state === 'loading')
     return (
-      <AdminFrame tab="overview">
+      <AdminFrame section="overview">
+        <NeedsDecision helpOpen={null} helpWaiting={null} />
         <Loading rows={4} />
       </AdminFrame>
     )
   if (resource.state === 'failed')
     return (
       <AdminFailure
-        tab="overview"
+        section="overview"
         title={t('web_admin_tab_overview')}
         error={resource.error}
         onRetry={reload}
@@ -36,11 +43,22 @@ export function AdminOverview() {
   const n = formatCount
   return (
     <AdminFrame
-      tab="overview"
+      section="overview"
       subtitle={t('web_admin_generated', formatDateTime(o.generated_at, lang, true))}
+      actions={
+        <button
+          type="button"
+          className="btn btn-outline btn-small"
+          disabled={resource.refreshing}
+          onClick={reload}
+        >
+          {t('web_admin_refresh')}
+        </button>
+      }
     >
       {resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null}
-      <p className="meta admin-note">{t('web_admin_privacy_note')}</p>
+      <NeedsDecision helpOpen={o.help_open} helpWaiting={o.help_answered} />
+      <p className="banner admin-privacy">{t('web_admin_privacy_note')}</p>
 
       <Section title={t('web_admin_section_accounts')}>
         <div className="admin-stats">
@@ -197,5 +215,91 @@ export function AdminOverview() {
         </div>
       </Section>
     </AdminFrame>
+  )
+}
+
+const QUEUES: readonly { kind: QueueKind; label: string; go: string }[] = [
+  { kind: 'report', label: 'web_admin_hub_tab_reports', go: 'web_admin_open_queue' },
+  { kind: 'media', label: 'web_admin_hub_tab_media', go: 'web_admin_open_queue' },
+  { kind: 'review', label: 'web_admin_queue_reviews_long', go: 'web_admin_open_queue' },
+  { kind: 'listing', label: 'web_admin_queue_suspended_long', go: 'web_admin_review_suspended' },
+]
+
+/** One queue's card: its count ("—" until known), linking to the queue. */
+function QueueCard({
+  to,
+  label,
+  value,
+  sub,
+  go,
+}: {
+  to: string
+  label: string
+  value: number | null
+  sub?: string
+  go: string
+}) {
+  const { t } = useT()
+  return (
+    <Link className="card kpi admin-qcard" to={to}>
+      <span className="label">{label}</span>
+      <span className="figure">
+        {value === null ? (
+          <>
+            <span aria-hidden="true">—</span>
+            <span className="visually-hidden">{t('web_admin_count_unknown')}</span>
+          </>
+        ) : (
+          formatCount(value)
+        )}
+      </span>
+      {sub ? <span className="meta">{sub}</span> : null}
+      <span className="admin-qcard-go">
+        {go}
+        <ChevronIcon size={16} />
+      </span>
+    </Link>
+  )
+}
+
+/** What waits on an administrator: the four queues and the open help tickets. */
+function NeedsDecision({
+  helpOpen,
+  helpWaiting,
+}: {
+  helpOpen: number | null
+  helpWaiting: number | null
+}) {
+  const { t } = useT()
+  const { counts } = useQueueCounts()
+  return (
+    <Section
+      title={t('web_admin_needs_decision')}
+      aside={<span className="meta">{t('web_admin_needs_decision_sub')}</span>}
+    >
+      <div className="admin-qgrid">
+        {QUEUES.map((q) => (
+          <QueueCard
+            key={q.kind}
+            to={adminPaths.hub(q.kind)}
+            label={t(q.label)}
+            value={counts[q.kind]}
+            sub={q.kind === 'listing' ? t('web_admin_queue_not_waiting') : undefined}
+            go={t(q.go)}
+          />
+        ))}
+        <QueueCard
+          to={adminPaths.tickets({ status: 'open' })}
+          label={t('web_admin_help_open_card')}
+          value={helpOpen}
+          sub={
+            helpWaiting === null
+              ? undefined
+              : t('web_admin_help_waiting_person', formatCount(helpWaiting))
+          }
+          go={t('web_admin_open_help_desk')}
+        />
+      </div>
+    </Section>
   )
 }

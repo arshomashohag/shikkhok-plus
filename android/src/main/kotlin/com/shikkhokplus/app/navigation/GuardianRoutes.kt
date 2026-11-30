@@ -9,14 +9,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import com.shikkhokplus.app.core.network.HttpPayRepository
 import com.shikkhokplus.app.core.network.HttpGuardianRepository
 import com.shikkhokplus.app.feature.guardian.PaymentsViewModel
 import com.shikkhokplus.app.feature.guardian.ui.PaymentsScreen
-import com.shikkhokplus.app.feature.pay.PayViewModel
 import com.shikkhokplus.app.feature.student.FamilyReader
-import com.shikkhokplus.app.feature.pay.ui.PayActions
-import com.shikkhokplus.app.feature.pay.ui.PayScreen
 import com.shikkhokplus.app.core.offline.LocalOfflineCopies
 import com.shikkhokplus.app.core.offline.OfflineGuardianRepository
 import com.shikkhokplus.app.core.offline.keptBy
@@ -63,37 +59,39 @@ internal fun NavGraphBuilder.guardianHomeRoute(
             reviews.load()
         }
 
-        GuardianHomeScreen(
-            state = state,
-            // **Selection, not navigation** [BR4.2]: switching child
-            // replaces the shown child, so Back cannot reach the
-            // previous one's data. Results and payments are pushes
-            // the guardian asks for explicitly.
-            actions =
-                GuardianActions(
-                    onSelect = model::select,
-                    // **Pay opens the child's payments first** (G1 → G3):
-                    // what was already paid sits above Send money, so a
-                    // guardian does not pay twice for want of seeing it.
-                    onPay = { option -> navController.navigate(Destination.ChildPayments.of(option.enrollmentId)) },
-                    onPayments = { seat -> navController.navigate(Destination.ChildPayments.of(seat)) },
-                    onResult = { result, _ ->
-                        navController.navigate(
-                            Destination.Dashboard.of(result.enrollmentId, DashboardReader.GUARDIAN.name),
-                        )
-                    },
-                    onBatch = { seat -> navController.navigate(Destination.ChildBatch.of(seat)) },
-                    onRetry = model::retry,
-                    onRefresh = model::refresh,
-                    onReviews =
-                        { navController.navigate(Destination.HubMyReviews.route) }
-                            .takeIf { reviewsState.showsEntry },
-                ),
-            refreshing = refreshing,
-            // **No bottom bar for a guardian** (G1, G4): More opens
-            // from the profile button beside the bell.
-            barActions = { FamilyBarActions(client, navController) },
-        )
+        // v2: the guardian has a bar (Children · Fees · More), so More is
+        // a tab, and the bell comes from TopLevel as on every home.
+        TopLevel(client, navController) {
+            GuardianHomeScreen(
+                state = state,
+                // **Selection, not navigation** [BR4.2]: switching child
+                // replaces the shown child, so Back cannot reach the
+                // previous one's data. Results and payments are pushes
+                // the guardian asks for explicitly.
+                actions =
+                    GuardianActions(
+                        onSelect = model::select,
+                        // **Pay opens the pay flow directly** (v2, G1): its
+                        // first step shows what the server says is owed, and
+                        // a payment already waiting is on the home and the
+                        // Fees tab, so the payments detour is not needed.
+                        onPay = { option -> navController.navigate(Destination.ChildPay.of(option.enrollmentId)) },
+                        onPayments = { seat -> navController.navigate(Destination.ChildPayments.of(seat)) },
+                        onResult = { result, _ ->
+                            navController.navigate(
+                                Destination.Dashboard.of(result.enrollmentId, DashboardReader.GUARDIAN.name),
+                            )
+                        },
+                        onBatch = { seat -> navController.navigate(Destination.ChildBatch.of(seat)) },
+                        onRetry = model::retry,
+                        onRefresh = model::refresh,
+                        onReviews =
+                            { navController.navigate(Destination.HubMyReviews.route) }
+                                .takeIf { reviewsState.showsEntry },
+                    ),
+                refreshing = refreshing,
+            )
+        }
     }
 }
 
@@ -134,26 +132,6 @@ internal fun NavGraphBuilder.guardianRoutes(
         arguments = listOf(navArgument(Destination.ChildPay.ARG_SEAT) { type = NavType.StringType }),
     ) { entry ->
         val seat = entry.arguments?.getString(Destination.ChildPay.ARG_SEAT).orEmpty()
-        val model: PayViewModel =
-            viewModel(key = "child-pay-$seat") { PayViewModel(HttpPayRepository(client, FamilyReader.GUARDIAN)) }
-        val state by model.state.collectAsState()
-
-        LaunchedEffect(seat) { model.load(seat) }
-
-        PayScreen(
-            state = state,
-            actions =
-                PayActions(
-                    onClose = { navController.popBackStack() },
-                    onChoose = model::choose,
-                    onBack = model::back,
-                    onBatch = model::chooseBatch,
-                    onToggleChild = model::toggleChild,
-                    onChooseFee = model::chooseFee,
-                    onType = model::type,
-                    onSend = model::send,
-                    onRetry = { model.load(seat) },
-                ),
-        )
+        PayFlowRoute(client, navController, FamilyReader.GUARDIAN, seat, key = "child-pay-$seat")
     }
 }

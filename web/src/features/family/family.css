@@ -1,0 +1,203 @@
+/* Family screens shared by the student and guardian lenses (v2). Tokens from styles/tokens.css. */
+
+/* The notifications bell in a family app bar, with the server's unread count. */
+.family-bell {
+  position: relative;
+  margin: -8px -12px -8px 0;
+  color: var(--on-surface);
+  text-decoration: none;
+}
+.family-bell-count {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--overdue-fill);
+  color: var(--on-overdue-fill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* The guardian's child switcher: a radio group of chips that wraps, so a
+   third or fourth long Bangla name never squeezes the others. */
+.child-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  min-width: 0;
+  margin: 0 0 var(--s4);
+  padding: 0;
+  border: 0;
+}
+.child-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 48px;
+  padding: var(--s1) var(--s4) var(--s1) var(--s1);
+  border: 1.5px solid var(--outline-variant);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+.child-chip input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.child-chip:has(input:checked) {
+  border: 2px solid var(--primary);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.child-chip:has(input:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.child-chip .avatar {
+  width: 36px;
+  height: 36px;
+}
+
+/* An empty home's number, with Copy beside it. */
+.copy-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
+  margin: var(--s3) 0;
+}
+.copy-number .field-error {
+  flex-basis: 100%;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------ Fees tab */
+
+.fees-headline h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.fees-seats {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+@media (min-width: 900px) {
+  .fees-seats {
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  }
+}
+.fees-child {
+  margin-top: var(--s6);
+}
+.fees-child-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.fees-child-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.fees-seat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+}
+.card + .fees-seat,
+.fees-seats .card + .card {
+  margin-top: 0;
+}
+.fees-seat-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.fees-seat-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.fees-seat-head .chip {
+  white-space: normal;
+}
+.fees-seat-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+.fees-seat-head .meta {
+  margin: 2px 0 0;
+}
+.fees-months {
+  margin: 0 calc(-1 * var(--s4));
+}
+.fees-months .row,
+.fees-extra {
+  align-items: center;
+  gap: var(--s3);
+}
+.fees-months .grow,
+.fees-extra .grow {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.fees-months .chip,
+.fees-extra .chip {
+  white-space: normal;
+}
+.fees-note {
+  align-items: flex-start;
+  margin: 0;
+}
+.fees-note .grow {
+  flex: 1;
+  min-width: 0;
+}
+.fees-note p {
+  margin: var(--s1) 0 0;
+}
+.fees-note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.fees-reason {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.fees-seat-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--outline-variant);
+}
+.fees-owed {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.fees-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}

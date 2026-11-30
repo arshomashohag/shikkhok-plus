@@ -8,6 +8,10 @@ phone, name or account id field here to leak.
 author's role and ``author_ref``, a reference under its own domain
 (:mod:`app.reviews.identity`) that matches no help-desk label, and with no
 seat, name, phone number or time finer than the hours waited.
+
+**A guest's report names nobody** [0055]: its row says ``reporter_kind``
+``guest``, carries no ``reporter_ref``, and says whether a contact was left
+-- ``contact_given`` -- never what it was [TC-14].
 """
 
 from __future__ import annotations
@@ -15,14 +19,18 @@ from __future__ import annotations
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.moderation.vocab import (
+    GuestReason,
+    GuestTargetKind,
     MediaRejectionCode,
     Reason,
     ReviewRejectionCode,
     TargetKind,
 )
+from app.schemas.identifier import EmailField
+from app.schemas.phone import PhoneField
 
 __all__ = [
     "AdminHubDecisionRequest",
@@ -39,6 +47,7 @@ __all__ = [
     "AdminHubReviewDetail",
     "AdminHubSuspensionRequest",
     "AdminHubSuspensionState",
+    "HubGuestReportRequest",
     "HubReportRequest",
 ]
 
@@ -60,6 +69,51 @@ class HubReportRequest(BaseModel):
     target_id: uuid.UUID
     reason: Reason
     note: str | None = Field(default=None, max_length=500)
+
+
+class HubGuestReportRequest(BaseModel):
+    """A report on a public hub page from someone with no account [0055].
+
+    The target is named by the id its public page already carries: an owner
+    page's owner id, a batch page's batch id, a review's id for a review or
+    for its reply. A photo is reported from an account. An unknown,
+    unpublished or unreportable target answers ``REPORT_TARGET_NOT_FOUND``
+    (404), the same for all; an identical report already waiting answers
+    202 as a new one does.
+
+    :ivar target_kind: ``owner_listing``, ``batch_listing``, ``review`` or
+        ``reply``
+    :ivar target_id: The target's public id
+    :ivar reason: ``child_safety``, ``wrong_information``, ``offensive``,
+        ``spam`` or ``other``
+    :ivar details: Optional details, at most 500 characters; folded to
+        single spaces, and refused with ``HUB_TEXT_CONTAINS_CONTACT`` if
+        they carry a phone number
+    :ivar contact_phone: A Bangladeshi mobile number to be reached on, or
+        None; never shown to an administrator
+    :ivar contact_email: Or an email address; at most one of the two
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    target_kind: GuestTargetKind
+    target_id: uuid.UUID
+    reason: GuestReason
+    details: str | None = Field(default=None, max_length=500)
+    contact_phone: PhoneField | None = None
+    contact_email: EmailField | None = None
+
+    @model_validator(mode="after")
+    def _one_contact(self) -> HubGuestReportRequest:
+        """Refuse a phone number and an email address together.
+
+        :return: The request
+        :raises ValueError: Both were given
+        """
+        if self.contact_phone is not None and self.contact_email is not None:
+            msg = "give a phone number or an email address, not both"
+            raise ValueError(msg)
+        return self
 
 
 #: Every field a queue item may show; each is something an owner, or a
@@ -130,6 +184,10 @@ class AdminHubQueueItem(BaseModel):
     :ivar author_ref: For a review or reply, the review author's opaque
         reference; for a reply, the author of the review it answers
     :ivar author_role: That author's role
+    :ivar reporter_kind: For a report row, ``account`` or ``guest`` [0055];
+        None for any other row. A guest's report has no ``reporter_ref``
+    :ivar contact_given: For a guest's report, whether they left a way to be
+        reached; None for any other row. The contact itself never appears
     """
 
     kind: AdminHubQueueKind
@@ -145,10 +203,12 @@ class AdminHubQueueItem(BaseModel):
     waited_hours: int
     author_ref: str | None
     author_role: str | None
+    reporter_kind: Literal["account", "guest"] | None = None
+    contact_given: bool | None = None
 
 
 class AdminHubQueueResponse(BaseModel):
-    """The moderation queue, oldest first.
+    """The moderation queue, oldest first; open reports child safety first.
 
     :ivar kind: Which queue this is
     :ivar items: Its rows

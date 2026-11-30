@@ -364,6 +364,10 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
+    // Window size classes: the shell draws a rail instead of the bottom
+    // bar at 600dp and wider. Google's own, versioned by the BOM; see
+    // sdk-admissions/material3-window-size-class.md.
+    implementation(libs.compose.material3.windowsizeclass)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     // **Added when the third screen arrived, exactly as MainActivity

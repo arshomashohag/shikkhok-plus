@@ -7,16 +7,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.designsystem.PrimaryButton
+import com.shikkhokplus.app.core.designsystem.SecondaryButton
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.feature.attendance.AttendanceSeat
 import com.shikkhokplus.app.feature.attendance.AttendanceUiState
@@ -133,26 +133,63 @@ fun ConflictScreen(
             )
         }
 
+        val differ = differing(state.mine, state.theirs)
+        if (differ > 0) {
+            Text(
+                stringResource(R.string.class_conflict_differ, Numerals.count(differ)),
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
+
         ComparisonRows(state.mine, state.theirs)
+
+        // **The newer record is the primary choice** (T-Class-Conflict-M):
+        // keeping it changes nothing anyone else can see, so it is the
+        // safe default; using this phone's marks overwrites a correction
+        // and says so under its button.
+        PrimaryButton(
+            text = stringResource(R.string.conflict_discard),
+            onClick = { onDiscard(state.itemId) },
+            modifier = Modifier.fillMaxWidth().testTag(TAG_CONFLICT_DISCARD),
+        )
+        Consequence(stringResource(R.string.class_conflict_keep_theirs_body))
 
         // **Re-apply composes a NEW write** [BR3.7]: the current
         // version, and a freshly generated client_mutation_id. The
         // ViewModel does the composing; what matters here is that this
         // button is not a retry and is not labelled as one.
-        Button(
+        SecondaryButton(
+            text = stringResource(R.string.conflict_reapply),
             onClick = { onReapply(state.itemId) },
             modifier = Modifier.fillMaxWidth().testTag(TAG_CONFLICT_REAPPLY),
-        ) {
-            Text(stringResource(R.string.conflict_reapply))
-        }
-
-        TextButton(
-            onClick = { onDiscard(state.itemId) },
-            modifier = Modifier.fillMaxWidth().testTag(TAG_CONFLICT_DISCARD),
-        ) {
-            Text(stringResource(R.string.conflict_discard))
-        }
+        )
+        Consequence(stringResource(R.string.class_conflict_use_mine_body))
     }
+}
+
+/**
+ * The line under a choice saying what it does.
+ *
+ * @param text The consequence
+ */
+@Composable
+private fun Consequence(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/**
+ * How many seats the two rosters mark differently, or hold on one side
+ * only: a count of what is on screen, for the summary line.
+ *
+ * @param mine What the teacher recorded offline
+ * @param theirs What the record now says
+ * @return The number of seats that differ
+ */
+internal fun differing(mine: List<AttendanceSeat>, theirs: List<AttendanceSeat>): Int {
+    if (theirs.isEmpty()) return 0
+    val byTheirs = theirs.associateBy { it.enrollmentId }
+    val onlyTheirs = theirs.count { seat -> mine.none { it.enrollmentId == seat.enrollmentId } }
+    return mine.count { byTheirs[it.enrollmentId]?.present != it.present } + onlyTheirs
 }
 
 /**

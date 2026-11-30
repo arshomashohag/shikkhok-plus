@@ -38,6 +38,9 @@ enum class RecordSide {
  * @property errorKey A refused or failed send's message key
  * @property extraFeeId The exam or other fee the money is for, or null
  *   for the monthly fee
+ * @property paidOn The day the money changed hands, `yyyy-MM-dd`, when
+ *   the teacher picked one; null means today, which the server assumes
+ *   when the field is left out
  */
 data class RecordSheet(
     val owed: Money,
@@ -50,6 +53,7 @@ data class RecordSheet(
     val busy: Boolean = false,
     val errorKey: String? = null,
     val extraFeeId: String? = null,
+    val paidOn: String? = null,
 ) {
     /** The amount typed, or null while it is not a positive amount. */
     val received: Money?
@@ -91,6 +95,7 @@ data class RecordSheet(
             clientMutationId = clientMutationId,
             purpose = extraFeeId?.let { EXTRA },
             extraFeeId = extraFeeId,
+            paidOn = paidOn,
         )
     }
 

@@ -1,5 +1,11 @@
 package com.shikkhokplus.app.feature.hubenquiry.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.asHeading
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -152,17 +158,72 @@ private fun Detail(view: OwnerEnquiryView, actions: OwnerEnquiryActions) {
                 },
         )
     }
+    var answering by rememberSaveable { mutableStateOf<EnquiryOutcome?>(null) }
+    if (enquiry.offered.isNotEmpty()) {
+        Text(
+            stringResource(R.string.hub_enquiry_answer_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.asHeading(),
+        )
+        Quiet(stringResource(R.string.hub_enquiry_answer_help))
+    }
     enquiry.offered.forEach { outcome ->
         val modifier = Modifier.fillMaxWidth().testTag(enquiryActionTag(outcome))
         val label = stringResource(actionText(outcome))
         if (outcome == EnquiryOutcome.ADDED) {
             // Adding is the add-student form's to finish: it saves, then answers.
             PrimaryButton(label, { actions.onAdd(enquiry) }, modifier, enabled = !view.closing)
+            Quiet(stringResource(R.string.hub_enquiry_add_help))
         } else {
-            SecondaryButton(label, { actions.onAnswer(outcome) }, modifier, enabled = !view.closing)
+            // Each answer says what the family sees, and asks before it is sent.
+            SecondaryButton(label, { answering = outcome }, modifier, enabled = !view.closing)
+            Quiet(stringResource(R.string.hub_enquiry_they_see, stringResource(familySees(outcome))))
         }
     }
+    answering?.let { outcome ->
+        ConfirmationSheet(
+            title = stringResource(confirmTitle(outcome)),
+            consequence =
+                stringResource(
+                    R.string.hub_enquiry_confirm_body,
+                    Numerals.freeText(enquiry.studentName),
+                    stringResource(familySees(outcome)),
+                ),
+            confirmLabel = stringResource(actionText(outcome)),
+            onConfirm = {
+                answering = null
+                actions.onAnswer(outcome)
+            },
+            onDismiss = { answering = null },
+        )
+    }
 }
+
+/**
+ * What the family reads for an answer: the server's outcome words.
+ *
+ * @param outcome The answer
+ * @return Its string resource
+ */
+private fun familySees(outcome: EnquiryOutcome): Int =
+    when (outcome) {
+        EnquiryOutcome.ADDED -> R.string.hub_enquiry_outcome_added
+        EnquiryOutcome.NOT_NOW -> R.string.hub_enquiry_outcome_not_now
+        EnquiryOutcome.CALL_US -> R.string.hub_enquiry_outcome_call_us
+    }
+
+/**
+ * The question an answer's confirmation asks.
+ *
+ * @param outcome The answer
+ * @return Its string resource
+ */
+private fun confirmTitle(outcome: EnquiryOutcome): Int =
+    if (outcome == EnquiryOutcome.NOT_NOW) {
+        R.string.hub_enquiry_confirm_not_now
+    } else {
+        R.string.hub_enquiry_confirm_call_us
+    }
 
 /**
  * The guardian's contact: a call, an email, or "Not shared".

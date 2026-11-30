@@ -339,6 +339,23 @@ class ExtraFeesViewModelsTest {
     }
 
     @Test
+    fun `a record against a fee sends the day received only when it is not today`() = runTest(dispatcher) {
+        val recorder = Recorder()
+        val model = ExtraFeeDetailViewModel(Fake(), recorder)
+        model.load("f-1")
+        advanceUntilIdle()
+        model.openRecord(assertIs<ExtraFeeDetailUiState.Loaded>(model.state.value).fee.students[1])
+
+        model.chooseRecordDate("2026-11-30", today = "2026-11-30")
+        assertNull(model.sheet.value?.paidOn)
+        model.chooseRecordDate("2026-11-21", today = "2026-11-30")
+        model.confirmRecord()
+        advanceUntilIdle()
+
+        assertEquals("2026-11-21", recorder.sent.single().second.paidOn)
+    }
+
+    @Test
     fun `a short record needs a carry-or-waive before it can be sent`() = runTest(dispatcher) {
         val fake = Fake()
         val recorder = Recorder()

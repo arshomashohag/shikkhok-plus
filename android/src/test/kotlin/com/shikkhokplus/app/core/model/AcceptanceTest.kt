@@ -30,9 +30,7 @@ class AcceptanceTest {
 
     @Test
     fun `an unknown role token reads as null, never as a default`() {
-        // The already-added path LOCKS the form to this value [BR4.5],
-        // so a default would lock somebody to a role contradicting the
-        // seat they actually hold.
+        // A default would give somebody a role they never chose.
         assertNull(SignupRole.fromWire("headmaster"))
         assertNull(SignupRole.fromWire(null))
     }

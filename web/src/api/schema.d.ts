@@ -226,6 +226,44 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/report': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Guest Report Form
+     * @description Serve the report form a public hub page links to.
+     *
+     *     Reads nothing: the target is checked for its shape only, so the form
+     *     says nothing about whether it exists. A link naming no reportable kind
+     *     gets the page saying so, with no form.
+     *
+     *     :param kind: ``owner_listing``, ``batch_listing``, ``review`` or ``reply``
+     *     :param target: The target's public id
+     *     :param lang: ``en`` or ``bn``
+     *     :return: The form
+     */
+    get: operations['guest_report_form_report_get']
+    put?: never
+    /**
+     * Guest Report Submit
+     * @description File the form's report and say thank you, or say what to fix.
+     *
+     *     :param form: The form's fields, or None when the body is not this form
+     *     :param request: The incoming request
+     *     :param session: The request-scoped session
+     *     :return: The thank-you page, or the form with a notice
+     */
+    post: operations['guest_report_submit_report_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/accounts': {
     parameters: {
       query?: never
@@ -274,53 +312,6 @@ export interface paths {
      *     :raises CeilingBreach: A signup ceiling refused this request
      */
     post: operations['sign_up_v1_accounts_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/accounts/already-added': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Lookup Already Added
-     * @description Report whether a teacher recorded this contact, and nothing more.
-     *
-     *     **This route discloses that a seat exists, deliberately**
-     *     [BR2.3, AC1.12.2]. That is its purpose, and it is why BR2.2's
-     *     byte-identical requirement applies to the OTP endpoint and not to
-     *     this one. What is bounded is the WIDTH -- never the teacher, never
-     *     the batch, never the name [C-06] -- and the rate, through the
-     *     lookup's own ceilings. **Never signup's** [SEC-4]: three anonymous
-     *     lookups used to spend a number's whole daily signup allowance.
-     *
-     *     Public, and in ``PUBLIC_ROUTES``: it is called while the signup
-     *     form renders, before any account exists.
-     *
-     *     **The email form** [U2: BR4.1 to BR4.4] reports only a seat a teacher
-     *     recorded with that address and no phone, never whether an account
-     *     holds the address, so its answer is the same whether or not one does.
-     *     Both forms share the lookup ceilings, keyed on the contact's counter
-     *     key, and are refused with 429 before anything is read.
-     *
-     *     :param request: The incoming request
-     *     :param session: The request-scoped session
-     *     :param phone: The number typed into the form, canonicalised on the
-     *         way in like every other number, so the ceiling and the lookup
-     *         both see one spelling
-     *     :param email: Or the address, trimmed and lowercased on the way in
-     *     :return: Existence and the role to lock; never a name
-     *     :raises RequestValidationError: Neither or both were given
-     *     :raises CeilingBreach: A lookup ceiling refused this request
-     */
-    get: operations['lookup_already_added_v1_accounts_already_added_get']
-    put?: never
-    post?: never
     delete?: never
     options?: never
     head?: never
@@ -3238,6 +3229,36 @@ export interface paths {
      *     :return: An empty 204
      */
     post: operations['answer_feedback_v1_hub_feedback_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/hub/guest-reports': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * File Guest Report
+     * @description Report a public hub page, batch, review or reply, with no account.
+     *
+     *     It joins the administrator's queue, marked as a guest's. It takes
+     *     nothing down, whatever the reason; ``child_safety`` reports are queued
+     *     first. An identical report already waiting answers 202 too, and stores
+     *     nothing. A contact, if given, is never shown to anyone.
+     *
+     *     :param body: The target, the reason, optional details and contact
+     *     :param request: The incoming request
+     *     :param session: The request-scoped session
+     *     :return: An empty 202
+     */
+    post: operations['file_guest_report_v1_hub_guest_reports_post']
     delete?: never
     options?: never
     head?: never
@@ -6285,12 +6306,18 @@ export interface components {
      *     :ivar author_ref: For a review or reply, the review author's opaque
      *         reference; for a reply, the author of the review it answers
      *     :ivar author_role: That author's role
+     *     :ivar reporter_kind: For a report row, ``account`` or ``guest`` [0055];
+     *         None for any other row. A guest's report has no ``reporter_ref``
+     *     :ivar contact_given: For a guest's report, whether they left a way to be
+     *         reached; None for any other row. The contact itself never appears
      */
     AdminHubQueueItem: {
       /** Author Ref */
       author_ref: string | null
       /** Author Role */
       author_role: string | null
+      /** Contact Given */
+      contact_given?: boolean | null
       /** Fields */
       fields: components['schemas']['AdminHubField'][]
       /**
@@ -6306,6 +6333,8 @@ export interface components {
       reason: string | null
       /** Report Id */
       report_id: string | null
+      /** Reporter Kind */
+      reporter_kind?: ('account' | 'guest') | null
       /** Reporter Ref */
       reporter_ref: string | null
       /**
@@ -6322,7 +6351,7 @@ export interface components {
     }
     /**
      * AdminHubQueueResponse
-     * @description The moderation queue, oldest first.
+     * @description The moderation queue, oldest first; open reports child safety first.
      *
      *     :ivar kind: Which queue this is
      *     :ivar items: Its rows
@@ -6479,7 +6508,8 @@ export interface components {
        * Reason Code
        * @enum {string}
        */
-      reason_code: 'abusive' | 'child_safety' | 'fake' | 'misleading' | 'other' | 'personal_info'
+      reason_code:
+        'abusive' | 'child_safety' | 'fake' | 'misleading' | 'other' | 'personal_info' | 'spam'
       /** Suspended */
       suspended: boolean
     }
@@ -6850,35 +6880,6 @@ export interface components {
     AdminWorkspacesResponse: {
       /** Workspaces */
       workspaces: components['schemas']['AdminWorkspace'][]
-    }
-    /**
-     * AlreadyAddedResponse
-     * @description What the lookup may say about a number [BR2.3, BR4.5].
-     *
-     *     **The absences are the requirement.** No teacher name, no teacher
-     *     id, no batch name, no batch subject, no fee, no enrollment id, and
-     *     no name for the person [C-06]. With any of those this becomes an
-     *     oracle readable by anyone who can type a phone number [AC1.12.2].
-     *
-     *     :ivar already_added: Whether a teacher recorded this number
-     *     :ivar display_name: **Deprecated, and never a name.** Kept so
-     *         clients already installed still parse the response: an empty
-     *         string when ``already_added`` is true, None otherwise. A
-     *         guardian reads the child's name after sign-in, from
-     *         ``InvitationResponse.child_name``
-     *     :ivar role: The role to lock the form to, or None
-     */
-    AlreadyAddedResponse: {
-      /** Already Added */
-      already_added: boolean
-      /**
-       * Display Name
-       * @deprecated
-       * @description Deprecated and never a name: an empty string when already_added is true, null otherwise. Kept only so clients already installed still parse the response.
-       */
-      display_name?: string | null
-      /** Role */
-      role?: ('guardian' | 'student' | 'teacher') | null
     }
     /**
      * AnnouncementBodyRequest
@@ -9501,6 +9502,52 @@ export interface components {
       day: 60 | 90
     }
     /**
+     * HubGuestReportRequest
+     * @description A report on a public hub page from someone with no account [0055].
+     *
+     *     The target is named by the id its public page already carries: an owner
+     *     page's owner id, a batch page's batch id, a review's id for a review or
+     *     for its reply. A photo is reported from an account. An unknown,
+     *     unpublished or unreportable target answers ``REPORT_TARGET_NOT_FOUND``
+     *     (404), the same for all; an identical report already waiting answers
+     *     202 as a new one does.
+     *
+     *     :ivar target_kind: ``owner_listing``, ``batch_listing``, ``review`` or
+     *         ``reply``
+     *     :ivar target_id: The target's public id
+     *     :ivar reason: ``child_safety``, ``wrong_information``, ``offensive``,
+     *         ``spam`` or ``other``
+     *     :ivar details: Optional details, at most 500 characters; folded to
+     *         single spaces, and refused with ``HUB_TEXT_CONTAINS_CONTACT`` if
+     *         they carry a phone number
+     *     :ivar contact_phone: A Bangladeshi mobile number to be reached on, or
+     *         None; never shown to an administrator
+     *     :ivar contact_email: Or an email address; at most one of the two
+     */
+    HubGuestReportRequest: {
+      /** Contact Email */
+      contact_email?: string | null
+      /** Contact Phone */
+      contact_phone?: string | null
+      /** Details */
+      details?: string | null
+      /**
+       * Reason
+       * @enum {string}
+       */
+      reason: 'child_safety' | 'offensive' | 'other' | 'spam' | 'wrong_information'
+      /**
+       * Target Id
+       * Format: uuid
+       */
+      target_id: string
+      /**
+       * Target Kind
+       * @enum {string}
+       */
+      target_kind: 'batch_listing' | 'owner_listing' | 'reply' | 'review'
+    }
+    /**
      * HubReportRequest
      * @description A reader's report about one hub target.
      *
@@ -9518,7 +9565,8 @@ export interface components {
        * Reason
        * @enum {string}
        */
-      reason: 'abusive' | 'child_safety' | 'fake' | 'misleading' | 'other' | 'personal_info'
+      reason:
+        'abusive' | 'child_safety' | 'fake' | 'misleading' | 'other' | 'personal_info' | 'spam'
       /**
        * Target Id
        * Format: uuid
@@ -11193,7 +11241,10 @@ export interface components {
      *     :ivar teaching_mode: How the owner teaches
      *     :ivar district_code: The district's BBS code
      *     :ivar upazila_code: The upazila's BBS code; must lie in the district
-     *     :ivar street_address: A centre's street address
+     *     :ivar street_address: A coaching centre's street address, shown on its
+     *         public owner and batch pages; folded to one line, and an empty or
+     *         blank value removes it. A solo tutor's is refused with
+     *         ``HUB_ADDRESS_CENTRE_ONLY``
      *     :ivar public_contact_phone: The one number shown publicly
      *     :ivar accepts_enquiries: Whether the owner agrees to receive join
      *         requests; stored even while join requests are switched off
@@ -11916,9 +11967,10 @@ export interface components {
      *     Both are optional and omitting one leaves it unchanged, so the app
      *     can save a single edited field without resending the other.
      *
-     *     Each address part, when sent, must be filled in: an address is
-     *     required (decided 2026-11-05), so a part can be corrected but not
-     *     blanked.
+     *     Each address part is optional (owner decision 2026-11-29): a part
+     *     sent as text is validated and stored, a part sent as an empty string
+     *     ``""`` is removed, and a part left out is left alone. Spaces are not
+     *     a part and are refused, as before.
      *
      *     :ivar self_name: The new name, or None to leave it alone
      *     :ivar address: The free-text address, for an app older than the four
@@ -11932,13 +11984,13 @@ export interface components {
       /** Address */
       address?: string | null
       /** Address City */
-      address_city?: string | null
+      address_city?: string | '' | null
       /** Address House */
-      address_house?: string | null
+      address_house?: string | '' | null
       /** Address Postcode */
-      address_postcode?: string | null
+      address_postcode?: string | '' | null
       /** Address Road */
-      address_road?: string | null
+      address_road?: string | '' | null
       /** Self Name */
       self_name?: string | null
     }
@@ -12865,11 +12917,13 @@ export interface components {
      *     :ivar self_name: The name the person chose for themselves. Lands on
      *         ``Profile.self_name`` and never on an ``Enrollment.display_name``
      *         [BR3.1]
-     *     :ivar address_house: House or flat. **Required**, on every path,
-     *         including a number a teacher already added (decided 2026-11-05)
-     *     :ivar address_road: Road or area, required
-     *     :ivar address_city: City or district, required
-     *     :ivar address_postcode: Four digits, required
+     *     :ivar address_house: House or flat, or None. **Optional** for every
+     *         role since 2026-11-29 (owner decision, redesign v2): the address
+     *         was required from 2026-11-05, which asked children for their home
+     *         address at sign-up. Each part is still validated when given
+     *     :ivar address_road: Road or area, or None
+     *     :ivar address_city: City or district, or None
+     *     :ivar address_postcode: Four digits, or None
      *     :ivar centre_name: The centre's name. Required for ``coaching`` and
      *         refused for every other role
      *     :ivar username: The username, as typed [U1: BR2.1]. Required; judged
@@ -12877,26 +12931,14 @@ export interface components {
      *         ``account.username.*`` key rather than a generic 422 (ADR-003)
      */
     SignupRequest: {
-      /**
-       * Address City
-       * @description City or district.
-       */
-      address_city: string
-      /**
-       * Address House
-       * @description House or flat number.
-       */
-      address_house: string
-      /**
-       * Address Postcode
-       * @description Four digits; Bangla digits are accepted and stored as Latin.
-       */
-      address_postcode: string
-      /**
-       * Address Road
-       * @description Road number or name, and area.
-       */
-      address_road: string
+      /** Address City */
+      address_city?: string | null
+      /** Address House */
+      address_house?: string | null
+      /** Address Postcode */
+      address_postcode?: string | null
+      /** Address Road */
+      address_road?: string | null
       /** Centre Name */
       centre_name?: string | null
       /** Email */
@@ -13884,10 +13926,22 @@ export interface components {
      *     :ivar password_setup_token: From a verified code: the right to choose
      *         a password, and nothing else
      *     :ivar password_setup_expires_in: Seconds until it lapses
+     *     :ivar existing_account: From ``POST /v1/auth/verify`` only: True when
+     *         a signup form was waiting for this number or address but it
+     *         already had an account, so the code signed in to that account and
+     *         the form was discarded. Reported only after the code is accepted,
+     *         so it reaches only the person who holds the destination (owner
+     *         decision 2026-11-29); the signup route itself still answers every
+     *         number alike [C-07]
      */
     VerifyResponse: {
       /** Access Token */
       access_token?: string | null
+      /**
+       * Existing Account
+       * @default false
+       */
+      existing_account: boolean
       /** Expires In */
       expires_in?: number | null
       /** Mfa Challenge */
@@ -14439,6 +14493,167 @@ export interface operations {
       }
     }
   }
+  guest_report_form_report_get: {
+    parameters: {
+      query?: {
+        kind?: string | null
+        id?: string | null
+        lang?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The form, or the thank-you page */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The form again, saying what to fix */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description Not sent from this form's own page */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The form, saying the target cannot be reported */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The request could not be parsed */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description The form, saying the network has sent enough for now */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description An unexpected failure; not retryable */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description A transient failure; retryable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+    }
+  }
+  guest_report_submit_report_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The form, or the thank-you page */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The form again, saying what to fix */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description Not sent from this form's own page */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The form, saying the target cannot be reported */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description The form, saying the network has sent enough for now */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
+        }
+      }
+      /** @description An unexpected failure; not retryable */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description A transient failure; retryable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+    }
+  }
   sign_up_v1_accounts_post: {
     parameters: {
       query?: never
@@ -14477,57 +14692,6 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ErrorEnvelope']
-        }
-      }
-      /** @description The request could not be parsed */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ErrorEnvelope']
-        }
-      }
-      /** @description An unexpected failure; not retryable */
-      500: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ErrorEnvelope']
-        }
-      }
-      /** @description A transient failure; retryable */
-      503: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ErrorEnvelope']
-        }
-      }
-    }
-  }
-  lookup_already_added_v1_accounts_already_added_get: {
-    parameters: {
-      query?: {
-        phone?: string | null
-        /** @description Exactly one of phone or email [U2: FR6.7]. */
-        email?: string | null
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['AlreadyAddedResponse']
         }
       }
       /** @description The request could not be parsed */
@@ -22621,6 +22785,82 @@ export interface operations {
         }
       }
       /** @description Valid request; current state forbids it. Refetch and decide. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description The request could not be parsed */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description An unexpected failure; not retryable */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description A transient failure; retryable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+    }
+  }
+  file_guest_report_v1_hub_guest_reports_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['HubGuestReportRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description The details carry a phone number, or the contact is not a phone number or an email address. Fix and resubmit. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description Not reportable: the same answer for every such target. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope']
+        }
+      }
+      /** @description This network has sent this hour's reports. Try later. */
       409: {
         headers: {
           [name: string]: unknown

@@ -7,15 +7,15 @@
  * the topic limits Android states. Everything else is the server's,
  * shown through its `message_key`.
  */
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import type { Schemas } from '../../../api/endpoints'
 import { ApiError } from '../../../api/errors'
-import { formatShortDate } from '../../../core/format'
 import { toLatinDigits } from '../../../core/money'
 import { useResource } from '../../../core/useResource'
 import { useT } from '../../../i18n/i18n'
 import { ErrorCard, Loading, TopBar } from '../../../ui/components'
+import { useLeaveGuard } from '../classes/leaveGuard'
 import { paths } from '../paths'
 import { createExam, readBatch } from './api'
 import { DEFAULT_EXAMINER, ExaminerPicker } from './Examiner'
@@ -44,6 +44,9 @@ export function ExamFields({
   submitLabel,
   onSubmit,
   onCancel,
+  onDirty,
+  note,
+  extra,
 }: {
   initial?: Partial<ExamValues>
   /** The batch's subjects when creating; omitted when editing. */
@@ -53,10 +56,17 @@ export function ExamFields({
   submitLabel: string
   onSubmit: (values: ExamValues) => void
   onCancel: () => void
+  /** Told whenever the form starts or stops holding typed changes. */
+  onDirty?: (dirty: boolean) => void
+  /** A line under the date and total, e.g. what changing the total does. */
+  note?: string
+  /** More fields after the topics, such as the examiner at a centre. */
+  extra?: ReactNode
 }) {
-  const { t, lang } = useT()
+  const { t } = useT()
   const [title, setTitle] = useState(initial?.title ?? '')
   const [date, setDate] = useState(initial?.date ?? todayInDhaka())
+  const [startDate] = useState(date)
   const [total, setTotal] = useState(initial?.totalMarks ? String(initial.totalMarks) : '')
   const [topicsText, setTopicsText] = useState((initial?.topics ?? []).join('\n'))
   const [subjectId, setSubjectId] = useState<string | null>(
@@ -65,6 +75,15 @@ export function ExamFields({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const topics = topicsOf(topicsText)
   const topicsOk = topicsValid(topics)
+  const dirty =
+    title !== (initial?.title ?? '') ||
+    date !== startDate ||
+    total !== (initial?.totalMarks ? String(initial.totalMarks) : '') ||
+    topicsText !== (initial?.topics ?? []).join('\n') ||
+    (subjects !== undefined && subjects.length > 1 && subjectId !== null)
+  useEffect(() => {
+    onDirty?.(dirty)
+  }, [dirty, onDirty])
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -110,15 +129,14 @@ export function ExamFields({
       </div>
       <div className="exam-form-pair">
         <div className="field">
-          <label htmlFor="ex-date">
-            {t('exam_create_date', date ? formatShortDate(date, lang) : '')}
-          </label>
+          <label htmlFor="ex-date">{t('web_exams_date')}</label>
           <input
             id="ex-date"
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
             aria-invalid={errors.date ? true : undefined}
+            aria-describedby={errors.date ? 'ex-date-error' : undefined}
           />
           {fieldError('date')}
         </div>
@@ -135,6 +153,7 @@ export function ExamFields({
           {fieldError('total')}
         </div>
       </div>
+      {note ? <p className="meta">{note}</p> : null}
       {subjects ? (
         <fieldset className="field">
           <legend>{t('exam_create_subject')}</legend>
@@ -165,9 +184,14 @@ export function ExamFields({
           value={topicsText}
           onChange={(e) => setTopicsText(e.target.value)}
           aria-invalid={topicsOk ? undefined : true}
+          aria-describedby="ex-topics-help"
         />
-        {topicsOk ? null : <span className="field-error">{t('exam_topics_too_long')}</span>}
+        {/* The limits are said before they are broken, and turn red when they are. */}
+        <span id="ex-topics-help" className={topicsOk ? 'help' : 'field-error'}>
+          {t('exam_topics_too_long')}
+        </span>
       </div>
+      {extra}
       {error ? (
         <div className="banner error" role="alert" style={{ marginTop: 16 }}>
           {error}
@@ -175,7 +199,7 @@ export function ExamFields({
       ) : null}
       <div className="button-row">
         <button type="submit" className="btn btn-primary btn-money" disabled={saving}>
-          {saving ? t('profile_saving') : submitLabel}
+          {saving ? t('web_exams_saving') : submitLabel}
         </button>
         <button type="button" className="btn btn-text btn-money" onClick={onCancel}>
           {t('action_cancel')}
@@ -196,6 +220,12 @@ export function CreateExam() {
   const [error, setError] = useState<string | null>(null)
   const inCentre = useInCentre()
   const [examiner, setExaminer] = useState(DEFAULT_EXAMINER)
+  const [fieldsDirty, setFieldsDirty] = useState(false)
+  const guard = useLeaveGuard(fieldsDirty || examiner !== DEFAULT_EXAMINER, {
+    back,
+    title: t('web_exams_discard_title'),
+    body: t('web_exams_discard_body'),
+  })
 
   async function create(values: ExamValues) {
     if (!values.subjectId) return
@@ -211,6 +241,7 @@ export function CreateExam() {
         ...(inCentre && examiner !== DEFAULT_EXAMINER ? { examiner_member_id: examiner } : {}),
       })
       // As Android: close on the server's answer, never on the tap.
+      guard.release()
       navigate(back, { replace: true })
     } catch (e) {
       setError(e instanceof ApiError ? message(e.messageKey, e.details) : t('error_unexpected'))
@@ -235,17 +266,20 @@ export function CreateExam() {
       ) : null}
       {resource.state === 'loaded' ? (
         <div className="card">
-          {inCentre ? <ExaminerPicker value={examiner} onChange={setExaminer} /> : null}
           <ExamFields
             subjects={resource.data?.subject_options ?? []}
             saving={saving}
             error={error}
             submitLabel={t('exam_create_submit')}
             onSubmit={(v) => void create(v)}
-            onCancel={() => navigate(back)}
+            onCancel={() => guard.leave(back)}
+            onDirty={setFieldsDirty}
+            // The examiner comes last, after what the exam is.
+            extra={inCentre ? <ExaminerPicker value={examiner} onChange={setExaminer} /> : null}
           />
         </div>
       ) : null}
+      {guard.prompt}
     </>
   )
 }

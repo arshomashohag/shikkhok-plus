@@ -2,18 +2,25 @@
  * Support's side of the help centre: everyone who has asked ("By
  * person"), and every ticket with a status filter ("All tickets"). Both
  * filters are the server's (`?status=`, `?ref=`); a person's tickets are
- * one person's reference, never a name lookup.
+ * one person's reference, never a name lookup. The order is the server's
+ * too: waiting on support first, then the latest activity.
+ *
+ * A ticket's status is a badge with its word, in the help desk's own
+ * colours (open blue, waiting outlined, closed neutral), never a payment
+ * state's. Opening a ticket carries the list's filter with it, so its
+ * Back returns to the same list.
  */
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { ago } from '../../core/format'
 import { useResource } from '../../core/useResource'
 import { useT } from '../../i18n/i18n'
 import { EmptyState, Loading, StaleBanner } from '../../ui/components'
-import { STATUS_CHIP, type HelpStatus } from '../../features/help/mappers'
+import { type HelpStatus } from '../../features/help/mappers'
 import '../../features/help/help.css'
 import { readRequesters, readTickets } from './api'
 import { AdminFailure, AdminFrame } from './AdminFrame'
 import {
+  ADMIN_STATUS_CLASS,
   ADMIN_STATUS_KEY,
   displayRef,
   mapAdminTickets,
@@ -59,7 +66,7 @@ export function AdminRequesters() {
   else if (resource.state === 'failed')
     return (
       <AdminFailure
-        tab="help"
+        section="help"
         title={t('web_admin_tab_help')}
         error={resource.error}
         onRetry={reload}
@@ -86,7 +93,14 @@ export function AdminRequesters() {
     )
 
   return (
-    <AdminFrame tab="help">
+    <AdminFrame
+      section="help"
+      subtitle={t('web_admin_help_sub')}
+      crumbs={[
+        { label: t('web_admin_tab_help'), to: adminPaths.people() },
+        { label: t('web_admin_by_person') },
+      ]}
+    >
       <HelpViews current="people" />
       {body}
     </AdminFrame>
@@ -109,7 +123,7 @@ function RequesterRow({ summary }: { summary: RequesterSummary }) {
           </span>
         </span>
         {summary.open > 0 ? (
-          <span className="chip chip-verifying">
+          <span className="ticket-status open">
             {summary.open} {t('web_admin_status_open')}
           </span>
         ) : null}
@@ -140,7 +154,7 @@ export function AdminTickets() {
   if (resource.state === 'failed')
     return (
       <AdminFailure
-        tab="help"
+        section="help"
         title={t('web_admin_all_tickets')}
         error={resource.error}
         onRetry={reload}
@@ -174,8 +188,13 @@ export function AdminTickets() {
       </>
     )
 
+  const view = status ? t(ADMIN_STATUS_KEY[status]) : t('web_admin_all_tickets')
   return (
-    <AdminFrame tab="help">
+    <AdminFrame
+      section="help"
+      subtitle={t('web_admin_help_sub')}
+      crumbs={[{ label: t('web_admin_tab_help'), to: adminPaths.people() }, { label: view }]}
+    >
       <HelpViews current={ref ? 'people' : 'tickets'} />
       {ref ? (
         <div className="banner admin-person" role="status">
@@ -203,19 +222,28 @@ export function AdminTickets() {
   )
 }
 
-function TicketRow({ ticket }: { ticket: AdminTicket }) {
+/** A ticket's status as a badge with its word: never a payment state's colours. */
+export function StatusBadge({ status }: { status: HelpStatus }) {
   const { t } = useT()
   return (
+    <span className={`ticket-status ${ADMIN_STATUS_CLASS[status]}`}>
+      {t(ADMIN_STATUS_KEY[status])}
+    </span>
+  )
+}
+
+function TicketRow({ ticket }: { ticket: AdminTicket }) {
+  const { t } = useT()
+  const { search } = useLocation()
+  return (
     <li>
-      <Link className="row help-row" to={adminPaths.ticket(ticket.id)}>
+      <Link className="row help-row" to={adminPaths.ticket(ticket.id)} state={{ from: search }}>
         <span className="grow">
           <span className="title">{ticket.subject}</span>
           <span className="meta admin-requester">{requesterLabel(ticket.requester, t)}</span>
           <span className="meta help-preview">{ticket.preview}</span>
           <span className="help-row-foot">
-            <span className={`chip ${STATUS_CHIP[ticket.status]}`}>
-              {t(ADMIN_STATUS_KEY[ticket.status])}
-            </span>
+            <StatusBadge status={ticket.status} />
             <span className="meta">
               {ticket.platform ? t(PLATFORM_KEY[ticket.platform]) : t('web_admin_platform_unknown')}{' '}
               · {t('web_admin_messages', ticket.messageCount)} ·{' '}

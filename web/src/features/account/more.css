@@ -1,0 +1,91 @@
+/* More and Settings (v2). Tokens from styles/tokens.css. */
+
+.more-me {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  color: inherit;
+  text-decoration: none;
+}
+.more-me .grow {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.more-me .title {
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.more-edit {
+  margin-top: var(--s1);
+  color: var(--primary);
+  font-weight: 600;
+}
+.more-roles {
+  margin-top: var(--s3);
+  padding-bottom: 0;
+}
+.more-roles .list {
+  margin: var(--s2) calc(-1 * var(--s4)) 0;
+}
+.more-danger {
+  color: var(--on-overdue-container);
+}
+
+/* Settings: a segmented radio group (arrow keys move the choice). */
+.settings-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  padding: var(--s1);
+  border-radius: var(--r-field);
+  background: var(--surface-container);
+}
+.settings-seg [role='radio'] {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: calc(var(--r-field) - 2px);
+  background: transparent;
+  color: var(--on-surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.settings-seg [role='radio'][aria-checked='true'] {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+.settings-note {
+  margin: var(--s2) 0 0;
+}
+
+/* Invitations: a result that stays until dismissed. */
+.banner.ok {
+  background: var(--paid-container);
+  color: var(--on-paid-container);
+}
+.banner .grow {
+  flex: 1;
+  min-width: 0;
+}
+.banner .icon-btn {
+  margin: -8px -8px -8px 0;
+  color: inherit;
+}
+.invite-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.invite-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+.invite-card .chip {
+  align-self: flex-start;
+}

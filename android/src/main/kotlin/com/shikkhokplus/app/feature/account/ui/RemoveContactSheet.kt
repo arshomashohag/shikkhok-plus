@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import com.shikkhokplus.app.core.model.IdentifierKind
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,6 +78,17 @@ fun RemoveContactSheet(state: RemoveContactUiState, actions: RemoveContactAction
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.contacts_remove_body, form.contact))
+                // The consequence (v2): teachers invite by number or email.
+                Text(
+                    stringResource(
+                        if (form.kind == IdentifierKind.PHONE) {
+                            R.string.fam_contacts_remove_invites
+                        } else {
+                            R.string.fam_contacts_remove_invites_email
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 PasswordField(
                     value = password,
                     onValueChange = { password = it },

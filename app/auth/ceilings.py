@@ -78,25 +78,19 @@ passwords do. So a failed password counts against the identifier, the
 caller's /64 and /48 (all three refuse), and against its own global
 scope, which alerts when it fills and refuses nothing.
 
-**The already-added lookup is its own cascade** [SEC-4]. It used to
-spend signup's per-number allowance, so three anonymous lookups of a
-victim's number stopped that number signing up for a day -- the student
-or guardian a teacher had just enrolled, in the middle of acceptance.
-The lookup now counts per /64, per /48 and against a separate, higher
-per-number allowance, and spends nothing signup needs.
-
 **Usernames add four families, none reading another's rows** [U1:
 NFR2]. A, the typing lookups, per /64 and per /48; B, claims, per
 account, /64 and /48; C, sign-up replacements at verify, per destination
 and per /64 -- each a committing cascade over :meth:`_consume`, and each
-counted product-wide in one alert-only scope. Their refusals are the
-lookup's own 429. D, failed username sign-ins, is **peeked, never
-consumed**, like the password scopes: per username and /64, per /64, per
-/48, and per username across networks -- and that last one refuses only
-a network that has already failed the name three times, so a stranger
-filling it from elsewhere cannot lock the owner out of their own
-network. Family D refuses in sign-in's words, and never reads or writes
-the codes' ``vf_*`` scopes or ``pw_fail_id_hour``.
+counted product-wide in one alert-only scope. Their refusals are one
+429 of their own, ``auth.lookup.too_many``. D, failed username sign-ins,
+is **peeked, never consumed**, like the password scopes: per username
+and /64, per /64, per /48, and per username across networks -- and
+that last one refuses only a network that has already failed the name
+three times, so a stranger filling it from elsewhere cannot lock the
+owner out of their own network. Family D refuses in sign-in's words,
+and never reads or writes the codes' ``vf_*`` scopes or
+``pw_fail_id_hour``.
 """
 
 from __future__ import annotations
@@ -124,16 +118,14 @@ __all__ = [
     "DEL_PER_NUMBER_HOURLY",
     "GLOBAL_DAILY",
     "HUB_ENQUIRY_ACCOUNT_DAILY",
+    "HUB_GUEST_REPORT_COARSE_IP_HOURLY",
+    "HUB_GUEST_REPORT_IP_HOURLY",
     "HUB_INTEREST_ACCOUNT_DAILY",
     "HUB_LISTING_OWNER_DAILY",
     "HUB_MEDIA_OWNER_DAILY",
     "HUB_PUBLIC_READ_IP_MINUTE",
     "HUB_REPORT_ACCOUNT_DAILY",
     "HUB_REVIEW_ACCOUNT_DAILY",
-    "LOOKUP_GLOBAL_HOURLY",
-    "LOOKUP_PER_COARSE_IP_HOURLY",
-    "LOOKUP_PER_IP_HOURLY",
-    "LOOKUP_PER_NUMBER_DAILY",
     "PASSWORD_FAILURES_GLOBAL_HOURLY",
     "PER_COARSE_IP_HOURLY",
     "PER_IP_HOURLY",
@@ -198,35 +190,6 @@ SIGNUP_PER_NUMBER_DAILY: Final = 3
 #: tighter signup limit would lock out a school's wifi before it
 #: slowed anyone down.
 SIGNUP_PER_IP_HOURLY: Final = 10
-
-#: Already-added lookups of one number in a day, beyond which the next
-#: is refused [SEC-4]. Higher than signup's allowance, because the
-#: signup form looks the number up as it renders and a person retrying a
-#: failed send renders it again; low enough that the lookup is no
-#: cheaper a way to watch one number than any other.
-LOOKUP_PER_NUMBER_DAILY: Final = 20
-
-#: Already-added lookups from one /64 (IPv4: /24) in an hour [SEC-4].
-#: Above signup's per-IP allowance for the same re-render reason, and
-#: still what bounds enumerating which numbers hold a seat.
-LOOKUP_PER_IP_HOURLY: Final = 30
-
-#: Already-added lookups from one /48 in an hour [SEC-4], higher than
-#: the /64 limit for the carrier-sharing reason the other /48 scopes
-#: give.
-LOOKUP_PER_COARSE_IP_HOURLY: Final = 100
-
-#: Already-added lookups served across the whole product inside an hour,
-#: at which the operator is alerted [SEC-4]. **Alert only, never a
-#: refusal**, on the password-failure scope's reasoning: the per-number,
-#: /64 and /48 ceilings bound one caller, and a product-wide refusal
-#: would let anyone break every signup form by looking numbers up. What
-#: the per-caller ceilings cannot see is an enumeration spread across
-#: more prefixes than they bound, and this is what notices one. **A
-#: value, not a decision**, configured at deployment.
-LOOKUP_GLOBAL_HOURLY: Final = int(
-    os.environ.get("SHIKKHOKPLUS_GLOBAL_HOURLY_LOOKUPS", "1000")
-)
 
 #: Completed contact replacements and removals per account per UTC day
 #: [U2: BR5.6, NFR2.2]; the 6th is refused. Also what bounds the
@@ -341,8 +304,7 @@ DEAD_CODES_PER_NUMBER_DAILY: Final = 2
 #: deliberate, rare act; a loop opening many is not.
 CENTRES_PER_ACCOUNT_DAILY: Final = 3
 
-# Usernames [U1: NFR2]. Each limit is the NFR2 table's; the lookup ones
-# equal the already-added lookup's, so they are no looser [NFR2.1].
+# Usernames [U1: NFR2]. Each limit is the NFR2 table's [NFR2.1].
 
 #: Family A: availability checks from one /64 (IPv4: /24) in an hour.
 USERNAME_LOOKUPS_PER_IP_HOURLY: Final = 30
@@ -352,8 +314,12 @@ USERNAME_LOOKUPS_PER_COARSE_IP_HOURLY: Final = 100
 
 #: Every username-existence answer served across the product in an hour
 #: -- both lookups, every claim, every replacement -- at which the
-#: operator is alerted. **Alert only**, on the lookup's own reasoning. **A
-#: value, not a decision**, configured at deployment.
+#: operator is alerted. **Alert only, never a refusal**: the per-network
+#: ceilings bound one caller, and a product-wide refusal would let anyone
+#: break every sign-up form by checking names. What the per-caller
+#: ceilings cannot see is an enumeration spread across more prefixes than
+#: they bound, and this is what notices one. **A value, not a decision**,
+#: configured at deployment.
 USERNAME_LOOKUPS_GLOBAL_HOURLY: Final = int(
     os.environ.get("SHIKKHOKPLUS_GLOBAL_HOURLY_USERNAME_LOOKUPS", "1000")
 )
@@ -412,6 +378,19 @@ HUB_MEDIA_OWNER_DAILY: Final = 30
 #: the moderation queue, and the cap also bounds target-existence probing.
 HUB_REPORT_ACCOUNT_DAILY: Final = 10
 
+#: Reports one network, its /64 (IPv4: /24), may file without an account in
+#: an hour (owner decision, 2026-11-29). A guest has no account to count,
+#: so the network is the unit. Hourly rather than daily because one IPv4
+#: /24 is often a carrier's NAT shared by many families: a day's allowance
+#: spent by one would silence the rest until tomorrow, an hour's only until
+#: the hour turns. Consumed before the target is looked up, so it also
+#: bounds how many ids one network can probe.
+HUB_GUEST_REPORT_IP_HOURLY: Final = 5
+
+#: The same per /48, higher because many subscribers of one carrier share
+#: a /48 [C-05]; it bounds one caller spreading across the /64s it holds.
+HUB_GUEST_REPORT_COARSE_IP_HOURLY: Final = 20
+
 #: Review writes one account may make in a day [H4]. Only a write that
 #: changes something counts, so an identical resubmit is free; five is a
 #: review and four second thoughts, across every batch the account reviews.
@@ -460,13 +439,9 @@ class ScopeKind(enum.Enum):
     cannot drift from the rule by someone reordering a dictionary.
 
     **The signup members are separate counters, not extra conditions
-    on the OTP ones** [BR2.1, NFR12.3]. Signup and OTP have OPPOSITE
-    disclosure properties by design -- the OTP response is
-    byte-identical whether or not a number is known, while the
-    already-added lookup discloses that a seat exists because that is
-    its purpose -- and conflating their controls is how one inherits
-    the other's assumptions. A signup refusal never consumes an OTP
-    allowance, and the reverse.
+    on the OTP ones** [BR2.1, NFR12.3]. Conflating their controls is how
+    one inherits the other's assumptions, and a signup refusal never
+    consumes an OTP allowance, nor the reverse.
 
     They count against distinct ``scope_kind`` values, so the shared
     ``rate_limit_counter`` table holds two independent cascades without
@@ -516,6 +491,10 @@ class ScopeKind(enum.Enum):
     HUB_OWNER_DAILY = "hub_owner_day"
     # The public hub's reports, one counter per reporting account.
     HUB_REPORT_DAILY = "hub_report_day"
+    # Reports filed without an account [0055], per network: the /64, then
+    # the /48. Sixteen characters each, inside `String(16)`.
+    HUB_GUEST_REPORT_IP_HOURLY = "hub_guest_ip_hr"
+    HUB_GUEST_REPORT_IP48_HOURLY = "hub_guest_ip48hr"
     # The public hub's anonymous page reads, one counter per network per
     # minute. Its refusal is never shown as an error envelope: the page
     # routes answer it with their own 429 page.
@@ -538,13 +517,8 @@ class ScopeKind(enum.Enum):
     # Email and passwords [0032], inside `String(16)` like the rest.
     EMAIL_GLOBAL_DAILY = "em_global_day"
     PASSWORD_FAIL_ID_HOURLY = "pw_fail_id_hour"  # noqa: S105 -- a name, not a password
-    # The already-added lookup's own cascade [SEC-4], never signup's.
-    LOOKUP_NUMBER_DAILY = "lk_number_day"
-    LOOKUP_IP_HOURLY = "lk_ip_hour"
-    LOOKUP_IP48_HOURLY = "lk_ip48_hour"
     # Alert-only [SEC-1]: counted and alerted on, never checked.
     PASSWORD_FAIL_GLOBAL_HOURLY = "pwf_global_hour"  # noqa: S105 -- a name
-    LOOKUP_GLOBAL_HOURLY = "lk_global_hour"
     # Completed contact replacements and removals per account per day
     # [U2: BR5.6]. Fifteen characters, inside `String(16)`. Consumed only
     # by the NON-committing consume, inside the change's own transaction.
@@ -583,7 +557,6 @@ _ALERTING_SCOPES: Final = frozenset(
         ScopeKind.VERIFY_FAIL_GLOBAL_HOURLY,
         ScopeKind.EMAIL_GLOBAL_DAILY,
         ScopeKind.PASSWORD_FAIL_GLOBAL_HOURLY,
-        ScopeKind.LOOKUP_GLOBAL_HOURLY,
         ScopeKind.USERNAME_LOOKUP_GLOBAL_HOURLY,
     }
 )
@@ -690,22 +663,15 @@ class CeilingBreach(ConflictError):
         }
     )
 
-    #: The already-added lookup's scopes. Their refusal is its own: HTTP
-    #: 429 ``auth.lookup.too_many`` with ``retryable`` false and no
-    #: retry-after hint, for the phone and the email form alike [U2:
-    #: BR4.4]. It used to read in signup's words with a 409; the lookup
-    #: contracts fix 429, and keeping the class keeps "do not retry".
-    #:
-    #: Usernames' Families A, B and C join it [U1: NFR2.6]: a typing
-    #: lookup, a claim and a sign-up replacement are each an existence
-    #: question, refused alike. The alert-only global scope is listed too,
-    #: though it never refuses, so no ``un_`` member can fall through to
-    #: the OTP path's words.
-    _LOOKUP_SCOPES: Final = frozenset(
+    #: Usernames' Families A, B and C [U1: NFR2.6]: a typing lookup, a
+    #: claim and a sign-up replacement are each an existence question,
+    #: refused alike with HTTP 429 ``auth.lookup.too_many``, ``retryable``
+    #: false and no retry-after hint; keeping the class keeps "do not
+    #: retry". The alert-only global scope is listed too, though it never
+    #: refuses, so no ``un_`` member can fall through to the OTP path's
+    #: words.
+    _EXISTENCE_SCOPES: Final = frozenset(
         {
-            ScopeKind.LOOKUP_NUMBER_DAILY,
-            ScopeKind.LOOKUP_IP_HOURLY,
-            ScopeKind.LOOKUP_IP48_HOURLY,
             ScopeKind.USERNAME_LOOKUP_IP_HOURLY,
             ScopeKind.USERNAME_LOOKUP_IP48_HOURLY,
             ScopeKind.USERNAME_LOOKUP_GLOBAL_HOURLY,
@@ -735,7 +701,7 @@ class CeilingBreach(ConflictError):
         :param scope: The scope that refused
         :param during_signup: The refusal is on the signup path
         """
-        if scope in self._LOOKUP_SCOPES:
+        if scope in self._EXISTENCE_SCOPES:
             super().__init__(
                 code="TEMPORARILY_UNAVAILABLE",
                 message_key="auth.lookup.too_many",
@@ -779,7 +745,13 @@ class CeilingBreach(ConflictError):
                 code="HUB_WRITE_CEILING",
                 message_key="hub.write_ceiling",
             )
-        elif scope is ScopeKind.HUB_REPORT_DAILY:
+        elif scope in (
+            ScopeKind.HUB_REPORT_DAILY,
+            ScopeKind.HUB_GUEST_REPORT_IP_HOURLY,
+            ScopeKind.HUB_GUEST_REPORT_IP48_HOURLY,
+        ):
+            # A guest's report form answers in the signed-in form's words:
+            # the reader's next step is the same, to come back later.
             super().__init__(
                 code="HUB_REPORT_CEILING",
                 message_key="hub.report_ceiling",
@@ -925,65 +897,6 @@ class CeilingChecker:
         """
         self._refuse_cooled_off(number, now, during_signup=True)
         self._consume(self._signup_scopes(number, ip_prefix, coarse_prefix), now)
-
-    def check_and_consume_lookup(
-        self,
-        number: str,
-        ip_prefix: str,
-        coarse_prefix: str,
-        now: dt.datetime | None = None,
-    ) -> None:
-        """Consume one already-added lookup, refusing at the narrowest breach.
-
-        **A cascade of its own, never signup's** [SEC-4]: the lookup is
-        anonymous and repeatable, so sharing signup's per-number
-        allowance let anyone stop a number from signing up by looking it
-        up three times. Same ``_consume``, so the same narrowest-first
-        order and release-on-refusal accounting.
-
-        Called for every number, recorded or not, before anything is
-        read: the refusal must not depend on whether a seat exists.
-
-        A lookup the cascade lets through is then counted product-wide,
-        alert-only: it alerts on the lookup that fills the hour's scope,
-        once, and never refuses [SEC-4]. Served lookups are what
-        disclose, so they are what is counted; a refused one is already
-        bounded by the scope that refused it.
-
-        :param number: The number looked up
-        :param ip_prefix: The caller's /64 (IPv4: /24)
-        :param coarse_prefix: The caller's /48 (IPv4: /24)
-        :param now: The moment to count against, or None for the clock
-        :return: None
-        :raises CeilingBreach: A lookup ceiling refused this request
-        """
-        self._consume(
-            [
-                (
-                    _Scope(
-                        ScopeKind.LOOKUP_NUMBER_DAILY, LOOKUP_PER_NUMBER_DAILY, _DAY
-                    ),
-                    number,
-                ),
-                (
-                    _Scope(ScopeKind.LOOKUP_IP_HOURLY, LOOKUP_PER_IP_HOURLY, _HOUR),
-                    ip_prefix,
-                ),
-                (
-                    _Scope(
-                        ScopeKind.LOOKUP_IP48_HOURLY,
-                        LOOKUP_PER_COARSE_IP_HOURLY,
-                        _HOUR,
-                    ),
-                    coarse_prefix,
-                ),
-            ],
-            now,
-        )
-        alerting = _Scope(ScopeKind.LOOKUP_GLOBAL_HOURLY, LOOKUP_GLOBAL_HOURLY, _HOUR)
-        moment = now or dt.datetime.now(tz=dt.UTC)
-        if self._increment(alerting, GLOBAL_SCOPE_VALUE, moment) == alerting.limit:
-            fire_ceiling_alert(alerting.kind.value)
 
     def check_and_consume_username_lookup(
         self,
@@ -1541,6 +1454,50 @@ class CeilingChecker:
         """
         scope = _Scope(ScopeKind.HUB_REPORT_DAILY, HUB_REPORT_ACCOUNT_DAILY, _DAY)
         self._consume([(scope, str(account_id))], now)
+
+    def check_and_consume_hub_guest_report(
+        self,
+        ip_prefix: str,
+        coarse_prefix: str,
+        now: dt.datetime | None = None,
+    ) -> None:
+        """Consume one report filed without an account, narrowest scope first.
+
+        A cascade of its own, never the signed-in one's: it counts networks,
+        not accounts, so a guest flood cannot spend any account's allowance
+        and an account's reports never spend a network's. Committed by
+        :meth:`_consume` before the target is looked up, so the count stands
+        whatever the report turns out to be -- a duplicate or an unknown id
+        included.
+
+        :param ip_prefix: The caller's /64 (IPv4: /24)
+        :param coarse_prefix: The caller's /48 (IPv4: /24)
+        :param now: The moment to count against, or None for the clock
+        :return: None
+        :raises CeilingBreach: The network has filed this hour's allowance;
+            its code is ``HUB_REPORT_CEILING``
+        """
+        self._consume(
+            [
+                (
+                    _Scope(
+                        ScopeKind.HUB_GUEST_REPORT_IP_HOURLY,
+                        HUB_GUEST_REPORT_IP_HOURLY,
+                        _HOUR,
+                    ),
+                    ip_prefix,
+                ),
+                (
+                    _Scope(
+                        ScopeKind.HUB_GUEST_REPORT_IP48_HOURLY,
+                        HUB_GUEST_REPORT_COARSE_IP_HOURLY,
+                        _HOUR,
+                    ),
+                    coarse_prefix,
+                ),
+            ],
+            now,
+        )
 
     def consume_hub_media(
         self, owner_id: uuid.UUID, now: dt.datetime | None = None

@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,6 +19,7 @@ import com.shikkhokplus.app.core.designsystem.TAG_SCAFFOLD_BACK
 import com.shikkhokplus.app.core.network.ApiClient
 import com.shikkhokplus.app.core.network.HttpProfileRepository
 import com.shikkhokplus.app.core.network.TokenStore
+import com.shikkhokplus.app.feature.profile.ProfileRepository
 import com.shikkhokplus.app.core.session.SessionViewModel
 import com.shikkhokplus.app.core.session.ui.LensPickerScreen
 import com.shikkhokplus.app.core.session.ui.TAG_LENS_PICKER
@@ -31,6 +33,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,17 +73,39 @@ class UsernameGateRoutingTest {
     private val reads = AtomicInteger(0)
     private val tokens = TokenStore.InMemory().apply { save("access", "refresh") }
 
-    /** Answer the n-th `GET /v1/me` with the n-th body, the last one thereafter. */
+    /**
+     * Answer the n-th `GET /v1/me` with the n-th body, the last one thereafter.
+     *
+     * **Mapped up front, served inline.** Each body goes through the real
+     * [HttpProfileRepository] and [ApiClient] over a [MockEngine] once,
+     * before anything is composed, so a 503 and a 200 still become exactly
+     * what the app would make of them. During the test the session reads
+     * those results in order on its own thread. Ktor 2's mock engine always
+     * answers on the JVM-wide IO pool, and late in a full run handing that
+     * answer back to the main looper could outlast the wait: the cold-start
+     * read sat in `Resolving` with its request already answered. What is
+     * under test is which screen the answers route to, not thread hand-off,
+     * so the paused clock alone now decides the timing.
+     */
     private fun model(vararg answers: Pair<HttpStatusCode, String>): SessionViewModel {
+        var served = 0
         val engine =
             MockEngine { request ->
                 assertEquals("/v1/me", request.url.encodedPath)
-                val n = reads.getAndIncrement()
-                val (status, body) = answers[minOf(n, answers.lastIndex)]
+                val (status, body) = answers[served++]
                 respond(body, status, headersOf("Content-Type", "application/json"))
             }
-        return SessionViewModel(HttpProfileRepository(ApiClient.build("https://staging.example", engine, tokens)))
+        val http = HttpProfileRepository(ApiClient.build("https://staging.example", engine, tokens))
+        val results = runBlocking { answers.map { http.profile() } }
+        val repository =
+            object : ProfileRepository by http {
+                override suspend fun profile() = results[minOf(reads.getAndIncrement(), results.lastIndex)]
+            }
+        return SessionViewModel(repository).also { session = it }
     }
+
+    /** The session under test, so a timeout can say where it stopped. */
+    private var session: SessionViewModel? = null
 
     /** The signed-in root, routed as `AppRoot` routes it. */
     @Composable
@@ -229,9 +254,17 @@ class UsernameGateRoutingTest {
 
     /** Produce frames one at a time until [done], under the paused clock. */
     private fun settleUntil(done: () -> Boolean) {
-        compose.waitUntil(TIMEOUT_MS) {
-            compose.mainClock.advanceTimeByFrame()
-            done()
+        try {
+            compose.waitUntil(TIMEOUT_MS) {
+                compose.mainClock.advanceTimeByFrame()
+                done()
+            }
+        } catch (e: ComposeTimeoutException) {
+            throw AssertionError(
+                "timed out after ${reads.get()} read(s), session ${session?.state?.value}, " +
+                    "clock ${compose.mainClock.currentTime} ms, frames ${frames.takeLast(FRAMES_SHOWN)}",
+                e,
+            )
         }
     }
 
@@ -248,6 +281,7 @@ class UsernameGateRoutingTest {
         // passing run nothing; it only decides how long a failing one
         // waits. Build and Test saw a 5 s bound expire once under load.
         const val TIMEOUT_MS = 20_000L
+        const val FRAMES_SHOWN = 8
         const val HALF_INTERVAL_MS = 15_000L
 
         const val REQUIRED_ONE_LENS =

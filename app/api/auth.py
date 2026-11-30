@@ -45,7 +45,7 @@ from app.accounts.passwords import complete_setup, grant_setup, sign_in
 from app.accounts.service import complete_signup
 from app.api.deps import authenticated_account
 from app.audit.log import AuthEvent, write_audit
-from app.auth import otp
+from app.auth import otp, pending
 from app.auth.ceilings import CeilingBreach, CeilingChecker, SendBudget
 from app.auth.client_address import client_coarse_prefix, client_prefix
 from app.auth.delivery import deliver_code
@@ -312,6 +312,11 @@ def verify_code(
             destination=body.identifier.rate_key, ip_prefix=ip_prefix
         )
 
+    # Read before the code is checked, reported only once it is accepted:
+    # a refusal below carries nothing of it (owner decision 2026-11-29).
+    had_draft = pending.has_draft(session, identifier=body.identifier)
+    created: list[uuid.UUID] = []
+
     def complete(
         verifying: Session, otp_request_id: uuid.UUID, moment: dt.datetime
     ) -> uuid.UUID | None:
@@ -322,13 +327,16 @@ def verify_code(
         :param moment: The moment of verification
         :return: The new account, or None when no draft is bound
         """
-        return complete_signup(
+        account = complete_signup(
             verifying,
             otp_request_id=otp_request_id,
             correlation_id=correlation_id,
             now=moment,
             replacement=replacement,
         )
+        if account is not None:
+            created.append(account)
+        return account
 
     try:
         account_id = otp.verify(
@@ -350,6 +358,7 @@ def verify_code(
         mfa_required=grant.mfa_required,
         password_setup_token=grant.token,
         password_setup_expires_in=grant.expires_in,
+        existing_account=had_draft and not created,
     )
 
 

@@ -19,7 +19,6 @@ import com.shikkhokplus.app.core.network.HttpClassCalendarRepository
 import com.shikkhokplus.app.core.network.HttpMarksRepository
 import com.shikkhokplus.app.core.network.HttpRosterRepository
 import com.shikkhokplus.app.core.network.HttpSessionsRepository
-import com.shikkhokplus.app.core.queue.QueueStore
 import com.shikkhokplus.app.feature.batchdetail.BatchDetailState
 import com.shikkhokplus.app.feature.batchdetail.BatchDetailViewModel
 import com.shikkhokplus.app.feature.batchdetail.BatchTab
@@ -27,6 +26,7 @@ import com.shikkhokplus.app.feature.batchdetail.ui.BatchDetailScreen
 import com.shikkhokplus.app.feature.batchdetail.ui.ClassesTab
 import com.shikkhokplus.app.feature.batchdetail.ui.EditBatchScreen
 import com.shikkhokplus.app.feature.batchdetail.ui.ExamsTab
+import com.shikkhokplus.app.feature.batchdetail.ui.FeesTab
 import com.shikkhokplus.app.feature.batchdetail.ui.NoticesTab
 import com.shikkhokplus.app.feature.batchdetail.ui.StudentsTab
 import com.shikkhokplus.app.feature.fees.FeeReader
@@ -47,12 +47,10 @@ import io.ktor.client.HttpClient
  * as before; only where they are shown changed.
  *
  * @param client The authenticated HTTP client
- * @param queue The device's queue of unsent writes, for topics
  * @param navController The controller to navigate with
  */
 internal fun NavGraphBuilder.batchDetailRoute(
     client: HttpClient,
-    queue: QueueStore,
     navController: NavHostController,
 ) {
     composable(
@@ -106,7 +104,6 @@ internal fun NavGraphBuilder.batchDetailRoute(
             onSelect = detail::select,
             onBack = { navController.popBackStack() },
             onSchedule = { navController.navigate(Destination.BatchSchedule.of(id)) },
-            onExtraFees = { navController.navigate(Destination.ExtraFees.of(id)) },
             onEdit = { editing = true },
             showAdd = showsAdd(state.tab, rosterState),
             onAdd = {
@@ -115,12 +112,13 @@ internal fun NavGraphBuilder.batchDetailRoute(
                     // anyone not on the teacher's list yet [0018].
                     BatchTab.STUDENTS -> navController.navigate(Destination.PickStudents.of(id, name))
                     BatchTab.CLASSES -> addingClass = true
+                    BatchTab.FEES -> navController.navigate(Destination.RaiseExtraFee.of(id))
                     BatchTab.EXAMS -> navController.navigate(Destination.CreateExam.of(id))
                     BatchTab.NOTICES -> composingNotice = true
                 }
             },
-        ) {
-            when (state.tab) {
+        ) { shown ->
+            when (shown) {
                 BatchTab.STUDENTS ->
                     StudentsTab(
                         roster = rosterState,
@@ -150,6 +148,12 @@ internal fun NavGraphBuilder.batchDetailRoute(
                         onPickMonth = calendar::pick,
                         onDay = calendar::tapDay,
                         onRetry = calendar::retry,
+                    )
+                BatchTab.FEES ->
+                    FeesTab(
+                        onMonth = { navController.navigate(Destination.BatchMonth.of(id, name, null)) },
+                        onExtraFees = { navController.navigate(Destination.ExtraFees.of(id)) },
+                        onRaiseFee = { navController.navigate(Destination.RaiseExtraFee.of(id)) },
                     )
                 BatchTab.EXAMS ->
                     ExamsTab(
@@ -182,7 +186,9 @@ internal fun NavGraphBuilder.batchDetailRoute(
                 onDismiss = { addingClass = false },
             )
         }
-        ClassScreensHost(client, queue, calendar)
+        ClassScreensHost(calendar) { clazz ->
+            navController.navigate(Destination.BatchClass.of(id, clazz.sessionId, clazz.date, name))
+        }
     }
 }
 
@@ -231,7 +237,7 @@ private fun afterAddingClass(state: SessionsUiState, adding: Boolean, reload: ()
  */
 private fun showsAdd(tab: BatchTab, roster: RosterUiState): Boolean =
     when (tab) {
-        BatchTab.NOTICES -> false
+        BatchTab.NOTICES, BatchTab.FEES -> false
         BatchTab.STUDENTS -> roster !is RosterUiState.Empty
         else -> true
     }

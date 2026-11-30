@@ -263,6 +263,73 @@ class MyClassViewModel(
         )
     }
 
+    /** Mark every seat present: "All present" on the class screen. */
+    fun markAllPresent() =
+        _state.update {
+            val roster = (it.body as? MyClassBody.Loaded)?.roster ?: return@update it
+            if (!roster.writable || it.saving || it.absent.isEmpty()) return@update it
+            it.copy(absent = emptySet(), failureKey = null, saved = false)
+        }
+
+    /**
+     * The class screen's one Save: what was taught, when it was typed and
+     * differs from what is stored, then every seat's mark, where the class
+     * still takes attendance. Online only, as before: a failure says so and
+     * keeps everything on screen, and the attendance replay key survives
+     * it, so Save again is recognised rather than recorded twice.
+     */
+    fun save() {
+        val current = _state.value
+        val roster = (current.body as? MyClassBody.Loaded)?.roster ?: return
+        if (current.saving) return
+        val topic = current.topic.trim()
+        val sendTopic = topic.isNotEmpty() && topic != roster.topic.orEmpty().trim()
+        if (!sendTopic && !roster.writable) return
+        _state.update { it.copy(saving = true, failureKey = null, saved = false) }
+        viewModelScope.launch {
+            var now = roster
+            if (sendTopic) {
+                val body = ClassTopicBodyDto(now.topicVersion, newMutationId(), topic, plan = false)
+                when (val result = repository.writeTopic(sessionId, body)) {
+                    is AuthResult.Ok -> now = now.copy(topic = topic, topicVersion = result.value.topicVersion)
+                    else -> return@launch failed(now, result)
+                }
+            }
+            if (now.writable) {
+                val marks = now.seats.map { ClassSeatMarkDto(it.enrollmentId, it.enrollmentId !in current.absent) }
+                val body = ClassAttendanceBodyDto(now.attendanceVersion, attendanceKey, marks)
+                when (val result = repository.submitAttendance(sessionId, body)) {
+                    is AuthResult.Ok -> {
+                        attendanceKey = newMutationId()
+                        val present = marks.associate { it.enrollmentId to it.present }
+                        now =
+                            now.copy(
+                                attendanceVersion = result.value.attendanceVersion,
+                                seats = now.seats.map { it.copy(present = present[it.enrollmentId]) },
+                            )
+                    }
+                    else -> return@launch failed(now, result)
+                }
+            }
+            _state.update { it.copy(body = MyClassBody.Loaded(now), saving = false, saved = true) }
+        }
+    }
+
+    /**
+     * A write in [save] failed: keep what did save, say why.
+     *
+     * @param now The roster as far as it saved
+     * @param result The refusal or transport failure
+     */
+    private fun failed(now: ClassRosterDto, result: AuthResult<*>) {
+        val key =
+            when (result) {
+                is AuthResult.Refused -> result.envelope.error.messageKey
+                else -> OFFLINE_KEY
+            }
+        _state.update { it.copy(body = MyClassBody.Loaded(now), saving = false, failureKey = key) }
+    }
+
     private fun <T> write(send: suspend () -> AuthResult<T>, apply: (T) -> ClassRosterDto) {
         _state.update { it.copy(saving = true, failureKey = null, saved = false) }
         viewModelScope.launch {

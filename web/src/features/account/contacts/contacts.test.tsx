@@ -2,7 +2,7 @@
  * Settings → Phone and email, signed in against a mocked API, test-after
  * from functional-spec W6 [FR8.1] [FR8.2] [FR8.3] [FR8.4] [NFR3.13].
  */
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Me } from '../../../api/endpoints'
@@ -104,11 +104,14 @@ describe('the contacts screen', () => {
     }
   })
 
-  it('one present contact still yields Remove: the client reads no count', async () => {
+  // Changed by the v2 design: the only way to sign in is not offered for
+  // removal, and says why; the server still refuses it (last_one, below).
+  it('the only contact is not offered for removal, and says why', async () => {
     me = { ...me, email: null }
     renderRoutes(securityRoutes, '/settings/contacts')
     await screen.findByText('01711-234567')
-    expect(within(card('phone')).getByRole('button', { name: en('contacts_remove') })).toBeEnabled()
+    expect(within(card('phone')).queryByRole('button', { name: en('contacts_remove') })).toBeNull()
+    expect(within(card('phone')).getByText(en('web_contacts_only_phone'))).toBeInTheDocument()
     expect(within(card('email')).getByText(en('contacts_no_email'))).toBeInTheDocument()
     expect(within(card('email')).getByRole('link', { name: 'Add email' })).toHaveAttribute(
       'href',
@@ -234,6 +237,37 @@ describe('replace', () => {
   })
 })
 
+describe('replace: a new code', () => {
+  it('really resends to the same value, without asking for the password again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderRoutes(securityRoutes, '/settings/contact/email/replace')
+      await user.type(
+        await screen.findByLabelText(en('contacts_new_email_label')),
+        'new@example.com',
+      )
+      await user.type(screen.getByLabelText(en('web_password_current')), 'correct horse')
+      await user.click(screen.getByRole('button', { name: 'Send code' }))
+      await screen.findByText(en('contacts_code_sent_new_email'))
+      for (let s = 0; s < 61; s += 1) await act(() => vi.advanceTimersByTimeAsync(1000))
+      await user.click(await screen.findByRole('button', { name: en('auth_resend') }))
+      expect(
+        await screen.findByText(en('web_contacts_resent', 'new@example.com')),
+      ).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(posts('/v1/me/contact')).toHaveLength(2)
+    expect(posts('/v1/me/contact')[1]!.body).toEqual({
+      email: 'new@example.com',
+      password: 'correct horse',
+    })
+    // Still on the code step: no detour back to the password.
+    expect(screen.queryByLabelText(en('web_password_current'))).toBeNull()
+  })
+})
+
 describe('remove', () => {
   async function openSheet(kind: 'phone' | 'email' = 'email') {
     renderRoutes(securityRoutes, '/settings/contacts')
@@ -245,7 +279,7 @@ describe('remove', () => {
   const sheetPassword = () => screen.getByLabelText(en('web_password_current'))
   const confirm = () =>
     within(screen.getByTestId('remove-contact-sheet')).getByRole('button', {
-      name: en('contacts_remove_confirm'),
+      name: /^Remove (number|email)$/,
     })
 
   async function removeWith(password = 'correct horse') {
@@ -256,6 +290,7 @@ describe('remove', () => {
   it('names the contact, focuses the password, and sends {kind, password}', async () => {
     const sheet = await openSheet()
     expect(sheet).toHaveTextContent(en('contacts_remove_body', 'rina@example.com'))
+    expect(sheet).toHaveTextContent(en('web_contacts_remove_invites_email'))
     expect(document.activeElement).toBe(sheetPassword())
     const before = meReads().length
     onRemove = () => {
@@ -328,7 +363,7 @@ describe('remove', () => {
     await openSheet()
     await removeWith()
     await screen.findByRole('alert')
-    await userEvent.click(screen.getByRole('button', { name: en('action_cancel') }))
+    await userEvent.click(screen.getByRole('button', { name: en('web_contacts_keep_it') }))
     await userEvent.click(
       within(card('email')).getByRole('button', { name: en('contacts_remove') }),
     )

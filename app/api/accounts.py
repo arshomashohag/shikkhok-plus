@@ -1,4 +1,4 @@
-"""Signup, the already-added lookup, and the invitation routes.
+"""Signup, the username availability check, and the invitation routes.
 
 **This is the Unit that creates an unauthenticated surface**, so the
 two public routes here are the ones to read carefully
@@ -7,12 +7,13 @@ attendance record: the unauthenticated surface is confined to identity,
 which is what keeps its blast radius the identity component rather than
 the product.
 
-Both are bounded by signup's **own** ceilings [BR2.1], counted
-separately from the OTP path's. Signup and OTP have opposite disclosure
-properties by design -- the OTP response is byte-identical whether or
-not the number is known, while the lookup discloses that a seat exists
-because that is its purpose -- and conflating their controls is how one
-inherits the other's assumptions.
+Signup is bounded by its **own** ceilings [BR2.1], counted separately
+from the OTP path's, and the availability check by the username lookup
+ceilings [U1: NFR2.1]. **Nothing here says, before a code is verified,
+whether a teacher already added a number**: the public already-added
+lookup was removed on 2026-11-30 at the product owner's decision. A
+seat a teacher recorded reaches its person only after sign-in, as an
+invitation read through :class:`InvitationLens`.
 
 The four invitation routes each resolve an :class:`InvitationLens`
 carrying the one seat they may touch, so the route-enumeration gate
@@ -25,12 +26,10 @@ import datetime as dt
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
-from fastapi.exceptions import RequestValidationError
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 from sqlalchemy.orm import Session
 
-from app.accounts import decisions, service, usernames
-from app.accounts.identifier import EMAIL_MAX_LENGTH, Channel, Identifier
+from app.accounts import decisions, usernames
 from app.api.auth import (
     coarse_prefix_of,
     correlation_of,
@@ -54,17 +53,13 @@ from app.gateway.sms import SmsGateway
 from app.money import Money as DomainMoney
 from app.money.wire import to_wire
 from app.schemas.accounts import (
-    AlreadyAddedResponse,
     DecisionResponse,
     InvitationResponse,
-    RoleName,
     SignupRequest,
     SignupResponse,
 )
 from app.schemas.errors import ErrorEnvelope
-from app.schemas.identifier import EmailField
 from app.schemas.money import Money as WireMoney
-from app.schemas.phone import PhoneField
 from app.schemas.usernames import (
     UsernameAvailabilityRequest,
     UsernameAvailabilityResponse,
@@ -73,20 +68,6 @@ from app.schemas.usernames import (
 __all__ = ["router"]
 
 router = APIRouter(prefix="/v1", tags=["accounts"])
-
-#: The wire role names, keyed by the service enum. A mapping rather
-#: than ``.value``, so the contract's vocabulary cannot drift from the
-#: service's by somebody renaming an enum member.
-#:
-#: Typed to ``RoleName`` rather than to ``str``, so the crossing is
-#: checked at compile time: a value here that the schema does not
-#: declare is a mypy error rather than a response that validates
-#: differently from the committed contract.
-_ROLE_NAMES: dict[service.SignupRole, RoleName] = {
-    service.SignupRole.TEACHER: "teacher",
-    service.SignupRole.STUDENT: "student",
-    service.SignupRole.GUARDIAN: "guardian",
-}
 
 
 def get_gateway() -> SmsGateway:
@@ -278,77 +259,6 @@ def sign_up(
     session.commit()
 
     return SignupResponse(account_id=draft_id, code_sent_to=identifier.value)
-
-
-@router.get("/accounts/already-added", response_model=AlreadyAddedResponse)
-def lookup_already_added(
-    request: Request,
-    session: Annotated[Session, Depends(get_session)],
-    phone: Annotated[PhoneField | None, Query()] = None,
-    email: Annotated[
-        EmailField | None,
-        Query(
-            max_length=EMAIL_MAX_LENGTH,
-            description="Exactly one of phone or email [U2: FR6.7].",
-        ),
-    ] = None,
-) -> AlreadyAddedResponse:
-    """Report whether a teacher recorded this contact, and nothing more.
-
-    **This route discloses that a seat exists, deliberately**
-    [BR2.3, AC1.12.2]. That is its purpose, and it is why BR2.2's
-    byte-identical requirement applies to the OTP endpoint and not to
-    this one. What is bounded is the WIDTH -- never the teacher, never
-    the batch, never the name [C-06] -- and the rate, through the
-    lookup's own ceilings. **Never signup's** [SEC-4]: three anonymous
-    lookups used to spend a number's whole daily signup allowance.
-
-    Public, and in ``PUBLIC_ROUTES``: it is called while the signup
-    form renders, before any account exists.
-
-    **The email form** [U2: BR4.1 to BR4.4] reports only a seat a teacher
-    recorded with that address and no phone, never whether an account
-    holds the address, so its answer is the same whether or not one does.
-    Both forms share the lookup ceilings, keyed on the contact's counter
-    key, and are refused with 429 before anything is read.
-
-    :param request: The incoming request
-    :param session: The request-scoped session
-    :param phone: The number typed into the form, canonicalised on the
-        way in like every other number, so the ceiling and the lookup
-        both see one spelling
-    :param email: Or the address, trimmed and lowercased on the way in
-    :return: Existence and the role to lock; never a name
-    :raises RequestValidationError: Neither or both were given
-    :raises CeilingBreach: A lookup ceiling refused this request
-    """
-    if (phone is None) == (email is None):
-        # Before any ceiling is counted or anything is read [BR4.1].
-        raise RequestValidationError(
-            [{"loc": ("query", "phone"), "msg": "exactly one of phone or email"}]
-        )
-    contact = (
-        Identifier(Channel.PHONE, phone)
-        if phone is not None
-        else Identifier(Channel.EMAIL, email or "")
-    )
-    CeilingChecker(session).check_and_consume_lookup(
-        number=contact.rate_key,
-        ip_prefix=ip_prefix_of(request),
-        coarse_prefix=coarse_prefix_of(request),
-    )
-
-    found = service.already_added(session, contact)
-    return AlreadyAddedResponse(
-        already_added=found.exists,
-        # NEVER the name [C-06]. Empty rather than absent where a seat
-        # exists, because the Android mapper already in the field treats
-        # a seat with a null name as a broken response and shows an
-        # error instead of the role-locked form. Empty locks the role
-        # and pre-fills nothing, which is the behaviour wanted.
-        display_name="" if found.exists else None,
-        role=_ROLE_NAMES[found.role] if found.role is not None else None,
-    )
 
 
 @router.post(

@@ -439,7 +439,7 @@
         "type": "object"
       },
       "AdminHubQueueItem": {
-        "description": "One row of the moderation queue.\n\n:ivar kind: ``report``, ``listing``, ``media`` or ``review``\n:ivar report_id: The report, for a report row\n:ivar target_kind: What was reported or suspended\n:ivar target_id: The target's id; a reply's is its review's\n:ivar owner_id: The owner the listing belongs to, when known\n:ivar title: The target's public name: an owner's public name or a\n    batch's public title\n:ivar fields: Everything the owner, or a review's author, submitted for\n    display on the target\n:ivar reason: The report reason, the suspension reason code, or why a\n    held photo, review or reply was held; None for one waiting for\n    review\n:ivar note: The reporter's note, for a report row\n:ivar reporter_ref: The opaque reporter label, for a report row\n:ivar waited_hours: Whole hours since the report, the suspension, the\n    hold, the upload, or a review's or reply's submit or edit\n:ivar author_ref: For a review or reply, the review author's opaque\n    reference; for a reply, the author of the review it answers\n:ivar author_role: That author's role",
+        "description": "One row of the moderation queue.\n\n:ivar kind: ``report``, ``listing``, ``media`` or ``review``\n:ivar report_id: The report, for a report row\n:ivar target_kind: What was reported or suspended\n:ivar target_id: The target's id; a reply's is its review's\n:ivar owner_id: The owner the listing belongs to, when known\n:ivar title: The target's public name: an owner's public name or a\n    batch's public title\n:ivar fields: Everything the owner, or a review's author, submitted for\n    display on the target\n:ivar reason: The report reason, the suspension reason code, or why a\n    held photo, review or reply was held; None for one waiting for\n    review\n:ivar note: The reporter's note, for a report row\n:ivar reporter_ref: The opaque reporter label, for a report row\n:ivar waited_hours: Whole hours since the report, the suspension, the\n    hold, the upload, or a review's or reply's submit or edit\n:ivar author_ref: For a review or reply, the review author's opaque\n    reference; for a reply, the author of the review it answers\n:ivar author_role: That author's role\n:ivar reporter_kind: For a report row, ``account`` or ``guest`` [0055];\n    None for any other row. A guest's report has no ``reporter_ref``\n:ivar contact_given: For a guest's report, whether they left a way to be\n    reached; None for any other row. The contact itself never appears",
         "properties": {
           "author_ref": {
             "anyOf": [
@@ -462,6 +462,17 @@
               }
             ],
             "title": "Author Role"
+          },
+          "contact_given": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Given"
           },
           "fields": {
             "items": {
@@ -526,6 +537,21 @@
             ],
             "title": "Report Id"
           },
+          "reporter_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "account",
+                  "guest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporter Kind"
+          },
           "reporter_ref": {
             "anyOf": [
               {
@@ -581,7 +607,7 @@
         "type": "object"
       },
       "AdminHubQueueResponse": {
-        "description": "The moderation queue, oldest first.\n\n:ivar kind: Which queue this is\n:ivar items: Its rows",
+        "description": "The moderation queue, oldest first; open reports child safety first.\n\n:ivar kind: Which queue this is\n:ivar items: Its rows",
         "properties": {
           "items": {
             "items": {
@@ -855,7 +881,8 @@
               "fake",
               "misleading",
               "other",
-              "personal_info"
+              "personal_info",
+              "spam"
             ],
             "title": "Reason Code",
             "type": "string"
@@ -1548,51 +1575,6 @@
           "workspaces"
         ],
         "title": "AdminWorkspacesResponse",
-        "type": "object"
-      },
-      "AlreadyAddedResponse": {
-        "additionalProperties": false,
-        "description": "What the lookup may say about a number [BR2.3, BR4.5].\n\n**The absences are the requirement.** No teacher name, no teacher\nid, no batch name, no batch subject, no fee, no enrollment id, and\nno name for the person [C-06]. With any of those this becomes an\noracle readable by anyone who can type a phone number [AC1.12.2].\n\n:ivar already_added: Whether a teacher recorded this number\n:ivar display_name: **Deprecated, and never a name.** Kept so\n    clients already installed still parse the response: an empty\n    string when ``already_added`` is true, None otherwise. A\n    guardian reads the child's name after sign-in, from\n    ``InvitationResponse.child_name``\n:ivar role: The role to lock the form to, or None",
-        "properties": {
-          "already_added": {
-            "title": "Already Added",
-            "type": "boolean"
-          },
-          "display_name": {
-            "anyOf": [
-              {
-                "maxLength": 0,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "deprecated": true,
-            "description": "Deprecated and never a name: an empty string when already_added is true, null otherwise. Kept only so clients already installed still parse the response.",
-            "title": "Display Name"
-          },
-          "role": {
-            "anyOf": [
-              {
-                "enum": [
-                  "guardian",
-                  "student",
-                  "teacher"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Role"
-          }
-        },
-        "required": [
-          "already_added"
-        ],
-        "title": "AlreadyAddedResponse",
         "type": "object"
       },
       "AnnouncementBodyRequest": {
@@ -6379,6 +6361,81 @@
         "title": "HubFeedbackRequest",
         "type": "object"
       },
+      "HubGuestReportRequest": {
+        "additionalProperties": false,
+        "description": "A report on a public hub page from someone with no account [0055].\n\nThe target is named by the id its public page already carries: an owner\npage's owner id, a batch page's batch id, a review's id for a review or\nfor its reply. A photo is reported from an account. An unknown,\nunpublished or unreportable target answers ``REPORT_TARGET_NOT_FOUND``\n(404), the same for all; an identical report already waiting answers\n202 as a new one does.\n\n:ivar target_kind: ``owner_listing``, ``batch_listing``, ``review`` or\n    ``reply``\n:ivar target_id: The target's public id\n:ivar reason: ``child_safety``, ``wrong_information``, ``offensive``,\n    ``spam`` or ``other``\n:ivar details: Optional details, at most 500 characters; folded to\n    single spaces, and refused with ``HUB_TEXT_CONTAINS_CONTACT`` if\n    they carry a phone number\n:ivar contact_phone: A Bangladeshi mobile number to be reached on, or\n    None; never shown to an administrator\n:ivar contact_email: Or an email address; at most one of the two",
+        "properties": {
+          "contact_email": {
+            "anyOf": [
+              {
+                "description": "An email address, at most 254 characters. It is stored and returned trimmed and lowercased.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "contact_phone": {
+            "anyOf": [
+              {
+                "description": "A Bangladeshi mobile number. Any common spelling is accepted (01711234567, 01711-234567, +8801711234567, Bangla digits); it is stored and returned as +8801XXXXXXXXX.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Phone"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "reason": {
+            "enum": [
+              "child_safety",
+              "offensive",
+              "other",
+              "spam",
+              "wrong_information"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "batch_listing",
+              "owner_listing",
+              "reply",
+              "review"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "target_id",
+          "target_kind"
+        ],
+        "title": "HubGuestReportRequest",
+        "type": "object"
+      },
       "HubReportRequest": {
         "additionalProperties": false,
         "description": "A reader's report about one hub target.\n\n:ivar target_kind: ``owner_listing``, ``batch_listing``, ``media``,\n    ``review`` or ``reply``\n:ivar target_id: The target's id: an owner id for an owner listing, a\n    batch id for a batch listing, a media id for a photo\n:ivar reason: A closed reason\n:ivar note: An optional note; it may not carry a phone number",
@@ -6402,7 +6459,8 @@
               "fake",
               "misleading",
               "other",
-              "personal_info"
+              "personal_info",
+              "spam"
             ],
             "title": "Reason",
             "type": "string"
@@ -9475,7 +9533,7 @@
       },
       "OwnerListingUpdateRequest": {
         "additionalProperties": false,
-        "description": "Edit the owner's listing; an omitted field is left alone.\n\nAn empty string clears a nullable text field.\n\n:ivar slug: The public path segment\n:ivar public_name: The name shown publicly\n:ivar public_name_latin: The owner's own Latin spelling of the name,\n    so a search typed in English finds a Bangla name\n:ivar headline_en: The English headline\n:ivar headline_bn: The Bangla headline\n:ivar bio_en: The English biography\n:ivar bio_bn: The Bangla biography\n:ivar qualifications: Qualifications\n:ivar teaching_mode: How the owner teaches\n:ivar district_code: The district's BBS code\n:ivar upazila_code: The upazila's BBS code; must lie in the district\n:ivar street_address: A centre's street address\n:ivar public_contact_phone: The one number shown publicly\n:ivar accepts_enquiries: Whether the owner agrees to receive join\n    requests; stored even while join requests are switched off\n:ivar place: Where the owner teaches, ``latitude,longitude`` in decimal\n    degrees; the server keeps only the grid cell around it [0051], and\n    an empty string removes it",
+        "description": "Edit the owner's listing; an omitted field is left alone.\n\nAn empty string clears a nullable text field.\n\n:ivar slug: The public path segment\n:ivar public_name: The name shown publicly\n:ivar public_name_latin: The owner's own Latin spelling of the name,\n    so a search typed in English finds a Bangla name\n:ivar headline_en: The English headline\n:ivar headline_bn: The Bangla headline\n:ivar bio_en: The English biography\n:ivar bio_bn: The Bangla biography\n:ivar qualifications: Qualifications\n:ivar teaching_mode: How the owner teaches\n:ivar district_code: The district's BBS code\n:ivar upazila_code: The upazila's BBS code; must lie in the district\n:ivar street_address: A coaching centre's street address, shown on its\n    public owner and batch pages; folded to one line, and an empty or\n    blank value removes it. A solo tutor's is refused with\n    ``HUB_ADDRESS_CENTRE_ONLY``\n:ivar public_contact_phone: The one number shown publicly\n:ivar accepts_enquiries: Whether the owner agrees to receive join\n    requests; stored even while join requests are switched off\n:ivar place: Where the owner teaches, ``latitude,longitude`` in decimal\n    degrees; the server keeps only the grid cell around it [0051], and\n    an empty string removes it",
         "properties": {
           "accepts_enquiries": {
             "anyOf": [
@@ -11067,7 +11125,7 @@
       },
       "ProfileUpdateRequest": {
         "additionalProperties": false,
-        "description": "What a person may change about themselves.\n\n**Name and address only.** A profile write cannot touch the phone\nnumber, which is the login and changes only through the OTP path,\nand it cannot touch a lens: a role is computed per request from\nowned batches and enrollments and has no stored field to set\n[TC-11, D-2].\n\nBoth are optional and omitting one leaves it unchanged, so the app\ncan save a single edited field without resending the other.\n\nEach address part, when sent, must be filled in: an address is\nrequired (decided 2026-11-05), so a part can be corrected but not\nblanked.\n\n:ivar self_name: The new name, or None to leave it alone\n:ivar address: The free-text address, for an app older than the four\n    parts, or None to leave it alone\n:ivar address_house: The new house or flat, or None to leave it alone\n:ivar address_road: The new road or area, or None to leave it alone\n:ivar address_city: The new city or district, or None to leave it alone\n:ivar address_postcode: The new postcode, or None to leave it alone",
+        "description": "What a person may change about themselves.\n\n**Name and address only.** A profile write cannot touch the phone\nnumber, which is the login and changes only through the OTP path,\nand it cannot touch a lens: a role is computed per request from\nowned batches and enrollments and has no stored field to set\n[TC-11, D-2].\n\nBoth are optional and omitting one leaves it unchanged, so the app\ncan save a single edited field without resending the other.\n\nEach address part is optional (owner decision 2026-11-29): a part\nsent as text is validated and stored, a part sent as an empty string\n``\"\"`` is removed, and a part left out is left alone. Spaces are not\na part and are refused, as before.\n\n:ivar self_name: The new name, or None to leave it alone\n:ivar address: The free-text address, for an app older than the four\n    parts, or None to leave it alone\n:ivar address_house: The new house or flat, or None to leave it alone\n:ivar address_road: The new road or area, or None to leave it alone\n:ivar address_city: The new city or district, or None to leave it alone\n:ivar address_postcode: The new postcode, or None to leave it alone",
         "properties": {
           "address": {
             "anyOf": [
@@ -11090,6 +11148,10 @@
                 "type": "string"
               },
               {
+                "const": "",
+                "type": "string"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -11101,6 +11163,10 @@
                 "description": "House or flat number.",
                 "maxLength": 60,
                 "minLength": 1,
+                "type": "string"
+              },
+              {
+                "const": "",
                 "type": "string"
               },
               {
@@ -11116,6 +11182,10 @@
                 "type": "string"
               },
               {
+                "const": "",
+                "type": "string"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -11127,6 +11197,10 @@
                 "description": "Road number or name, and area.",
                 "maxLength": 120,
                 "minLength": 1,
+                "type": "string"
+              },
+              {
+                "const": "",
                 "type": "string"
               },
               {
@@ -12710,33 +12784,61 @@
       },
       "SignupRequest": {
         "additionalProperties": false,
-        "description": "Create an account for a number or an address nobody has registered.\n\nThe number is **typed by the person** and never read from the SIM\n[TC-4, D-35]: there is no device-side source for this field, here\nor anywhere in this product.\n\n:ivar phone: The number this identity is keyed on, or None\n:ivar email: Or the address [0032]; exactly one of the two. No\n    password here: it is chosen after the code is verified, with the\n    token that verification yields, so the person who proved the\n    destination is the one who sets it\n:ivar role: The claimed role; nothing verifies it [BR4.2]\n:ivar self_name: The name the person chose for themselves. Lands on\n    ``Profile.self_name`` and never on an ``Enrollment.display_name``\n    [BR3.1]\n:ivar address_house: House or flat. **Required**, on every path,\n    including a number a teacher already added (decided 2026-11-05)\n:ivar address_road: Road or area, required\n:ivar address_city: City or district, required\n:ivar address_postcode: Four digits, required\n:ivar centre_name: The centre's name. Required for ``coaching`` and\n    refused for every other role\n:ivar username: The username, as typed [U1: BR2.1]. Required; judged\n    by FR1 on the server, not here, so a refusal carries its own\n    ``account.username.*`` key rather than a generic 422 (ADR-003)",
+        "description": "Create an account for a number or an address nobody has registered.\n\nThe number is **typed by the person** and never read from the SIM\n[TC-4, D-35]: there is no device-side source for this field, here\nor anywhere in this product.\n\n:ivar phone: The number this identity is keyed on, or None\n:ivar email: Or the address [0032]; exactly one of the two. No\n    password here: it is chosen after the code is verified, with the\n    token that verification yields, so the person who proved the\n    destination is the one who sets it\n:ivar role: The claimed role; nothing verifies it [BR4.2]\n:ivar self_name: The name the person chose for themselves. Lands on\n    ``Profile.self_name`` and never on an ``Enrollment.display_name``\n    [BR3.1]\n:ivar address_house: House or flat, or None. **Optional** for every\n    role since 2026-11-29 (owner decision, redesign v2): the address\n    was required from 2026-11-05, which asked children for their home\n    address at sign-up. Each part is still validated when given\n:ivar address_road: Road or area, or None\n:ivar address_city: City or district, or None\n:ivar address_postcode: Four digits, or None\n:ivar centre_name: The centre's name. Required for ``coaching`` and\n    refused for every other role\n:ivar username: The username, as typed [U1: BR2.1]. Required; judged\n    by FR1 on the server, not here, so a refusal carries its own\n    ``account.username.*`` key rather than a generic 422 (ADR-003)",
         "properties": {
           "address_city": {
-            "description": "City or district.",
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Address City",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "City or district.",
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address City"
           },
           "address_house": {
-            "description": "House or flat number.",
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Address House",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "House or flat number.",
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address House"
           },
           "address_postcode": {
-            "description": "Four digits; Bangla digits are accepted and stored as Latin.",
-            "title": "Address Postcode",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "Four digits; Bangla digits are accepted and stored as Latin.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Postcode"
           },
           "address_road": {
-            "description": "Road number or name, and area.",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Address Road",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "Road number or name, and area.",
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Road"
           },
           "centre_name": {
             "anyOf": [
@@ -12800,10 +12902,6 @@
           }
         },
         "required": [
-          "address_city",
-          "address_house",
-          "address_postcode",
-          "address_road",
           "role",
           "self_name",
           "username"
@@ -14757,7 +14855,7 @@
       },
       "VerifyResponse": {
         "additionalProperties": false,
-        "description": "What a verified code or a password yields.\n\n**From ``POST /v1/auth/verify``** [0032]: never tokens. A\n``password_setup_token`` carries the person to\n``POST /v1/auth/password/setup``, and ``mfa_required`` says the\nauthenticator code must come with the password there.\n\n**From ``POST /v1/auth/password``**: the token pair, or, for an\naccount with two-step verification on, ``mfa_challenge`` for the\nexisting ``POST /v1/auth/mfa``.\n\n:ivar access_token: The bearer token, when signed in\n:ivar refresh_token: The rotation token, likewise\n:ivar expires_in: Access-token lifetime in seconds, likewise\n:ivar mfa_required: True when an authenticator code must follow\n:ivar mfa_challenge: Carries a password sign-in to that step\n:ivar mfa_expires_in: Seconds until the challenge lapses\n:ivar password_setup_token: From a verified code: the right to choose\n    a password, and nothing else\n:ivar password_setup_expires_in: Seconds until it lapses",
+        "description": "What a verified code or a password yields.\n\n**From ``POST /v1/auth/verify``** [0032]: never tokens. A\n``password_setup_token`` carries the person to\n``POST /v1/auth/password/setup``, and ``mfa_required`` says the\nauthenticator code must come with the password there.\n\n**From ``POST /v1/auth/password``**: the token pair, or, for an\naccount with two-step verification on, ``mfa_challenge`` for the\nexisting ``POST /v1/auth/mfa``.\n\n:ivar access_token: The bearer token, when signed in\n:ivar refresh_token: The rotation token, likewise\n:ivar expires_in: Access-token lifetime in seconds, likewise\n:ivar mfa_required: True when an authenticator code must follow\n:ivar mfa_challenge: Carries a password sign-in to that step\n:ivar mfa_expires_in: Seconds until the challenge lapses\n:ivar password_setup_token: From a verified code: the right to choose\n    a password, and nothing else\n:ivar password_setup_expires_in: Seconds until it lapses\n:ivar existing_account: From ``POST /v1/auth/verify`` only: True when\n    a signup form was waiting for this number or address but it\n    already had an account, so the code signed in to that account and\n    the form was discarded. Reported only after the code is accepted,\n    so it reaches only the person who holds the destination (owner\n    decision 2026-11-29); the signup route itself still answers every\n    number alike [C-07]",
         "properties": {
           "access_token": {
             "anyOf": [
@@ -14769,6 +14867,11 @@
               }
             ],
             "title": "Access Token"
+          },
+          "existing_account": {
+            "default": false,
+            "title": "Existing Account",
+            "type": "boolean"
           },
           "expires_in": {
             "anyOf": [
@@ -15728,6 +15831,228 @@
         ]
       }
     },
+    "/report": {
+      "get": {
+        "description": "Serve the report form a public hub page links to.\n\nReads nothing: the target is checked for its shape only, so the form\nsays nothing about whether it exists. A link naming no reportable kind\ngets the page saying so, with no form.\n\n:param kind: ``owner_listing``, ``batch_listing``, ``review`` or ``reply``\n:param target: The target's public id\n:param lang: ``en`` or ``bn``\n:return: The form",
+        "operationId": "guest_report_form_report_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, or the thank-you page"
+          },
+          "400": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form again, saying what to fix"
+          },
+          "403": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Not sent from this form's own page"
+          },
+          "404": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, saying the target cannot be reported"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request could not be parsed"
+          },
+          "429": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, saying the network has sent enough for now"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure; not retryable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A transient failure; retryable"
+          }
+        },
+        "summary": "Guest Report Form",
+        "tags": [
+          "hub-guest-reports"
+        ]
+      },
+      "post": {
+        "description": "File the form's report and say thank you, or say what to fix.\n\n:param form: The form's fields, or None when the body is not this form\n:param request: The incoming request\n:param session: The request-scoped session\n:return: The thank-you page, or the form with a notice",
+        "operationId": "guest_report_submit_report_post",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, or the thank-you page"
+          },
+          "400": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form again, saying what to fix"
+          },
+          "403": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Not sent from this form's own page"
+          },
+          "404": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, saying the target cannot be reported"
+          },
+          "429": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The form, saying the network has sent enough for now"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure; not retryable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A transient failure; retryable"
+          }
+        },
+        "summary": "Guest Report Submit",
+        "tags": [
+          "hub-guest-reports"
+        ]
+      }
+    },
     "/v1/accounts": {
       "post": {
         "description": "Hold the signup form, then send the code that completes it [C-07].\n\n**Verify first, create second.** This used to create the account,\nprofile, owner and centre here and answer an existing number with a\n409: an existence oracle for any phone number, and a way to squat a\nstranger's number with a name, address and role the real owner then\ninherited. Now the form is held as a draft\n(:mod:`app.auth.pending`) and the account is created only when the\ncode sent to the number is verified at ``POST /v1/auth/verify`` --\nwhich is the call both clients already make next, so neither changes.\n\n**The same answer for every number.** A number with an account gets\nthe same 201 and the same body shape, and the code sent to it signs\nthe person in to the account they already have; a new number's code\ncreates the account. The ``account_id`` reported is the draft's,\nfresh on every request, and becomes the account's id if the draft is\ncompleted. Both branches write a draft and a code, so the work is\nthe same too [BR2.7].\n\nThe ceiling is consumed **before** anything is written, for the\nreason the OTP path checks before its gateway call. The SMS goes\nafter the response, from **signup's own** send budget [C-05], for\nan existing number too: signup can never spend what sign-in needs.\n\nPublic by design, and in ``PUBLIC_ROUTES``: there is no session to\nauthenticate with before an account exists.\n\n:param body: The signup request\n:param request: The incoming request\n:param background: Runs the SMS send after the response is written\n:param session: The request-scoped session\n:param gateway: The configured SMS gateway\n:param email_gateway: The configured email gateway\n:return: The draft's id and where its code went\n:raises CeilingBreach: A signup ceiling refused this request",
@@ -15805,97 +16130,6 @@
           }
         },
         "summary": "Sign Up",
-        "tags": [
-          "accounts"
-        ]
-      }
-    },
-    "/v1/accounts/already-added": {
-      "get": {
-        "description": "Report whether a teacher recorded this contact, and nothing more.\n\n**This route discloses that a seat exists, deliberately**\n[BR2.3, AC1.12.2]. That is its purpose, and it is why BR2.2's\nbyte-identical requirement applies to the OTP endpoint and not to\nthis one. What is bounded is the WIDTH -- never the teacher, never\nthe batch, never the name [C-06] -- and the rate, through the\nlookup's own ceilings. **Never signup's** [SEC-4]: three anonymous\nlookups used to spend a number's whole daily signup allowance.\n\nPublic, and in ``PUBLIC_ROUTES``: it is called while the signup\nform renders, before any account exists.\n\n**The email form** [U2: BR4.1 to BR4.4] reports only a seat a teacher\nrecorded with that address and no phone, never whether an account\nholds the address, so its answer is the same whether or not one does.\nBoth forms share the lookup ceilings, keyed on the contact's counter\nkey, and are refused with 429 before anything is read.\n\n:param request: The incoming request\n:param session: The request-scoped session\n:param phone: The number typed into the form, canonicalised on the\n    way in like every other number, so the ceiling and the lookup\n    both see one spelling\n:param email: Or the address, trimmed and lowercased on the way in\n:return: Existence and the role to lock; never a name\n:raises RequestValidationError: Neither or both were given\n:raises CeilingBreach: A lookup ceiling refused this request",
-        "operationId": "lookup_already_added_v1_accounts_already_added_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "phone",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "description": "A Bangladeshi mobile number. Any common spelling is accepted (01711234567, 01711-234567, +8801711234567, Bangla digits); it is stored and returned as +8801XXXXXXXXX.",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Phone"
-            }
-          },
-          {
-            "description": "Exactly one of phone or email [U2: FR6.7].",
-            "in": "query",
-            "name": "email",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "description": "An email address, at most 254 characters. It is stored and returned trimmed and lowercased.",
-                  "maxLength": 254,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Exactly one of phone or email [U2: FR6.7].",
-              "title": "Email"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlreadyAddedResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "The request could not be parsed"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "An unexpected failure; not retryable"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "A transient failure; retryable"
-          }
-        },
-        "summary": "Lookup Already Added",
         "tags": [
           "accounts"
         ]
@@ -26220,6 +26454,91 @@
         "summary": "Answer Feedback",
         "tags": [
           "hub"
+        ]
+      }
+    },
+    "/v1/hub/guest-reports": {
+      "post": {
+        "description": "Report a public hub page, batch, review or reply, with no account.\n\nIt joins the administrator's queue, marked as a guest's. It takes\nnothing down, whatever the reason; ``child_safety`` reports are queued\nfirst. An identical report already waiting answers 202 too, and stores\nnothing. A contact, if given, is never shown to anyone.\n\n:param body: The target, the reason, optional details and contact\n:param request: The incoming request\n:param session: The request-scoped session\n:return: An empty 202",
+        "operationId": "file_guest_report_v1_hub_guest_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HubGuestReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The details carry a phone number, or the contact is not a phone number or an email address. Fix and resubmit."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not reportable: the same answer for every such target."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This network has sent this hour's reports. Try later."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request could not be parsed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure; not retryable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A transient failure; retryable"
+          }
+        },
+        "summary": "File Guest Report",
+        "tags": [
+          "hub-guest-reports"
         ]
       }
     },

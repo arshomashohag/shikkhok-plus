@@ -1,25 +1,21 @@
-"""Creating an account, and the lookup that pre-fills its form.
+"""Creating an account.
 
-Two operations with deliberately opposite disclosure properties, which
-is why they sit here together rather than beside the OTP path [BR2.3]:
+:func:`complete_signup` creates an account only from a draft whose code
+was just verified [C-07], so the signup route never has to say whether a
+number is known. :func:`create_account` still refuses a duplicate, as
+the uniqueness constraint reporting itself [BR4.4], but no public route
+reaches that refusal any more.
 
-* :func:`complete_signup` creates an account only from a draft whose
-  code was just verified [C-07], so the signup route never has to say
-  whether a number is known. :func:`create_account` still refuses a
-  duplicate, as the uniqueness constraint reporting itself [BR4.4],
-  but no public route reaches that refusal any more.
-* :func:`already_added` discloses that a seat exists **by design**.
-  That is its whole purpose, and it is why BR2.2 is a separate rule
-  applying only to the OTP endpoint. What is bounded here is the WIDTH
-  of the disclosure -- never the teacher, never the batch, and since
-  2026-11-07 never the name [C-06] -- not its existence.
+**Nothing here says, before a code is verified, whether a teacher
+recorded a number.** The public already-added lookup that used to live
+here was removed on 2026-11-30 at the product owner's decision.
 
 **Signing up is not accepting** [BR5.1]. Creating an account on a
 number that already has seats links the account to them and leaves
 every decision column exactly as it was. That is the single most
 important behaviour in this Unit and it is an *absence*: nothing in a
-diff shows it, which is why :mod:`tests.accounts.test_lookup` asserts
-it directly.
+diff shows it, which is why :mod:`tests.accounts.test_signup_leaves_seats`
+asserts it directly.
 """
 
 from __future__ import annotations
@@ -45,11 +41,9 @@ from app.errors import ConflictError
 
 __all__ = [
     "AccountCreated",
-    "AlreadyAdded",
     "DuplicateNumber",
     "PostalAddress",
     "SignupRole",
-    "already_added",
     "complete_signup",
     "create_account",
     "create_account_rows",
@@ -66,8 +60,7 @@ class SignupRole(enum.Enum):
     is computed per request from owned batches and accepted seats.
 
     ``STUDENT`` and ``GUARDIAN`` are therefore indistinguishable in
-    their effect, and both are kept because the form asks and the
-    already-added path locks the answer to the seat's [BR4.5].
+    their effect, and both are kept because the form asks.
     """
 
     TEACHER = "teacher"
@@ -110,146 +103,31 @@ class AccountCreated:
 
 
 @dataclass(frozen=True, slots=True)
-class AlreadyAdded:
-    """What the lookup may say about a number, and no more [BR2.3].
-
-    **Two fields, and the absences are the requirement.** No teacher
-    name, no teacher id, no batch name, no batch subject, no fee, no
-    enrollment id -- and no name for the person [C-06]. The name was
-    the child's name as a teacher typed it, returned to anyone who
-    could type a phone number, before they had proved they held it.
-    After sign-in, a guardian reads it from the authenticated
-    invitation (``InvitationResponse.child_name``).
-
-    :ivar exists: Whether a teacher has recorded this number
-    :ivar role: The role the seat carries, to lock, or None when no
-        seat exists
-    """
-
-    exists: bool
-    role: SignupRole | None
-
-
-#: The seat behind a number, newest-teacher-entry last so a person added
-#: twice pre-fills from the FIRST name a teacher gave them rather than
-#: from whichever row the planner happened to return.
-#:
-#: Both links are searched, and the role is derived from WHICH link
-#: matched: a number recorded as a guardian contact locks the form to
-#: Guardian [BR4.5]. The student link is preferred when one row carries
-#: both, because a person who is their own guardian is a student first.
-#:
-#: **Returns the matched link only.** The batch is not joined at all --
-#: not filtered out afterwards, not selected and discarded -- and the
-#: seat's name is not selected either [C-06], so there is no column here
-#: that a later edit could accidentally surface [BR2.3].
-#: The seat a number was recorded on, preferring a student seat.
-#:
-#: **Matched on the teacher-typed number, not only on a linked
-#: account.** The lookup runs while the signup form renders, which is
-#: BEFORE the account exists, so a match that needs an account found
-#: nothing on exactly the path it serves. The account half stays for a
-#: seat created after its person had signed up, where the link was made
-#: at once and no typed number need be present.
-#:
-#: A relink-blocked seat is excluded on both halves: signup will not
-#: relink it [BR6.2], so pre-filling from it would promise a link that
-#: never happens.
-_LOOKUP_QUERY = sa.text(
-    """
-    SELECT is_student
-    FROM (
-        SELECT TRUE AS is_student, e.created_at, e.id
-        FROM enrollment e
-        LEFT JOIN account a ON a.id = e.student_account_id
-        WHERE (e.student_phone = :phone OR a.phone = :phone)
-          AND e.student_relink_blocked_at IS NULL
-        UNION ALL
-        SELECT FALSE AS is_student, e.created_at, e.id
-        FROM enrollment e
-        LEFT JOIN account a ON a.id = e.guardian_account_id
-        WHERE (e.guardian_phone = :phone OR a.phone = :phone)
-          AND e.guardian_relink_blocked_at IS NULL
-    ) seat
-    ORDER BY is_student DESC, created_at, id
-    LIMIT 1
-    """
-)
-
-#: The email form [U2: BR4.3]. **Only what a teacher typed, and only where
-#: that email could ever link**: a link recording this address AND no
-#: phone, unblocked, linked or not. There is deliberately no account half,
-#: unlike the phone form: a true answer must mean "a teacher recorded this
-#: address", never "an account holds this address", or the public route
-#: becomes an account-existence oracle on a guessable identifier. A link
-#: that records a phone beside the email is not reported either, because
-#: the email will never link it [BR3.3]. Centre invitations are not
-#: consulted, as for the phone form: the role the answer locks has no
-#: centre value.
-_EMAIL_LOOKUP_QUERY = sa.text(
-    """
-    SELECT is_student
-    FROM (
-        SELECT TRUE AS is_student, e.created_at, e.id
-        FROM enrollment e
-        WHERE e.student_email = :email
-          AND e.student_phone IS NULL
-          AND e.student_relink_blocked_at IS NULL
-        UNION ALL
-        SELECT FALSE AS is_student, e.created_at, e.id
-        FROM enrollment e
-        WHERE e.guardian_email = :email
-          AND e.guardian_phone IS NULL
-          AND e.guardian_relink_blocked_at IS NULL
-    ) seat
-    ORDER BY is_student DESC, created_at, id
-    LIMIT 1
-    """
-)
-
-
-def already_added(session: Session, contact: str | Identifier) -> AlreadyAdded:
-    """Report whether a teacher recorded this contact, and nothing more.
-
-    Called before the signup form renders, so the form can lock the
-    role [BR4.5]. It no longer pre-fills a name [C-06].
-
-    :param session: The session to query through
-    :param contact: The number or address typed into the form; a bare
-        string is a canonical phone number
-    :return: Existence and the role to lock
-    """
-    if isinstance(contact, Identifier) and not contact.is_phone:
-        row = session.execute(
-            _EMAIL_LOOKUP_QUERY, {"email": contact.value}
-        ).one_or_none()
-    else:
-        phone = contact.value if isinstance(contact, Identifier) else contact
-        row = session.execute(_LOOKUP_QUERY, {"phone": phone}).one_or_none()
-
-    if row is None:
-        return AlreadyAdded(exists=False, role=None)
-
-    return AlreadyAdded(
-        exists=True,
-        role=SignupRole.STUDENT if row.is_student else SignupRole.GUARDIAN,
-    )
-
-
-@dataclass(frozen=True, slots=True)
 class PostalAddress:
-    """An address in the four parts sign-up asks for.
+    """An address in the four parts sign-up asks for, each optional.
 
-    :ivar house: House or flat
-    :ivar road: Road or area
-    :ivar city: City or district
-    :ivar postcode: Four digits
+    Optional since 2026-11-29 (owner decision): a person may give some,
+    all or none of the parts.
+
+    :ivar house: House or flat, or None
+    :ivar road: Road or area, or None
+    :ivar city: City or district, or None
+    :ivar postcode: Four digits, or None
     """
 
-    house: str
-    road: str
-    city: str
-    postcode: str
+    house: str | None
+    road: str | None
+    city: str | None
+    postcode: str | None
+
+    def is_empty(self) -> bool:
+        """Whether no part was given.
+
+        :return: True when every part is None
+        """
+        return all(
+            part is None for part in (self.house, self.road, self.city, self.postcode)
+        )
 
 
 def create_account(
@@ -429,9 +307,8 @@ def create_account_rows(
     :param email: The address it is keyed on, or None
     :param role: The claimed role; nothing verifies it [BR4.2]
     :param self_name: The name the person chose for themselves
-    :param address: The address, in its four parts. The signup request
-        requires it on every path since 2026-11-05; None only for a
-        caller that is not a person signing up
+    :param address: The address, in its four parts, each optional since
+        2026-11-29; None for a caller that is not a person signing up
     :param centre_name: The centre's name, for ``COACHING`` only
     :param now: The moment of creation, or None for the clock
     :param account_id: The id to create the account with, or None for a

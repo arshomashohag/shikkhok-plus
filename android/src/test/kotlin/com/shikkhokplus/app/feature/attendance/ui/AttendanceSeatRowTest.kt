@@ -1,21 +1,20 @@
 package com.shikkhokplus.app.feature.attendance.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import com.shikkhokplus.app.core.designsystem.ShikkhokTheme
 import com.shikkhokplus.app.feature.attendance.AttendanceSeat
 import com.shikkhokplus.app.feature.attendance.AttendanceUiState
@@ -27,9 +26,10 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 /**
- * TalkBack hears the student's name with the switch [UX-2]: the node that
- * toggles is the one that carries the name, the Switch role and a
- * Present/Absent state, on both attendance screens.
+ * The seat's P and A (T-Class-M): two 48dp radio buttons, each named by
+ * the student so TalkBack never reads forty identical "P" buttons, and
+ * each stating whether it is the seat's mark. Replaces the switch row:
+ * the approved design marks attendance with letters, not a switch.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -40,48 +40,49 @@ class AttendanceSeatRowTest {
 
     private val name = "মোহাম্মদ আব্দুল্লাহ আল মামুন"
 
-    private fun hasRole(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
+    private val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
 
-    private fun hasStateDescription(text: String) =
-        SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
+    private fun present() = compose.onNodeWithTag(TAG_ATTENDANCE_PRESENT)
 
-    private fun seatNode() = compose.onNode(hasText(name) and isToggleable() and hasRole(Role.Switch))
+    private fun absent() = compose.onNodeWithTag(TAG_ATTENDANCE_TOGGLE)
 
     @Test
-    fun `the toggleable node is named by the student and says Present or Absent`() {
+    fun `each mark is a radio button named by the student, and tapping A marks the seat absent`() {
         val toggles = mutableListOf<Boolean>()
         compose.setContent {
             ShikkhokTheme {
-                var present by remember { mutableStateOf(true) }
-                AttendanceSeatRow(AttendanceSeat("e-1", name, present), enabled = true, showWord = true) { _, now ->
+                var here by remember { mutableStateOf(true) }
+                AttendanceSeatRow(AttendanceSeat("e-1", name, here), enabled = true, showWord = true) { _, now ->
                     toggles += now
-                    present = now
+                    here = now
                 }
             }
         }
 
-        // Exactly one toggleable node, and it is the one holding the name.
-        seatNode().assertIsOn().assert(hasStateDescription("Present"))
-        // The visible word is not read twice.
-        assertEquals(listOf(name), seatNode().fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+        present().assert(radio).assert(hasContentDescription("Present, $name")).assertIsSelected()
+        absent().assert(radio).assert(hasContentDescription("Absent, $name")).assertIsNotSelected()
 
-        seatNode().performClick()
-        seatNode().assertIsOff().assert(hasStateDescription("Absent"))
+        absent().performClick()
+        absent().assertIsSelected()
+        present().assertIsNotSelected()
+        // Tapping the mark the seat already has sends nothing.
+        absent().performClick()
         assertEquals(listOf(false), toggles)
     }
 
     @Test
-    fun `a seat the server will not let change is a disabled switch, still named`() {
+    fun `a seat the server will not let change has both marks disabled, still named`() {
         compose.setContent {
             ShikkhokTheme {
                 AttendanceSeatRow(AttendanceSeat("e-1", name, false), enabled = false, showWord = false) { _, _ -> }
             }
         }
-        seatNode().assertIsOff().assertIsNotEnabled()
+        absent().assertIsSelected().assertIsNotEnabled().assert(hasContentDescription("Absent, $name"))
+        present().assertIsNotEnabled()
     }
 
     @Test
-    fun `the attendance screen's seats are named switches`() {
+    fun `the attendance screen's seats carry the same named marks`() {
         var toggled: Pair<String, Boolean>? = null
         compose.setContent {
             ShikkhokTheme {
@@ -99,8 +100,8 @@ class AttendanceSeatRowTest {
                 )
             }
         }
-        seatNode().assertIsOn()
-        compose.onNodeWithTag(TAG_ATTENDANCE_TOGGLE).performClick()
+        present().assertIsSelected()
+        absent().performClick()
         assertEquals("e-1" to false, toggled)
     }
 }

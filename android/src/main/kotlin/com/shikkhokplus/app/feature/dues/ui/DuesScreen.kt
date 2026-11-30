@@ -1,5 +1,12 @@
 package com.shikkhokplus.app.feature.dues.ui
 
+import androidx.compose.ui.semantics.Role
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.FilterChipRow
+import com.shikkhokplus.app.core.designsystem.ShikkhokFilterChip
+import com.shikkhokplus.app.core.format.monthYear
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,15 +31,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,8 +120,8 @@ const val TAG_DUES_RETRY: String = "dues_retry"
 /** The "Remind N late students" button. */
 const val TAG_DUES_REMIND: String = "dues_remind"
 
-/** The confirmation's send button. */
-const val TAG_DUES_REMIND_SEND: String = "dues_remind_send"
+/** The confirmation's send button: the shared confirmation's verb. */
+const val TAG_DUES_REMIND_SEND: String = TAG_CONFIRM
 
 /** The result of a reminder. */
 const val TAG_DUES_REMIND_RESULT: String = "dues_remind_result"
@@ -131,6 +135,7 @@ const val TAG_DUES_REMIND_RESULT: String = "dues_remind_result"
  * @property onAskRemind Ask to confirm a reminder
  * @property onRemind Send it
  * @property onDismissRemind Close the confirmation or its result
+ * @property onOpenSeat Open a row's seat: its fee history and progress
  */
 data class DuesActions(
     val onRetry: () -> Unit = {},
@@ -140,6 +145,7 @@ data class DuesActions(
     val onAskRemind: () -> Unit = {},
     val onRemind: () -> Unit = {},
     val onDismissRemind: () -> Unit = {},
+    val onOpenSeat: (DuesRow) -> Unit = {},
 )
 
 /**
@@ -155,6 +161,8 @@ data class DuesActions(
  * @param modifier The layout modifier
  * @param bottomBar The navigation bar, supplied by the route so this
  *   screen stays renderable in a test without one
+ * @param header Fixed above the list: the Money tab's segments (v2);
+ *   nothing by default
  */
 @Composable
 fun DuesScreen(
@@ -163,9 +171,11 @@ fun DuesScreen(
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
     refreshing: Boolean = false,
+    header: @Composable ColumnScope.() -> Unit = {},
 ) {
     ListScreenScaffold(
         title = stringResource(R.string.dues_title),
+        header = header,
         // "৳48,600 owed · updated 2 min ago" (T5): the total stays in the
         // bar when the summary card scrolls away, and the age says how
         // fresh the figures are.
@@ -274,7 +284,7 @@ private fun Loaded(state: DuesUiState.Loaded, actions: DuesActions) {
         }
         state.summary.groups.forEach { group ->
             val rows = state.rows.filter { it.group == group.kind }
-            if (rows.isNotEmpty()) groupSection(group, rows)
+            if (rows.isNotEmpty()) groupSection(group, rows, actions.onOpenSeat)
         }
         item { Box(Modifier.height(ITEM_GAP + 16.dp)) }
     }
@@ -294,8 +304,9 @@ private val ITEM_GAP = 8.dp
  *
  * @param group The group's total
  * @param rows Its rows, in the server's order
+ * @param onOpen Called with the row tapped, to open its seat
  */
-private fun LazyListScope.groupSection(group: DuesGroupTotal, rows: List<DuesRow>) {
+private fun LazyListScope.groupSection(group: DuesGroupTotal, rows: List<DuesRow>, onOpen: (DuesRow) -> Unit) {
     item(key = "group-${group.kind}") {
         Row(
             Modifier.fillMaxWidth().padding(top = ITEM_GAP + 6.dp).testTag(TAG_DUES_GROUP),
@@ -331,7 +342,7 @@ private fun LazyListScope.groupSection(group: DuesGroupTotal, rows: List<DuesRow
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 )
             }
-            DuesRowItem(row)
+            DuesRowItem(row, onOpen)
         }
     }
 }
@@ -476,12 +487,15 @@ private fun Filters(state: DuesUiState.Loaded, actions: DuesActions) {
     var picking by remember { mutableStateOf(false) }
     // Scrolls sideways rather than squeezing: three chips and a long
     // batch name do not fit a 360dp phone in Bangla.
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FilterChipRow(Modifier.horizontalScroll(rememberScrollState())) {
         Box {
-            FilterPill(
-                text = (state.batch?.name ?: stringResource(R.string.dues_filter_all_batches)) + "  ▾",
-                on = state.batch != null,
+            ShikkhokFilterChip(
+                label =
+                    (state.batch?.name?.let(Numerals::freeText) ?: stringResource(R.string.dues_filter_all_batches)) +
+                        "  ▾",
+                selected = state.batch != null,
                 onClick = { picking = true },
+                modifier = Modifier.testTag(TAG_DUES_FILTER),
             )
             DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
                 DropdownMenuItem(
@@ -502,15 +516,17 @@ private fun Filters(state: DuesUiState.Loaded, actions: DuesActions) {
                 }
             }
         }
-        FilterPill(
-            text = stringResource(R.string.dues_filter_late),
-            on = state.filter == DuesFilter.LATE_ONLY,
+        ShikkhokFilterChip(
+            label = stringResource(R.string.dues_filter_late),
+            selected = state.filter == DuesFilter.LATE_ONLY,
             onClick = { actions.onFilter(toggled(state.filter, DuesFilter.LATE_ONLY)) },
+            modifier = Modifier.testTag(TAG_DUES_FILTER),
         )
-        FilterPill(
-            text = stringResource(R.string.dues_filter_not_reminded),
-            on = state.filter == DuesFilter.NOT_REMINDED,
+        ShikkhokFilterChip(
+            label = stringResource(R.string.dues_filter_not_reminded),
+            selected = state.filter == DuesFilter.NOT_REMINDED,
             onClick = { actions.onFilter(toggled(state.filter, DuesFilter.NOT_REMINDED)) },
+            modifier = Modifier.testTag(TAG_DUES_FILTER),
         )
     }
 }
@@ -526,49 +542,24 @@ private fun toggled(current: DuesFilter, tapped: DuesFilter): DuesFilter =
     if (current == tapped) DuesFilter.ALL else tapped
 
 /**
- * A 32dp filter chip: tonal with a tick when on, outlined when off.
- *
- * @param text Its label
- * @param on Whether it is on
- * @param onClick Called when tapped
- */
-@Composable
-private fun FilterPill(text: String, on: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
-    Surface(
-        shape = shape,
-        color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-        contentColor =
-            if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            Modifier
-                .heightIn(min = 32.dp)
-                .then(if (on) Modifier else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape))
-                .clickable(onClick = onClick)
-                .testTag(TAG_DUES_FILTER),
-    ) {
-        Text(
-            (if (on) "✓ " else "") + text,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-    }
-}
-
-/**
  * One row: who, which batch and months, the reminder line; the amount
- * and how late.
+ * and how late. **Every row opens the seat** (v2), where the teacher
+ * records a payment or reads the ledger.
  *
  * @param row The row to render
+ * @param onOpen Called to open the row's seat
  */
 @Composable
-private fun DuesRowItem(row: DuesRow) {
+private fun DuesRowItem(row: DuesRow, onOpen: (DuesRow) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.dues_open_seat),
+                onClick = { onOpen(row) },
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag(TAG_DUES_ROW),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -631,17 +622,24 @@ private fun ReminderLine(row: DuesRow) {
 }
 
 /**
- * The months a debt spans, as `Aug–Oct`, or one month alone.
+ * The months a debt spans, always with the year (v2): `Aug–Oct 2026`,
+ * `Nov 2025–Jan 2026`, or one month alone, `Oct 2026`.
  *
  * @param row The row
  * @return The range, or null when the server named no period
  */
-@Composable
-private fun monthRange(row: DuesRow): String? {
+internal fun monthRange(row: DuesRow): String? {
     val first = row.oldestUnpaidPeriod ?: return null
     val last = row.latestUnpaidPeriod
-    return if (last == null || last == first) monthName(first) else "${monthName(first)}–${monthName(last)}"
+    return when {
+        last == null || last == first -> monthYear(first)
+        first.take(YEAR_LENGTH) == last.take(YEAR_LENGTH) -> "${monthName(first)}–${monthYear(last)}"
+        else -> "${monthYear(first)}–${monthYear(last)}"
+    }
 }
+
+/** `YYYY`, the year part of a period. */
+private const val YEAR_LENGTH = 4
 
 /**
  * The bar above the navigation: "Remind N late students".
@@ -671,7 +669,7 @@ private fun RemindBar(count: Int, sending: Boolean, onClick: () -> Unit) {
             },
         )
         Text(
-            stringResource(R.string.dues_remind_note),
+            stringResource(R.string.dues_remind_where),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -716,17 +714,19 @@ private fun RemindOutcome(remind: RemindState, count: Int, actions: DuesActions)
  */
 @Composable
 private fun RemindConfirm(count: Int, actions: DuesActions) {
-    AlertDialog(
-        onDismissRequest = actions.onDismissRemind,
-        title = { Text(stringResource(R.string.dues_remind_confirm_title, Numerals.count(count))) },
-        text = { Text(stringResource(R.string.dues_remind_confirm_body)) },
-        confirmButton = {
-            TextButton(onClick = actions.onRemind, modifier = Modifier.testTag(TAG_DUES_REMIND_SEND)) {
-                Text(stringResource(R.string.dues_remind_send))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = actions.onDismissRemind) { Text(stringResource(R.string.dues_remind_cancel)) }
+    ConfirmationSheet(
+        title = stringResource(R.string.dues_remind_confirm_title, Numerals.count(count)),
+        consequence = stringResource(R.string.dues_remind_confirm_body),
+        confirmLabel = stringResource(R.string.dues_remind_send),
+        onConfirm = actions.onRemind,
+        onDismiss = actions.onDismissRemind,
+        dismissLabel = stringResource(R.string.dues_not_now),
+        extra = {
+            Text(
+                stringResource(R.string.dues_remind_channel),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         },
     )
 }

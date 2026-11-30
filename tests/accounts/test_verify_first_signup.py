@@ -233,6 +233,90 @@ def test_an_existing_number_signs_in_and_keeps_its_own_profile(
     assert drafts == 0
 
 
+def test_the_owner_learns_the_number_was_in_use_only_after_the_code(
+    client: TestClient, owner_session: Session
+) -> None:
+    """The "already in use" answer reaches only the number's holder.
+
+    Owner decision 2026-11-29: the signup answer is the same for every
+    number [C-07]; once the code sent to the number is typed back, the
+    verify says the number already had an account, so the app can say so
+    and offer to sign in.
+
+    :param client: A client against the restricted engine
+    :param owner_session: An arranging session
+    :return: None
+    """
+    phone, _account_id = _existing(owner_session)
+
+    response, code = submit_signup(client, _body(phone))
+    verified = client.post("/v1/auth/verify", json={"phone": phone, "code": code})
+
+    assert response.status_code == 201
+    assert "existing_account" not in response.json()
+    assert verified.status_code == 200
+    assert verified.json()["existing_account"] is True
+
+
+def test_a_new_number_is_not_reported_as_in_use(client: TestClient) -> None:
+    """A number with no account creates one, and says it was not in use.
+
+    :param client: A client against the restricted engine
+    :return: None
+    """
+    phone = _phone()
+
+    response, code = submit_signup(client, _body(phone))
+    verified = client.post("/v1/auth/verify", json={"phone": phone, "code": code})
+
+    assert response.status_code == 201
+    assert verified.json()["existing_account"] is False
+
+
+def test_a_wrong_code_says_nothing_about_the_number(
+    client: TestClient, owner_session: Session
+) -> None:
+    """A refused code carries the same refusal for a known and a new number.
+
+    :param client: A client against the restricted engine
+    :param owner_session: An arranging session
+    :return: None
+    """
+    known, _account_id = _existing(owner_session)
+    unknown = _phone()
+    answers = []
+    for phone in (known, unknown):
+        _response, code = submit_signup(client, _body(phone))
+        wrong = "000000" if code != "000000" else "111111"
+        refused = client.post("/v1/auth/verify", json={"phone": phone, "code": wrong})
+        answers.append((refused.status_code, sorted(refused.json())))
+
+    assert answers[0] == answers[1]
+    assert "existing_account" not in answers[0][1]
+
+
+def test_a_plain_sign_in_code_is_not_reported_as_in_use(
+    client: TestClient, owner_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no signup form waiting, a code is an ordinary sign-in.
+
+    :param client: A client against the restricted engine
+    :param owner_session: An arranging session
+    :param monkeypatch: The patcher
+    :return: None
+    """
+    phone, _account_id = _existing(owner_session)
+    monkeypatch.setattr("app.auth.otp.generate_code", lambda: "246801")
+
+    sent = client.post("/v1/auth/otp", json={"phone": phone})
+    verified = client.post("/v1/auth/verify", json={"phone": phone, "code": "246801"})
+
+    assert sent.status_code == 200
+
+    assert verified.status_code == 200
+    assert verified.json()["existing_account"] is False
+
+
 def test_a_later_form_replaces_an_earlier_one(
     client: TestClient, owner_session: Session
 ) -> None:

@@ -23,8 +23,68 @@ class LensRoutingTest {
     }
 
     @Test
-    fun `a teacher lands on their classes`() {
-        assertEquals(Destination.Batches.route, homeFor(Lens.TEACHER))
+    fun `a teacher lands on Today, the first tab`() {
+        // **Changed deliberately by the v2 design.** A teacher used to
+        // land on Batches while the bar's first tab was Today, so Back
+        // from any tab popped to Batches (audit P12). The start
+        // destination and tab 1 now agree.
+        assertEquals(Destination.Today.route, homeFor(Lens.TEACHER))
+        assertEquals(homeFor(Lens.TEACHER), routesFor(Lens.TEACHER).first())
+    }
+
+    @Test
+    fun `a teacher's bar is Today, Batches, Students, Money and More`() {
+        // v2, as the web's shell/nav.ts: Money replaces Dues and opens on
+        // the payments to verify.
+        assertEquals(
+            listOf(
+                Destination.Today.route,
+                Destination.Batches.route,
+                Destination.Students.route,
+                Destination.Verify.route,
+                Destination.Profile.route,
+            ),
+            routesFor(Lens.TEACHER),
+        )
+    }
+
+    @Test
+    fun `the Money tab stays lit on each of its three segments`() {
+        val money = routesFor(Lens.TEACHER).indexOf(Destination.Verify.route)
+        listOf(Destination.Verify.route, Destination.Dues.route, Destination.Collections.route).forEach {
+            assertEquals(money, tabIndexOf(Lens.TEACHER, it), "$it does not light Money")
+        }
+        // Only for a teacher: no other lens has a Money tab.
+        assertEquals(-1, tabIndexOf(Lens.STUDENT, Destination.Dues.route))
+    }
+
+    @Test
+    fun `every top-level route of a lens is a tab or a Money segment`() {
+        everyLens.forEach { lens ->
+            topLevelRoutesFor(lens).forEach { route ->
+                assertTrue(tabIndexOf(lens, route) >= 0, "$route is top-level for $lens but lights no tab")
+            }
+        }
+    }
+
+    @Test
+    fun `students and guardians have a Fees tab between home and More`() {
+        // v2: paying was buried; Fees is a first-class tab for families.
+        assertEquals(
+            listOf(Destination.MyBatches.route, Destination.FamilyFees.route, Destination.Profile.route),
+            routesFor(Lens.STUDENT),
+        )
+        assertEquals(
+            listOf(Destination.GuardianHome.route, Destination.FamilyFees.route, Destination.Profile.route),
+            routesFor(Lens.GUARDIAN),
+        )
+    }
+
+    @Test
+    fun `a person with no role yet has Invitations and More`() {
+        // Audit P2: More (log out, settings, help, delete account) was
+        // unreachable for a lens-free person.
+        assertEquals(listOf(Destination.Invitations.route, Destination.Profile.route), routesFor(null))
     }
 
     @Test

@@ -1,23 +1,27 @@
 {#- One batch as a search result [Task 9]: its title links to its page,
     with its owner, where and how far, then the batch's own facts as its
-    card on the owner's page shows them. -#}
+    card on the owner's page shows them. On a results page it carries its
+    number, the same number its map pin shows; ``number`` is unset in the
+    batch page's nearby list. -#}
 {% from "_icons.html" import icon %}
 {% set batch = result.batch %}
 {% set owner = result.owner %}
-<li class="card batch-card batch-result">
-<div class="band">
-<p class="tags"><span class="tag">{{ m("kind_" ~ owner.kind) }}</span></p>
-<h2><a href="/hub/{{ locale }}/t/{{ owner.slug }}/{{ batch.slug }}">{{ title(batch) }}</a></h2>
-<p class="muted">{{ m("batch_by", name=owner.public_name) }}</p>
+{% set number = number | default(none) %}
+<li class="card result">
+<div class="result-top">
+{% if number %}
+<span class="result-no" aria-hidden="true">{{ number }}</span>
+{% endif %}
+<{{ heading | default("h2") }} class="result-title"><a href="/hub/{{ locale }}/t/{{ owner.slug }}/{{ batch.slug }}">{% if number %}<span class="vh">{{ m("result_number", number=number) }}</span>{% endif %}{{ title(batch) }}</a></{{ heading | default("h2") }}>
+{% if batch.fee_display %}
+<p class="result-fee"><span class="fee">{{ batch.fee_display }}</span> <span class="per">{{ m("per_month") }}</span></p>
+{% endif %}
 </div>
-<div class="card-body">
-{% if area(owner) %}
-<p class="line">{{ icon("pin", 16) }}<span>{{ area(owner) }}</span></p>
+<div class="result-body">
+<p class="result-by">{{ m("batch_by", name=owner.public_name) }} · {{ m("kind_" ~ owner.kind) }}</p>
+{% if area(owner) or owner.distance_half_km %}
+<p class="line">{{ icon("pin", 16) }}<span>{% if area(owner) %}{{ area(owner) }}{% endif %}{% if area(owner) and owner.distance_half_km %} · {% endif %}{% if owner.distance_half_km %}<span class="distance">{{ distance(owner.distance_half_km, distance_key | default("distance_about")) }}</span>{% endif %}</span></p>
 {% endif %}
-{% if owner.distance_half_km %}
-<p class="line distance">{{ icon("pin", 16) }}<span>{{ distance(owner.distance_half_km, distance_key | default("distance_about")) }}</span></p>
-{% endif %}
-{% with rating = batch.rating %}{% include "_rating.html" %}{% endwith %}
-{% include "_batch.html" %}
+{% with rating = batch.rating, with_fee = false, compact = true %}{% include "_batch.html" %}{% endwith %}
 </div>
 </li>

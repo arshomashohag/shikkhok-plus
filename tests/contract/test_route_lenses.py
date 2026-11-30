@@ -61,10 +61,10 @@ def _dual_lens() -> TeacherLens | GuardianLens:
     raise NotImplementedError
 
 
-def test_route_count_is_20() -> None:
-    """``PUBLIC_ROUTES`` is a fixed set of exactly twenty.
+def test_public_route_count_is_fixed() -> None:
+    """``PUBLIC_ROUTES`` is a fixed set of exactly twenty-two.
 
-    The length assertion is the control: a TWENTY-FIRST entry is a diff
+    The length assertion is the control: a TWENTY-THIRD entry is a diff
     against a stated number rather than a line appended to a growing
     list. It has already done that job several times -- the staging
     outbox route broke this test on the commit that added it, and D1's
@@ -73,12 +73,13 @@ def test_route_count_is_20() -> None:
     password sign-in and setup a fifth [0032], the public username
     lookup a sixth [U1: BR3.5], and the public hub's four cacheable pages
     a seventh [H2], and the hub's page-view counting image an eighth
-    [0050], which is exactly what an unauthenticated route
-    deserves.
+    [0050], and reporting a hub page without an account a ninth [0055],
+    which is exactly what an unauthenticated route deserves. Removing the
+    already-added lookup (2026-11-30) moved it down, by the same edit.
 
     :return: None
     """
-    assert len(PUBLIC_ROUTES) == 20
+    assert len(PUBLIC_ROUTES) == 22
     assert {
         ("GET", "/hub/{locale}"),
         ("GET", "/hub/{locale}/t/{owner_slug}"),
@@ -88,7 +89,7 @@ def test_route_count_is_20() -> None:
 
 
 def test_public_routes_contains_the_contracted_entries() -> None:
-    """The twelve are the ones the contract fixes.
+    """The entries the contract fixes, by name.
 
     :return: None
     """
@@ -97,11 +98,13 @@ def test_public_routes_contains_the_contracted_entries() -> None:
     assert ("GET", "/health") in PUBLIC_ROUTES
     assert ("GET", "/account-deletion") in PUBLIC_ROUTES
     assert ("POST", "/account-deletion") in PUBLIC_ROUTES
-    # D1's two: the product's first unauthenticated WRITE, and its
-    # first deliberate disclosure. Both bounded by signup's own
-    # ceilings [BR2.1, BR2.3].
+    # D1's signup: the product's first unauthenticated WRITE, bounded by
+    # signup's own ceilings [BR2.1].
     assert ("POST", "/v1/accounts") in PUBLIC_ROUTES
-    assert ("GET", "/v1/accounts/already-added") in PUBLIC_ROUTES
+    # D1's already-added lookup is gone (owner decision, 2026-11-30):
+    # sign-up never says, before the code is verified, whether a teacher
+    # already added a number.
+    assert ("GET", "/v1/accounts/already-added") not in PUBLIC_ROUTES
     # Admin sign-in [0028]: unauthenticated, but every one of them is
     # behind `admin_gate` -- the admin hostname's header and network.
     assert ("POST", "/v1/admin/auth/otp") in PUBLIC_ROUTES
@@ -114,6 +117,12 @@ def test_public_routes_contains_the_contracted_entries() -> None:
     # so no username reaches a URL [NFR3.5].
     assert ("POST", "/v1/accounts/username-availability") in PUBLIC_ROUTES
     assert ("GET", "/v1/accounts/username-availability") not in PUBLIC_ROUTES
+    # Reporting a hub page without an account [0055]: the JSON endpoint and
+    # the form's two routes, each bounded per network and holding nothing.
+    assert ("POST", "/v1/hub/guest-reports") in PUBLIC_ROUTES
+    assert ("GET", "/report") in PUBLIC_ROUTES
+    assert ("POST", "/report") in PUBLIC_ROUTES
+    assert ("POST", "/v1/hub/reports") not in PUBLIC_ROUTES
 
     # **The count, asserted.** The docstring on PUBLIC_ROUTES claimed
     # "exactly five, and the count is asserted" while holding six entries
@@ -124,8 +133,8 @@ def test_public_routes_contains_the_contracted_entries() -> None:
     # present, and only the count catches a SEVENTH being appended. Adding a
     # public route should mean editing this number, which is a reviewable,
     # deliberate act rather than one more line in a growing list.
-    assert len(PUBLIC_ROUTES) == 20, (
-        f"PUBLIC_ROUTES holds {len(PUBLIC_ROUTES)} entries, not 20: "
+    assert len(PUBLIC_ROUTES) == 22, (
+        f"PUBLIC_ROUTES holds {len(PUBLIC_ROUTES)} entries, not 22: "
         f"{sorted(PUBLIC_ROUTES)}. A public route is reachable with no "
         f"authentication at all. If the addition is intended, change the "
         f"number here and in the docstring in the same commit."

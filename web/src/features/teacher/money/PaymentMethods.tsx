@@ -40,6 +40,12 @@ import {
   type MethodKind,
   type MethodRow,
 } from './methods'
+import { MoneyTabs } from './MoneyTabs'
+
+/** A method's number or account as a family reads it. */
+function shown(row: MethodRow): string {
+  return row.kind === 'mobile' ? formatPhone(row.detail) : row.detail
+}
 
 export function PaymentMethods() {
   const { t, message } = useT()
@@ -56,6 +62,7 @@ export function PaymentMethods() {
     try {
       await retirePaymentMethod(row.methodId)
       setRemoving(null)
+      setSnack(t('web_methods_removed', row.title))
       reload()
     } catch (e) {
       setSnack(
@@ -117,6 +124,7 @@ export function PaymentMethods() {
                 <div className="end">
                   <Link
                     className="btn btn-text btn-small"
+                    aria-label={t('web_methods_edit_named', row.title, shown(row))}
                     to={paths.paymentMethodEdit(row.methodId)}
                   >
                     {t('profile_edit')}
@@ -124,6 +132,7 @@ export function PaymentMethods() {
                   <button
                     type="button"
                     className="btn btn-text btn-small money-danger-text"
+                    aria-label={t('web_methods_remove_named', row.title, shown(row))}
                     onClick={() => setRemoving(row)}
                   >
                     {t('payment_methods_remove')}
@@ -134,6 +143,23 @@ export function PaymentMethods() {
           ))}
         </ul>
         {fresh ? add : null}
+        <section className="card methods-preview" aria-labelledby="methods-preview">
+          <div className="section-head" style={{ marginTop: 0 }}>
+            <h2 id="methods-preview">{t('web_methods_preview')}</h2>
+            <span className="chip chip-neutral">{t('web_methods_preview_tag')}</span>
+          </div>
+          <p className="meta">{t('web_methods_preview_body')}</p>
+          <ul className="list">
+            {resource.data.map((row) => (
+              <li key={row.methodId} className="row">
+                <div className="grow">
+                  <div className="title">{row.title}</div>
+                  <div className="meta">{shown(row)}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       </>
     )
   }
@@ -141,6 +167,7 @@ export function PaymentMethods() {
   return (
     <>
       <TopBar title={t('payment_methods_title')} back="/more" />
+      <MoneyTabs />
       {body}
       {removing ? (
         <Sheet
@@ -149,18 +176,19 @@ export function PaymentMethods() {
           onClose={() => setRemoving(null)}
         >
           <p className="meta">{t('payment_methods_remove_body')}</p>
-          <div className="button-row">
+          <div className="button-row money-stack">
             <button
               type="button"
-              className="btn btn-danger btn-money"
+              className="btn btn-destructive btn-money"
               disabled={busy}
               onClick={() => void remove(removing)}
             >
-              {t('payment_methods_remove')}
+              {t('web_methods_remove_confirm')}
             </button>
             <button
               type="button"
               className="btn btn-text btn-money"
+              data-autofocus
               onClick={() => setRemoving(null)}
             >
               {t('payment_methods_keep')}
@@ -177,7 +205,7 @@ export function PaymentMethods() {
 export function NewPaymentMethod() {
   const [search] = useSearchParams()
   const kind: MethodKind = search.get('kind') === 'bank' ? 'bank' : 'mobile'
-  return <MethodEditor initial={emptyDraft(kind)} methodId={null} />
+  return <MethodEditor initial={emptyDraft(kind)} methodId={null} kindChosen={search.has('kind')} />
 }
 
 /** Edit a method: read from the list, since there is no single-method read. */
@@ -216,7 +244,16 @@ export function EditPaymentMethod() {
   return <MethodEditor initial={draftOf(resource.data)} methodId={methodId} />
 }
 
-function MethodEditor({ initial, methodId }: { initial: MethodDraft; methodId: string | null }) {
+function MethodEditor({
+  initial,
+  methodId,
+  kindChosen = false,
+}: {
+  initial: MethodDraft
+  methodId: string | null
+  /** The Add link already chose mobile or bank, so the form does not ask again. */
+  kindChosen?: boolean
+}) {
   const { t, message } = useT()
   const navigate = useNavigate()
   const [draft, setDraft] = useState<MethodDraft>(initial)
@@ -266,7 +303,7 @@ function MethodEditor({ initial, methodId }: { initial: MethodDraft; methodId: s
         back={paths.paymentMethods()}
       />
       <form className="card" onSubmit={onSubmit} noValidate>
-        {!editing ? (
+        {!editing && !kindChosen ? (
           <div className="segmented" role="group" aria-label={t('method_editor_title_add')}>
             {(['mobile', 'bank'] as const).map((k) => (
               <button

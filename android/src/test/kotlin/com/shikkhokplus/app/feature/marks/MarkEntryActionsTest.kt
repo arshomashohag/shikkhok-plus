@@ -1,8 +1,11 @@
 package com.shikkhokplus.app.feature.marks
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import com.shikkhokplus.app.feature.marks.ui.TAG_MARK_ENTRY_TO_ENTER
 import com.shikkhokplus.app.feature.marks.ui.TAG_MARK_ENTRY_PUBLISHED
 import com.shikkhokplus.app.feature.marks.ui.TAG_MARK_ENTRY_PUBLISH
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -206,6 +209,9 @@ class MarkEntryActionsTest {
         state = entry()
         compose.waitForIdle()
         compose.onNodeWithTag(TAG_MARK_ENTRY_PUBLISH).performClick()
+        // T-Marks-Publish-M: a confirmation that names who is told comes first.
+        assertEquals(0, publishes)
+        compose.onNodeWithTag(TAG_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, publishes)
 
         state = entry().copy(published = true)

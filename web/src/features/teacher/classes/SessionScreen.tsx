@@ -2,25 +2,38 @@
  * One class: T2 "Record class" (subject, what was covered, notes and
  * attendance), the plan before it starts, or a read-only view — whichever
  * the server's `recordable` / `plannable` flags call for, as Android's
- * ClassTapRouter decides. Also moving and cancelling a scheduled class.
+ * ClassTapRouter decides. A class already recorded opens read-only first,
+ * with "Edit record" where the server still lets it be recorded. Moving
+ * and cancelling a scheduled class live in the overflow menu.
+ *
+ * **Attendance starts everyone Present** (a seat nobody marked yet), and
+ * the teacher taps the exceptions. The live counter and Save stay docked
+ * at the bottom while the roster scrolls.
  *
  * **A write needs a connection** (D-9 for the web): there is no queue. A
- * failed save shows the server's message and Save again resends the same
- * write with the same `client_mutation_id`, so the server replays it
- * rather than applying it twice.
+ * failed save shows the server's message, keeps every mark, and Save again
+ * resends the same write with the same `client_mutation_id`, so the server
+ * replays it rather than applying it twice.
  *
  * **Conflicts are the teacher's call, never silently resolved.** If the
  * topic or the attendance changed elsewhere since this screen loaded, the
  * server refuses with a version conflict and nothing is written; this
  * screen shows what the record says now beside what the teacher entered,
  * and offers "Use what I recorded" or "Keep the current record".
+ *
+ * **Loading is two round trips at most, one when the link said the date.**
+ * The class, the batch, the attendance and the batch's other classes are
+ * read together; only the month calendar (which carries the record/plan
+ * flags) needs the class's date, and a link from Today or the Classes tab
+ * passes it so that read joins the first wave.
  */
 import { useCallback, useRef, useState, type FormEvent } from 'react'
-import { useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { listBatches, type Schemas } from '../../../api/endpoints'
 import { ApiError } from '../../../api/errors'
 import { formatClock, formatLongDay } from '../../../core/format'
 import { useResource } from '../../../core/useResource'
+import { useWide } from '../../../core/useWide'
 import { useT, type Translator } from '../../../i18n/i18n'
 import {
   ErrorCard,
@@ -31,20 +44,23 @@ import {
   StaleBanner,
   TopBar,
 } from '../../../ui/components'
-import { CheckIcon, CrossIcon } from '../../../ui/icons'
+import { MoreIcon } from '../../../ui/icons'
 import { paths } from '../paths'
 import {
-  cancelSession,
   mutationId,
   readAttendance,
   readBatchSessions,
   readCalendar,
   readSession,
-  rescheduleSession,
   setSessionSubject,
   submitAttendance,
   writeTopic,
 } from './api'
+import { AttendanceRoster, TallyText } from './AttendanceRoster'
+import { CancelClassSheet, MoveClassSheet } from './ClassChanges'
+import { flashState } from './flash'
+import type { ClassLinkState } from './link'
+import { useLeaveGuard } from './leaveGuard'
 import {
   classTarget,
   lastTopic,
@@ -52,6 +68,7 @@ import {
   mapSeats,
   monthOf,
   parseConflictState,
+  tally,
   type ClassItem,
   type ClassState,
   type Seat,
@@ -73,19 +90,51 @@ interface Loaded {
   suggestion: string | null
 }
 
+function readLinkState(state: unknown): ClassLinkState {
+  const s = (state ?? {}) as Record<string, unknown>
+  return {
+    from: s.from === 'today' ? 'today' : undefined,
+    classDate:
+      typeof s.classDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.classDate)
+        ? s.classDate
+        : undefined,
+  }
+}
+
 function stateFromStatus(s: Schemas['SessionResponse']): ClassState {
   if (s.status === 'cancelled') return 'cancelled'
   if (s.status === 'held') return 'taken'
   return 'upcoming'
 }
 
-async function load(batchId: string, sessionId: string, signal?: AbortSignal): Promise<Loaded> {
-  const session = await readSession(sessionId, signal)
-  const ym = monthOf(session.date)
-  const [calendar, batches] = await Promise.all([
-    readCalendar(batchId, ym.year, ym.month, signal),
+function settle<T>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
+  return p.then(
+    (value) => ({ ok: true as const, value }),
+    (error: unknown) => ({ ok: false as const, error }),
+  )
+}
+
+async function load(
+  batchId: string,
+  sessionId: string,
+  guessDate: string | undefined,
+  signal?: AbortSignal,
+): Promise<Loaded> {
+  const guess = guessDate ? monthOf(guessDate) : null
+  const [session, batches, attendance, sessions, guessed] = await Promise.all([
+    readSession(sessionId, signal),
     listBatches(signal),
+    settle(readAttendance(sessionId, signal)),
+    settle(readBatchSessions(batchId, signal)),
+    guess ? settle(readCalendar(batchId, guess.year, guess.month, signal)) : null,
   ])
+  const ym = monthOf(session.date)
+  // The link's date was a guess; a class moved to another month since is
+  // read from its own month.
+  const calendar =
+    guess && guessed?.ok && guess.year === ym.year && guess.month === ym.month
+      ? guessed.value
+      : await readCalendar(batchId, ym.year, ym.month, signal)
   const batch = batches.find((b) => b.id === batchId)
   // The calendar carries the flags (recordable, plannable) and the notes
   // the class endpoint does not. A class missing from it opens read-only.
@@ -105,35 +154,49 @@ async function load(batchId: string, sessionId: string, signal?: AbortSignal): P
     topicVersion: session.topic_version,
     attendanceVersion: session.attendance_version,
   }
-  let roster: Schemas['SessionRosterResponse'] | null = null
-  let suggestion: string | null = null
-  if (classTarget(item) === 'record') {
-    const [r, sessions] = await Promise.all([readAttendance(sessionId), readBatchSessions(batchId)])
-    roster = r
-    suggestion = lastTopic(sessions, sessionId)
-  }
+  const target = classTarget(item)
+  // Recording needs the roster; anywhere else it is only shown when it reads.
+  if (target === 'record' && !attendance.ok) throw attendance.error
   return {
     session,
     item,
     batchName: batch?.name ?? null,
     subjects: batch?.subject_options ?? [],
-    roster,
-    suggestion,
+    roster: attendance.ok ? attendance.value : null,
+    suggestion: target === 'record' && sessions.ok ? lastTopic(sessions.value, sessionId) : null,
   }
 }
 
 export function SessionScreen() {
   const { batchId = '', sessionId = '' } = useParams()
   const { t, lang } = useT()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const wide = useWide()
+  const link = readLinkState(location.state)
   const [generation, setGeneration] = useState(0)
   const [snack, setSnack] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [sheet, setSheet] = useState<'menu' | 'move' | 'cancel' | null>(null)
   const { resource, reload } = useResource(
-    (signal) => load(batchId, sessionId, signal),
+    (signal) => load(batchId, sessionId, link.classDate, signal),
     [batchId, sessionId],
   )
-  const back = paths.batch(batchId, 'classes')
-  const done = useCallback(
+  const back = link.from === 'today' ? paths.today() : paths.batch(batchId, 'classes')
+  const self = paths.session(batchId, sessionId)
+
+  /** A save is done: back where the teacher came from, with the result said there. */
+  const saved = useCallback(
     (text: string) => {
+      navigate(back, { replace: true, state: flashState({ text, to: self }) })
+    },
+    [navigate, back, self],
+  )
+  /** A change that keeps the teacher here: say so and read the class again. */
+  const changed = useCallback(
+    (text: string) => {
+      setSheet(null)
+      setEditing(false)
       setSnack(text)
       setGeneration((g) => g + 1)
       reload()
@@ -161,37 +224,108 @@ export function SessionScreen() {
   const data = resource.data
   const { item, session } = data
   const target = classTarget(item)
-  const clock = formatClock(item.startTime, lang)
-  const when =
-    item.state === 'today'
-      ? t('student_today_at', clock)
-      : `${formatLongDay(item.date, lang)} · ${clock}`
-  const subtitle = [item.subjectName, data.batchName, when].filter(Boolean).join(' · ')
-  const title =
-    target === 'record'
+  // A class already recorded opens as its record; editing it is a choice.
+  const mode: 'record' | 'plan' | 'read' =
+    target === 'record' && item.state === 'taken' && !editing ? 'read' : target
+  const range = item.endTime
+    ? `${formatClock(item.startTime, lang)}–${formatClock(item.endTime, lang)}`
+    : formatClock(item.startTime, lang)
+  const day = item.state === 'today' ? t('web_class_today') : formatLongDay(item.date, lang)
+  const kind =
+    mode === 'record'
       ? t('record_title')
-      : target === 'plan'
-        ? item.state === 'today'
-          ? t('classday_title_today')
-          : t('classplan_topics')
+      : mode === 'plan'
+        ? t('web_class_planned')
         : t('classread_title')
+  const title = data.batchName ?? kind
+  const subtitle = [data.batchName ? kind : null, item.subjectName, `${day} · ${range}`]
+    .filter(Boolean)
+    .join(' · ')
   // Never decide on stale data: a failed refresh hides the forms' buttons.
   const fresh = resource.error === null
-  const key = `${sessionId}:${generation}`
+  const key = `${sessionId}:${generation}:${mode}`
+  const manageable = session.status === 'scheduled' && fresh
+  const actions = manageable ? (
+    wide ? (
+      <>
+        <button type="button" className="btn btn-outline" onClick={() => setSheet('move')}>
+          {t('web_class_move_this')}
+        </button>
+        <button type="button" className="btn btn-danger" onClick={() => setSheet('cancel')}>
+          {t('web_classes_cancel')}
+        </button>
+      </>
+    ) : (
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label={t('web_class_menu')}
+        aria-haspopup="dialog"
+        onClick={() => setSheet('menu')}
+      >
+        <MoreIcon size={22} />
+      </button>
+    )
+  ) : null
 
   return (
     <>
-      <TopBar title={title} subtitle={subtitle} back={back} />
+      <TopBar title={title} subtitle={subtitle} back={back} actions={actions} />
       {resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null}
-      {target === 'record' && data.roster ? (
-        <RecordForm key={key} data={data} roster={data.roster} fresh={fresh} onSaved={done} />
+      {mode === 'record' && data.roster ? (
+        <RecordForm
+          key={key}
+          data={data}
+          roster={data.roster}
+          fresh={fresh}
+          back={back}
+          onSaved={saved}
+          onKept={changed}
+        />
       ) : null}
-      {target === 'plan' ? <PlanForm key={key} data={data} fresh={fresh} onSaved={done} /> : null}
-      {target === 'read' ? (
-        <ReadView item={item} cancelled={session.status === 'cancelled'} />
+      {mode === 'plan' ? (
+        <PlanForm key={key} data={data} fresh={fresh} back={back} onSaved={saved} />
       ) : null}
-      {session.status === 'scheduled' && fresh ? (
-        <ManageClass session={session} onChanged={done} />
+      {mode === 'read' ? (
+        <ReadView
+          item={item}
+          roster={data.roster}
+          cancelled={session.status === 'cancelled'}
+          onEdit={target === 'record' && fresh ? () => setEditing(true) : null}
+        />
+      ) : null}
+      {sheet === 'menu' ? (
+        <Sheet
+          title={t('web_class_menu_title')}
+          subtitle={`${day} · ${range}`}
+          onClose={() => setSheet(null)}
+        >
+          <div className="menu-list">
+            <button type="button" className="menu-item" onClick={() => setSheet('move')}>
+              {t('web_class_move_this')}
+            </button>
+            <button type="button" className="menu-item danger" onClick={() => setSheet('cancel')}>
+              {t('web_classes_cancel')}
+            </button>
+            <button type="button" className="menu-item" onClick={() => setSheet(null)}>
+              {t('action_close')}
+            </button>
+          </div>
+        </Sheet>
+      ) : null}
+      {sheet === 'move' ? (
+        <MoveClassSheet
+          session={session}
+          onClose={() => setSheet(null)}
+          onMoved={() => changed(t('web_classes_moved'))}
+        />
+      ) : null}
+      {sheet === 'cancel' ? (
+        <CancelClassSheet
+          session={session}
+          onClose={() => setSheet(null)}
+          onCancelled={() => changed(t('web_classes_cancelled_done'))}
+        />
       ) : null}
       {snack ? <Snackbar text={snack} onDismiss={() => setSnack(null)} /> : null}
     </>
@@ -243,12 +377,14 @@ function TextArea({
   value,
   onChange,
   help,
+  rows,
 }: {
   id: string
   label: string
   value: string
   onChange: (v: string) => void
   help?: string
+  rows?: number
 }) {
   const { t } = useT()
   return (
@@ -257,10 +393,12 @@ function TextArea({
       <textarea
         id={id}
         value={value}
+        rows={rows}
         maxLength={TEXT_MAX}
+        aria-describedby={`${id}-help`}
         onChange={(e) => onChange(e.target.value.slice(0, TEXT_MAX))}
       />
-      <span className="help">
+      <span className="help" id={`${id}-help`}>
         {help ? `${help} · ` : ''}
         {t('class_text_counter', value.length, TEXT_MAX)}
       </span>
@@ -276,21 +414,26 @@ function RecordForm({
   data,
   roster,
   fresh,
+  back,
   onSaved,
+  onKept,
 }: {
   data: Loaded
   roster: Schemas['SessionRosterResponse']
   fresh: boolean
+  back: string
   onSaved: (text: string) => void
+  onKept: (text: string) => void
 }) {
   const { t, message } = useT()
   const { item, subjects } = data
-  const [subjectId, setSubjectId] = useState<string | null>(
-    () => subjects.find((s) => s.name === item.subjectName)?.id ?? null,
-  )
+  const initialSubject = subjects.find((s) => s.name === item.subjectName)?.id ?? null
+  const [subjectId, setSubjectId] = useState<string | null>(initialSubject)
   const [topic, setTopic] = useState(item.topic ?? '')
   const [notes, setNotes] = useState(item.notes ?? '')
-  const [seats, setSeats] = useState<Seat[]>(() => mapSeats(roster))
+  const [noteOpen, setNoteOpen] = useState(() => Boolean(item.notes?.trim()))
+  const [initialSeats] = useState<Seat[]>(() => mapSeats(roster))
+  const [seats, setSeats] = useState<Seat[]>(initialSeats)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [conflict, setConflict] = useState<Conflict | null>(null)
@@ -301,6 +444,17 @@ function RecordForm({
   const topicMid = useRef<string | null>(null)
   const attendanceMid = useRef<string | null>(null)
   const topicDone = useRef(false)
+
+  const dirty =
+    subjectId !== initialSubject ||
+    topic !== (item.topic ?? '') ||
+    notes !== (item.notes ?? '') ||
+    seats.some((s, i) => s.present !== initialSeats[i]?.present)
+  const guard = useLeaveGuard(dirty, {
+    back,
+    title: t('web_class_discard_title'),
+    body: t('web_class_discard_body', tally(seats).absent),
+  })
 
   const editTopic = (v: string) => {
     setTopic(v)
@@ -315,6 +469,16 @@ function RecordForm({
   const editSeats = (next: Seat[]) => {
     setSeats(next)
     attendanceMid.current = null
+  }
+
+  function done(marks: Seat[]) {
+    guard.release()
+    const { present, absent } = tally(marks)
+    onSaved(
+      roster.writable
+        ? t('web_class_saved_tally', data.batchName ?? t('record_title'), present, absent)
+        : t('web_classes_saved'),
+    )
   }
 
   async function sendTopic(base: number, text: string, note: string): Promise<boolean> {
@@ -371,7 +535,9 @@ function RecordForm({
           currentVersion: Number(e.details?.current_version ?? base),
         })
       } else {
-        setError(errorText(e, message, t))
+        // The topic may already be saved: say what did, so a retry is not a guess.
+        const text = errorText(e, message, t)
+        setError(topicDone.current ? `${t('web_class_partial_saved')} ${text}` : text)
       }
       return false
     }
@@ -400,7 +566,7 @@ function RecordForm({
     // 3. Attendance, where the class takes it.
     if (ok && roster.writable) ok = await sendAttendance(attendanceVersion.current, seats)
     setBusy(false)
-    if (ok) onSaved(t('web_classes_saved'))
+    if (ok) done(seats)
   }
 
   async function resolve(useMine: boolean) {
@@ -420,29 +586,31 @@ function RecordForm({
       // The topic is settled either way; finish with attendance.
       const ok = roster.writable ? await sendAttendance(attendanceVersion.current, seats) : true
       setBusy(false)
-      if (ok) onSaved(t('web_classes_saved'))
+      if (ok) done(seats)
     } else {
       attendanceVersion.current = c.currentVersion
       if (useMine) {
         const ok = await sendAttendance(c.currentVersion, c.mine)
         setBusy(false)
-        if (ok) onSaved(t('classday_attendance_saved'))
+        if (ok) done(c.mine)
       } else {
-        setSeats(seats.map((s) => ({ ...s, present: c.theirs.get(s.enrollmentId) ?? s.present })))
+        guard.release()
         setBusy(false)
-        onSaved(t('web_classes_nothing_changed'))
+        onKept(t('web_classes_nothing_changed'))
       }
     }
   }
 
+  const writable = roster.writable && fresh
   return (
-    <form className="split" onSubmit={save} noValidate>
+    <form className="split record-form" onSubmit={save} noValidate>
       <div className="card">
         <SubjectPicker subjects={subjects} value={subjectId} onChange={setSubjectId} />
         <TextArea
           id="rc-topic"
           label={t('record_question')}
           value={topic}
+          rows={2}
           onChange={editTopic}
           help={data.suggestion ? undefined : t('record_help')}
         />
@@ -455,83 +623,51 @@ function RecordForm({
             {t('record_continue', data.suggestion)}
           </button>
         ) : null}
-        <TextArea id="rc-notes" label={t('classday_notes')} value={notes} onChange={editNotes} />
+        <button
+          type="button"
+          className="btn btn-text btn-small note-toggle"
+          aria-expanded={noteOpen}
+          aria-controls="rc-notes-wrap"
+          onClick={() => setNoteOpen((v) => !v)}
+        >
+          {t('web_class_note_toggle')}
+        </button>
+        <div id="rc-notes-wrap" hidden={!noteOpen}>
+          <TextArea id="rc-notes" label={t('classday_notes')} value={notes} onChange={editNotes} />
+        </div>
       </div>
 
-      <Section
-        title={t('classday_attendance', seats.length)}
-        aside={
-          roster.writable && seats.some((s) => !s.present) ? (
-            <button
-              type="button"
-              className="btn btn-text btn-small"
-              onClick={() => editSeats(seats.map((s) => ({ ...s, present: true })))}
-            >
-              {t('web_classes_all_present')}
-            </button>
-          ) : null
-        }
-      >
-        {!roster.writable ? (
-          <div className="card meta">{t('attendance_read_only')}</div>
-        ) : seats.length === 0 ? (
-          <div className="card meta">{t('roster_empty')}</div>
-        ) : (
-          <ul className="card flush list">
-            {seats.map((s, i) => (
-              // The whole row is the switch: on a 320 px phone two side-by-side
-              // buttons left the name 35 px wide [UX-1]. One tap still marks a
-              // student absent. The accessible name is the student's name alone,
-              // so it does not change under the person as they toggle it; the
-              // state is announced once, by aria-pressed (pressed is present).
-              // The visible state word is for sighted users and hidden from
-              // assistive technology, which would otherwise hear it twice.
-              <li key={s.enrollmentId}>
-                <button
-                  type="button"
-                  className="row seat-row"
-                  aria-pressed={s.present}
-                  onClick={() =>
-                    editSeats(
-                      seats.map((x) =>
-                        x.enrollmentId === s.enrollmentId ? { ...x, present: !x.present } : x,
-                      ),
-                    )
-                  }
-                >
-                  <span className="meta seat-no" aria-hidden="true">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <span className="grow title seat-name">{s.displayName}</span>{' '}
-                  <span
-                    className={s.present ? 'seat-pill present' : 'seat-pill absent'}
-                    aria-hidden="true"
-                  >
-                    {s.present ? <CheckIcon size={16} /> : <CrossIcon size={16} />}
-                    {t(s.present ? 'attendance_present' : 'attendance_absent')}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      <AttendanceRoster
+        seats={seats}
+        writable={roster.writable}
+        disabled={!writable}
+        onChange={editSeats}
+      />
 
       {conflict ? (
         <ConflictPanel conflict={conflict} seats={seats} busy={busy} onResolve={resolve} />
       ) : null}
       {error ? (
         <div className="banner error" role="alert" style={{ marginTop: 16 }}>
-          {error}
+          <div>
+            <strong>{t('web_class_not_saved')}</strong> {error}
+            <div>{t('web_class_not_saved_body')}</div>
+          </div>
         </div>
       ) : null}
       {fresh && !conflict ? (
-        <div className="action-bar">
+        <div className="action-bar save-dock">
+          {roster.writable && seats.length > 0 ? (
+            <div className="tally" role="status" aria-live="polite">
+              <TallyText seats={seats} />
+            </div>
+          ) : null}
           <button type="submit" className="btn btn-primary btn-money" disabled={busy}>
-            {t('classday_save')}
+            {busy ? t('web_class_saving') : t('classday_save')}
           </button>
         </div>
       ) : null}
+      {guard.prompt}
     </form>
   )
 }
@@ -622,23 +758,27 @@ function ConflictPanel({
 function PlanForm({
   data,
   fresh,
+  back,
   onSaved,
 }: {
   data: Loaded
   fresh: boolean
+  back: string
   onSaved: (text: string) => void
 }) {
   const { t, message } = useT()
   const { item, subjects } = data
-  const [subjectId, setSubjectId] = useState<string | null>(
-    () => subjects.find((s) => s.name === item.subjectName)?.id ?? null,
-  )
+  const initialSubject = subjects.find((s) => s.name === item.subjectName)?.id ?? null
+  const [subjectId, setSubjectId] = useState<string | null>(initialSubject)
   const [topic, setTopic] = useState(item.topic ?? '')
   const [notes, setNotes] = useState(item.notes ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [started, setStarted] = useState(false)
   const mid = useRef<string | null>(null)
+  const dirty =
+    subjectId !== initialSubject || topic !== (item.topic ?? '') || notes !== (item.notes ?? '')
+  const guard = useLeaveGuard(dirty, { back })
 
   async function send(plan: boolean) {
     setBusy(true)
@@ -657,6 +797,7 @@ function PlanForm({
       })
       mid.current = null
       setBusy(false)
+      guard.release()
       onSaved(t(plan ? 'web_classes_plan_saved' : 'web_classes_saved'))
     } catch (e) {
       setBusy(false)
@@ -716,7 +857,10 @@ function PlanForm({
               type="button"
               className="btn btn-outline"
               disabled={busy}
-              onClick={() => onSaved(t('web_classes_nothing_changed'))}
+              onClick={() => {
+                guard.release()
+                onSaved(t('web_classes_nothing_changed'))
+              }}
             >
               {t('classplan_discard')}
             </button>
@@ -743,21 +887,41 @@ function PlanForm({
           </button>
         </div>
       ) : null}
+      {guard.prompt}
     </form>
   )
 }
 
 // ------------------------------------------------------------ read only
 
-function ReadView({ item, cancelled }: { item: ClassItem; cancelled: boolean }) {
+function ReadView({
+  item,
+  roster,
+  cancelled,
+  onEdit,
+}: {
+  item: ClassItem
+  roster: Schemas['SessionRosterResponse'] | null
+  cancelled: boolean
+  onEdit: (() => void) | null
+}) {
   const { t } = useT()
   const taken = item.state === 'taken'
+  const seats = taken && roster ? roster.seats : []
+  const absent = seats.filter((s) => s.present === false).map((s) => s.display_name)
+  const present = seats.filter((s) => s.present === true).length
   return (
     <>
       {cancelled ? (
         <div className="banner" role="status" style={{ marginBottom: 12 }}>
           {t('teaching_session_cancelled')}
         </div>
+      ) : null}
+      {taken ? (
+        <p className="read-status">
+          <span className="chip chip-paid">{t('web_class_recorded')}</span>
+          <span className="meta">{t('web_class_read_only')}</span>
+        </p>
       ) : null}
       <Section title={taken ? t('classday_topics_covered') : t('family_planned_topics')}>
         <div className="card">
@@ -773,124 +937,42 @@ function ReadView({ item, cancelled }: { item: ClassItem; cancelled: boolean }) 
               {item.notes}
             </p>
           ) : null}
+          {seats.length > 0 ? (
+            <dl className="kv">
+              <dt>{t('attendance_present')}</dt>
+              <dd>{t('web_class_present_of', present, seats.length)}</dd>
+              <dt>{t('attendance_absent')}</dt>
+              <dd>{absent.length > 0 ? absent.join(', ') : t('web_class_none')}</dd>
+            </dl>
+          ) : null}
         </div>
       </Section>
+      {seats.length > 0 ? (
+        <Section title={t('classday_attendance', seats.length)}>
+          <ul className="card flush list">
+            {seats.map((s) => (
+              <li key={s.enrollment_id} className="row att-read">
+                <span className="grow title">{s.display_name}</span>
+                {s.present === null || s.present === undefined ? (
+                  <span className="meta">{t('web_class_unmarked')}</span>
+                ) : (
+                  <span className={s.present ? 'seat-pill present' : 'seat-pill absent'}>
+                    <b aria-hidden="true">{s.present ? 'P' : 'A'}</b>
+                    {t(s.present ? 'attendance_present' : 'attendance_absent')}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+      {onEdit ? (
+        <div className="action-bar">
+          <button type="button" className="btn btn-outline btn-money" onClick={onEdit}>
+            {t('web_class_edit_record')}
+          </button>
+        </div>
+      ) : null}
     </>
-  )
-}
-
-// --------------------------------------------------------- move, cancel
-
-function ManageClass({
-  session,
-  onChanged,
-}: {
-  session: Schemas['SessionResponse']
-  onChanged: (text: string) => void
-}) {
-  const { t, message } = useT()
-  const [open, setOpen] = useState<'move' | 'cancel' | null>(null)
-  const [date, setDate] = useState(session.date)
-  const [start, setStart] = useState(session.start_time.slice(0, 5))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function run(action: () => Promise<unknown>, text: string) {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      setOpen(null)
-      setBusy(false)
-      onChanged(text)
-    } catch (e) {
-      setBusy(false)
-      setError(errorText(e, message, t))
-    }
-  }
-
-  return (
-    <Section title={t('web_classes_change')}>
-      <div className="button-row" style={{ marginTop: 0 }}>
-        <button type="button" className="btn btn-outline" onClick={() => setOpen('move')}>
-          {t('web_classes_move')}
-        </button>
-        <button type="button" className="btn btn-danger" onClick={() => setOpen('cancel')}>
-          {t('web_classes_cancel')}
-        </button>
-      </div>
-      {open === 'move' ? (
-        <Sheet title={t('web_classes_move_title')} onClose={() => setOpen(null)}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void run(
-                () => rescheduleSession(session.session_id, { date, start_time: start }),
-                t('web_classes_moved'),
-              )
-            }}
-            noValidate
-          >
-            <div className="field">
-              <label htmlFor="mv-date">{t('web_classes_date')}</label>
-              <input
-                id="mv-date"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="mv-start">{t('web_classes_starts')}</label>
-              <input
-                id="mv-start"
-                type="time"
-                value={start}
-                onChange={(e) => setStart(e.target.value)}
-              />
-            </div>
-            {error ? (
-              <div className="banner error" role="alert" style={{ marginTop: 16 }}>
-                {error}
-              </div>
-            ) : null}
-            <div className="button-row">
-              <button
-                type="submit"
-                className="btn btn-primary btn-money"
-                disabled={busy || !date || !start}
-              >
-                {t('web_classes_move_save')}
-              </button>
-            </div>
-          </form>
-        </Sheet>
-      ) : null}
-      {open === 'cancel' ? (
-        <Sheet title={t('web_classes_cancel_title')} onClose={() => setOpen(null)}>
-          <p className="meta">{t('web_classes_cancel_body')}</p>
-          {error ? (
-            <div className="banner error" role="alert" style={{ marginTop: 16 }}>
-              {error}
-            </div>
-          ) : null}
-          <div className="button-row">
-            <button
-              type="button"
-              className="btn btn-danger btn-money"
-              disabled={busy}
-              onClick={() =>
-                void run(() => cancelSession(session.session_id), t('web_classes_cancelled_done'))
-              }
-            >
-              {t('web_classes_cancel_confirm')}
-            </button>
-            <button type="button" className="btn btn-text btn-money" onClick={() => setOpen(null)}>
-              {t('web_classes_keep')}
-            </button>
-          </div>
-        </Sheet>
-      ) : null}
-    </Section>
   )
 }

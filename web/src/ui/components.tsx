@@ -28,11 +28,17 @@ export function TopBar({
   subtitle,
   back,
   actions,
+  onBack,
 }: {
   title: ReactNode
   subtitle?: ReactNode
   back?: string | true
   actions?: ReactNode
+  /**
+   * Replaces where Back goes, for a screen that must ask first (a form
+   * with typed input, codes shown once). Shown only with `back`.
+   */
+  onBack?: () => void
 }) {
   const navigate = useNavigate()
   const { t } = useT()
@@ -61,7 +67,7 @@ export function TopBar({
           type="button"
           className="icon-btn"
           aria-label={t('action_back')}
-          onClick={() => (back === true ? navigate(-1) : navigate(back))}
+          onClick={() => (onBack ? onBack() : back === true ? navigate(-1) : navigate(back))}
         >
           <BackIcon size={24} />
         </button>

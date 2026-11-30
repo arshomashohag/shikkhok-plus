@@ -1,5 +1,7 @@
 package com.shikkhokplus.app.feature.hublisting.ui
 
+import com.shikkhokplus.app.core.designsystem.BadgeTone
+import com.shikkhokplus.app.core.designsystem.StatusBadge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -138,10 +140,28 @@ internal fun checklistLabel(key: String): Int? =
 @Composable
 internal fun StatusRow(status: ListingStatus, runsClasses: Boolean) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.tight)) {
-        Pill(stringResource(statusLabel(status)))
+        // The server's word for the status (v2): Draft, Published, Hidden or Suspended.
+        StatusBadge(stringResource(statusLabel(status)), statusTone(status), Modifier.testTag(TAG_HUB_STATUS))
         if (runsClasses) Pill(stringResource(R.string.hub_badge_runs_classes), Modifier.testTag(TAG_HUB_BADGE))
     }
 }
+
+/** The listing's status badge. Not user-visible text. */
+const val TAG_HUB_STATUS: String = "hub_status"
+
+/**
+ * A status's tint: public is good news, suspended is refused, hidden and
+ * draft are neutral facts.
+ *
+ * @param status The server's status
+ * @return The tone
+ */
+internal fun statusTone(status: ListingStatus): BadgeTone =
+    when (status) {
+        ListingStatus.PUBLISHED -> BadgeTone.SUCCESS
+        ListingStatus.SUSPENDED -> BadgeTone.DANGER
+        ListingStatus.DRAFT, ListingStatus.HIDDEN, ListingStatus.UNKNOWN -> BadgeTone.NEUTRAL
+    }
 
 /** A small rounded label. */
 @Composable

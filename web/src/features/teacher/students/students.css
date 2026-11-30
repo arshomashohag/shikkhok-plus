@@ -129,3 +129,53 @@
   outline: none;
   border: 2px solid var(--primary);
 }
+
+/* Redesign v2: the row opens the seat; the "⋯" beside it holds the rest. */
+.seat-line {
+  display: flex;
+  align-items: center;
+}
+.seat-main {
+  flex: 1;
+  min-width: 0;
+}
+.seat-more {
+  flex: none;
+  margin: 0 var(--s2) 0 0;
+}
+
+/* Notices: the composer comes first. */
+.notice-composer textarea {
+  min-height: 96px;
+  padding: var(--s3) var(--s4);
+  resize: vertical;
+}
+.notice-composer + .section,
+.notice-composer + .empty {
+  margin-top: var(--s6);
+}
+.notice-preview {
+  border: 1px solid var(--outline-variant);
+}
+
+/* Fees tab. */
+.fees-month-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+.fees-month-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.fees-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}

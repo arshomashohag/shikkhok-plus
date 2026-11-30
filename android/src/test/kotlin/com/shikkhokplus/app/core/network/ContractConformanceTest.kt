@@ -78,7 +78,6 @@ class ContractConformanceTest {
             Contract("/v1/students/{student_id}", TeacherStudentDto.serializer()),
             Contract("/v1/invitations", ListSerializer(InvitationDto.serializer())),
             Contract("/v1/invitations/{enrollment_id}", InvitationDto.serializer()),
-            Contract("/v1/accounts/already-added", AlreadyAddedDto.serializer()),
             Contract("/v1/me/today", TodayDto.serializer()),
             Contract("/v1/me/dues", DuesResponseDto.serializer()),
             Contract("/v1/payment-methods", ListSerializer(PaymentMethodDto.serializer())),
@@ -120,6 +119,8 @@ class ContractConformanceTest {
             ),
             Contract("/v1/me/enrollments", ListSerializer(StudentBatchDto.serializer())),
             Contract("/v1/claims/queue", VerificationQueueDto.serializer()),
+            // The Money tab's to-verify badge (v2 shell).
+            Contract("/v1/claims/queue/count", VerificationQueueCountDto.serializer()),
             Contract("/v1/payments/{submission_id}", PaymentReviewDto.serializer()),
             Contract("/v1/batches/{batch_id}/fees", BatchFeesDto.serializer()),
             Contract("/v1/analytics/collections", CollectionsDto.serializer()),

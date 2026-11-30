@@ -2,8 +2,8 @@
 
 [U2: NFR3.4; review R-03]. Distinctive sentinel contacts are driven through
 every U2 surface -- a teacher's save and its refusal, a centre invitation
-and its refusal, the already-added lookup by phone and by email, a contact
-replacement with its code, a removal, and the account's deletion -- with
+and its refusal, a contact replacement with its code, a removal, and the
+account's deletion -- with
 logging captured at DEBUG. Afterwards no sentinel, and no code sent, may
 appear in any captured record (message or ``extra``), in any audit row, or
 in any error envelope the requests received.
@@ -109,9 +109,6 @@ def test_no_sentinel_reaches_a_log_an_audit_row_or_an_error_body(
     invite = {"display_name": "Nadia", "role": "teacher", "email": INVITED_EMAIL}
     call("POST", "/v1/centre/members", json=invite, headers=centre_headers)
     call("POST", "/v1/centre/members", json=invite, headers=centre_headers)
-
-    call("GET", "/v1/accounts/already-added", params={"email": STUDENT_EMAIL})
-    call("GET", "/v1/accounts/already-added", params={"phone": STUDENT_PHONE})
 
     holder = account(owner_session, phone=OWN_PHONE, email=OWN_EMAIL, password=PASSWORD)
     holder_headers = auth(api_client, owner_session, holder)

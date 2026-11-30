@@ -16,7 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.designsystem.DockedActionBar
+import com.shikkhokplus.app.core.designsystem.RoleIcons
+import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.designsystem.ListScreenScaffold
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.session.Lens
@@ -41,20 +49,44 @@ const val TAG_LENS_OPTION: String = "lens_option"
  * "Teacher" and "Guardian" name roles; "3 classes" and "1 child" are
  * what let a parent-teacher tell at a glance which is which.
  *
+ * v2 adds each role's icon, how to switch later, and Sign out, so a
+ * person who signed in to the wrong account is not stuck at a choice.
+ *
  * @param options Every lens, in the server's fixed order
  * @param onChoose Called with the lens the person picked
  * @param modifier The layout modifier
+ * @param onSignOut Sign out instead; null where it is not offered
  */
 @Composable
 fun LensPickerScreen(
     options: List<LensOption>,
     onChoose: (Lens) -> Unit,
     modifier: Modifier = Modifier,
+    onSignOut: (() -> Unit)? = null,
 ) {
     ListScreenScaffold(
         title = stringResource(R.string.lens_picker_title),
-        subtitle = stringResource(R.string.lens_picker_subtitle),
+        subtitle = stringResource(R.string.fam_lens_picker_body),
         modifier = modifier,
+        bottomBar = {
+            DockedActionBar(
+                above = {
+                    Text(
+                        stringResource(R.string.fam_lens_picker_switch_later),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            ) {
+                onSignOut?.let {
+                    TextAction(
+                        stringResource(R.string.fam_auth_sign_out),
+                        it,
+                        Modifier.fillMaxWidth().testTag(TAG_LENS_SIGN_OUT),
+                    )
+                }
+            }
+        },
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().testTag(TAG_LENS_PICKER),
@@ -91,10 +123,19 @@ private fun LensRow(
                 .semantics { role = Role.Button }
                 .clickable { onChoose(option.lens) },
     ) {
-        Column(
+        Row(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+          Icon(
+              iconOf(option.lens),
+              // The row's text names the role; the icon is decoration.
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(32.dp),
+          )
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = stringResource(labelOf(option.lens)),
                 style = MaterialTheme.typography.titleMedium,
@@ -107,9 +148,26 @@ private fun LensRow(
                     ),
                 style = MaterialTheme.typography.bodyMedium,
             )
+          }
         }
     }
 }
+
+/**
+ * The icon for one lens.
+ *
+ * @param lens The lens
+ * @return Its icon
+ */
+private fun iconOf(lens: Lens): ImageVector =
+    when (lens) {
+        Lens.TEACHER, Lens.CLASS_TEACHER -> RoleIcons.Teacher
+        Lens.STUDENT -> RoleIcons.Student
+        Lens.GUARDIAN -> RoleIcons.Guardian
+    }
+
+/** The picker's Sign out. Not user-visible text. */
+const val TAG_LENS_SIGN_OUT: String = "lens_sign_out"
 
 /**
  * Name one lens.

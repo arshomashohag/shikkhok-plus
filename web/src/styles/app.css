@@ -135,13 +135,13 @@ a {
   border-radius: var(--r-pill);
   background: var(--overdue-fill);
   color: var(--on-overdue-fill);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 18px;
   text-align: center;
 }
 .nav-item.active {
-  color: var(--on-surface);
+  color: var(--primary);
   font-weight: 700;
 }
 .nav-item.active .nav-icon {
@@ -250,7 +250,7 @@ a {
     gap: var(--s3);
     min-height: 44px;
     padding: 0 14px;
-    border-radius: var(--r-pill);
+    border-radius: var(--r-field);
     font-size: 0.9375rem;
     font-weight: 600;
   }
@@ -287,6 +287,28 @@ a {
     font-weight: 700;
     line-height: 22px;
     text-align: center;
+  }
+  /* Centre and Hub: the long tail, labelled so the top four stay scannable. */
+  .rail-section {
+    margin: var(--s4) 0 var(--s1);
+    padding: 0 14px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+  }
+  .rail-collapsed .rail-section {
+    height: 1px;
+    margin: var(--s3) var(--s2);
+    padding: 0;
+    overflow: hidden;
+    color: transparent;
+    background: var(--divider);
+  }
+  /* Informational counts are grey; only the one that needs action is red. */
+  .rail .nav-count.soft {
+    background: var(--surface-container-high);
+    color: var(--on-surface-variant);
   }
   .rail-footer {
     margin-top: auto;
@@ -352,7 +374,7 @@ a {
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     line-height: 18px;
   }
   .rail-collapsed .rail-me {
@@ -666,9 +688,11 @@ a.card-link:hover {
   color: var(--on-due-container);
   border-color: var(--due-outline);
 }
+/* Calm, then urgent: overdue is a soft tint with its word. Solid red is
+   kept for the one count that needs action today (.nav-badge). */
 .chip-overdue {
-  background: var(--overdue-fill);
-  color: var(--on-overdue-fill);
+  background: var(--overdue-container);
+  color: var(--on-overdue-container);
   font-weight: 700;
 }
 /* A review's five stars [H4]: the glyphs carry the rating, the label reads it. */
@@ -680,14 +704,13 @@ a.card-link:hover {
 .chip-verifying {
   background: var(--verifying-container);
   color: var(--on-verifying-container);
-  border: 1px dashed var(--verifying-outline);
 }
 .chip-neutral {
   background: var(--surface-container-high);
   color: var(--on-surface-variant);
 }
 .chip-filter {
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 12px;
   background: var(--surface);
   color: var(--on-surface);
@@ -714,7 +737,7 @@ a.card-link:hover {
   gap: var(--s2);
   min-height: var(--touch);
   padding: 0 var(--s6);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-field);
   border: 1px solid transparent;
   font-weight: 600;
   font-size: 1rem;
@@ -759,9 +782,10 @@ a.card-link:hover {
 .btn-money {
   width: 100%;
   min-height: var(--money-touch);
+  border-radius: var(--r-card);
 }
 .btn-small {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 var(--s4);
   font-size: 0.9375rem;
 }
@@ -2023,4 +2047,70 @@ a.tile:hover {
   .shell-main.width-reading {
     max-width: calc(960px + 80px);
   }
+}
+
+/* ------------------------------------------------------ money tabs */
+
+/* The Money tab's own strip: To verify · Dues · This month on a phone,
+   plus Expenses · Summary · Payment methods on a wide window. */
+.money-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  margin: 0 0 var(--s4);
+  border-radius: var(--r-field);
+  background: var(--surface-container);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.money-tab {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 6px;
+  color: var(--on-surface-variant);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.money-tab.on {
+  background: var(--surface);
+  color: var(--on-surface);
+  box-shadow: 0 1px 2px rgb(20 24 31 / 8%);
+}
+.money-tabs.wide {
+  justify-content: flex-start;
+  background: transparent;
+  padding: 0;
+  gap: var(--s1);
+  border-bottom: 1px solid var(--divider);
+  border-radius: 0;
+}
+.money-tabs.wide .money-tab {
+  flex: none;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  box-shadow: none;
+  background: transparent;
+}
+.money-tabs.wide .money-tab.on {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+.money-tab-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--overdue-fill);
+  color: var(--on-overdue-fill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
 }

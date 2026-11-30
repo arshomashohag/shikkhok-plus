@@ -44,21 +44,25 @@ describe('CodeEntry', () => {
 
   it('a resendAvailableAt in 40 s counts down from 40', () => {
     renderEntry({ resendAvailableAt: Date.now() + 40_000 })
-    expect(screen.getByRole('button', { name: en('auth_resend_in', '0:40') })).toBeDisabled()
+    expect(screen.getByText(en('auth_resend_in', '0:40'))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: en('auth_resend') })).toBeDisabled()
   })
 
   it('by default behaves as before: no error, and a minute before Resend', () => {
     renderEntry()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(RESEND_AFTER_S).toBe(60)
-    expect(screen.getByRole('button', { name: en('auth_resend_in', '0:60') })).toBeDisabled()
+    // A minute reads as a clock, 1:00, not 0:60.
+    expect(screen.getByText(en('auth_resend_in', '1:00'))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: en('auth_resend') })).toBeDisabled()
   })
 
   it('a new code after the step was shown again restarts the minute', async () => {
     const { resend } = renderEntry({ resendAvailableAt: Date.now() - 1 })
     await userEvent.click(screen.getByRole('button', { name: en('auth_resend') }))
     expect(resend).toHaveBeenCalledOnce()
-    expect(screen.getByRole('button', { name: en('auth_resend_in', '0:60') })).toBeDisabled()
+    expect(screen.getByText(en('auth_resend_in', '1:00'))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: en('auth_resend') })).toBeDisabled()
   })
 
   it('checks by itself after the sixth digit', async () => {

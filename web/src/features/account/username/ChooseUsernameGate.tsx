@@ -25,6 +25,7 @@ import { useT } from '../../../i18n/i18n'
 import { useSession } from '../../../session/session'
 import { AuthFrame } from '../../auth/AuthFrame'
 import { useFailureText } from '../../auth/parts'
+import { formatPhone } from '../../../core/format'
 import { UsernameField } from '../../auth/username/UsernameField'
 import { useUsernameAvailability } from '../../auth/username/useUsernameAvailability'
 
@@ -59,7 +60,7 @@ export function gateRefusal(
   }
 }
 
-export function ChooseUsernameGate(_props: { me: Me }) {
+export function ChooseUsernameGate({ me }: { me: Me }) {
   const { t } = useT()
   const failure = useFailureText()
   const { reread, signOut } = useSession()
@@ -154,23 +155,42 @@ export function ChooseUsernameGate(_props: { me: Me }) {
   const fieldError = state.step === 'editing' && state.field === 'username' ? state.error : null
   const banner = state.step === 'editing' && state.field === null ? state.error : null
 
+  const contact = me.phone ? formatPhone(me.phone) : (me.email ?? null)
+
   return (
-    <AuthFrame>
+    <AuthFrame
+      brand={false}
+      help={false}
+      trailing={
+        <button type="button" className="auth2-ghost" onClick={signOut}>
+          {t('web_auth_sign_out')}
+        </button>
+      }
+    >
       <form onSubmit={onSubmit} noValidate data-testid="choose-username-gate">
         <h1>{t('choose_username_title')}</h1>
-        <p className="meta">{t('choose_username_body')}</p>
+        <p className="auth2-lead">
+          {contact ? (
+            <>
+              {t('web_username_gate_body')} <strong>{contact}</strong>.
+            </>
+          ) : (
+            t('web_username_gate_body_plain')
+          )}
+        </p>
         <UsernameField
           id="gate-username"
           inputRef={fieldRef}
           label={t('signup_username_label')}
-          help={t('signup_username_help')}
+          help={t('web_auth_username_rule')}
           value={username}
           onChange={onUsernameChange}
           availability={availability.state}
           error={fieldError}
         />
+        <p className="auth2-small">{t('web_username_gate_change_note')}</p>
         {banner ? (
-          <div className="banner error" role="alert" style={{ marginTop: 16 }}>
+          <div className="auth2-note error" role="alert">
             <span>{banner}</span>
             {state.step === 'editing' && state.retry ? (
               <button type="button" className="btn btn-text btn-small" onClick={retry}>
@@ -179,14 +199,9 @@ export function ChooseUsernameGate(_props: { me: Me }) {
             ) : null}
           </div>
         ) : null}
-        <div className="button-row">
-          <button type="submit" className="btn btn-primary btn-money" disabled={busy}>
+        <div className="auth2-actions">
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
             {t('choose_username_continue')}
-          </button>
-        </div>
-        <div className="button-row">
-          <button type="button" className="btn btn-text" onClick={signOut}>
-            {t('choose_username_sign_out')}
           </button>
         </div>
       </form>

@@ -8,6 +8,7 @@ never opens the hub is never listed [Review Focus 1].
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 from dataclasses import dataclass
 from typing import Final
@@ -83,7 +84,9 @@ class OwnerListingUpdate:
     :ivar teaching_mode: Teaching modes
     :ivar district_code: The district
     :ivar upazila_code: The upazila, which must lie in the district
-    :ivar street_address: A centre's street address
+    :ivar street_address: A centre's street address, shown on its public
+        owner and batch pages; trimmed to one line before it is checked,
+        and an empty or blank value removes it
     :ivar public_contact_phone: The one public phone number
     :ivar accepts_enquiries: Whether the owner agrees to receive join
         requests; stored whatever the switch says
@@ -217,6 +220,20 @@ def _check_area(session: Session, district: str | None, upazila: str | None) -> 
         raise ValidationError(code="HUB_AREA_MISMATCH", message_key="hub.area_mismatch")
 
 
+def _one_line(value: str | None) -> str | None:
+    """Trim a street address to one line of single spaces.
+
+    An address is shown on one line on a public page and in its structured
+    data, so a pasted line break or a run of spaces is folded here, before
+    the phone scan and the centre check see it. A value that is only
+    whitespace becomes the empty string, which removes the address.
+
+    :param value: The address as sent, or None to leave it unchanged
+    :return: The folded address, the empty string, or None
+    """
+    return None if value is None else " ".join(value.split())
+
+
 def _next_area(
     listing: OwnerListing, changes: OwnerListingUpdate
 ) -> tuple[str | None, str | None]:
@@ -267,6 +284,9 @@ def update(
     listing = _load(session, lens)
     refuse_suspended(listing)
     old_slug = listing.slug if listing.status == "published" else None
+    changes = dataclasses.replace(
+        changes, street_address=_one_line(changes.street_address)
+    )
 
     refuse_phone_in((n, getattr(changes, n)) for n in (*_FREE_TEXT, "slug"))
 
@@ -282,6 +302,9 @@ def update(
         listing.district_code = district
         listing.upazila_code = upazila
 
+    # A tutor teaches from home, so an address would publish the home: refused
+    # here with a code the editor can show, and by the 0036 trigger and the
+    # public view's CASE beneath it whatever writes the row.
     if changes.street_address:
         kind = session.execute(
             sa.text("SELECT kind::text FROM owner WHERE id = :o"),

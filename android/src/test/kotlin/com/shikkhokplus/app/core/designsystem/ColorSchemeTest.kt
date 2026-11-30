@@ -103,7 +103,7 @@ class ColorSchemeTest {
         assertEquals(Color(0xFFFCE3E1), ShikkhokLightColors.errorContainer)
         assertEquals(Color(0xFF6A110C), ShikkhokLightColors.onErrorContainer)
         assertEquals(Color(0xFF2A2F36), ShikkhokLightColors.inverseSurface)
-        assertEquals(Color(0xFF0B2A55), ShikkhokDarkColors.onPrimary)
+        assertEquals(Color(0xFF0B2447), ShikkhokDarkColors.onPrimary)
     }
 
     @Test

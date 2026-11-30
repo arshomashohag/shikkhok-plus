@@ -1,0 +1,65 @@
+{#- The one header and footer of the hub and the site (redesign v2): the
+    logo and wordmark, Find a tutor, For teachers, FAQ, the language pair
+    and Sign in. Below 720 pixels the links fold into a <details> menu, so
+    it opens with no script. site/src/partials/header.*.html draws the same
+    markup for the site's static pages; hub.css styles both.
+
+    ``tr`` names a message in the page's language (a page's ``m``, or a
+    fixed page's own macro); ``origin`` prefixes every site and hub link,
+    empty on the site's host and the site's origin on the app host. -#}
+{% from "_icons.html" import icon %}
+{% macro header(tr, locale, origin, other_href, sign_in, current) -%}
+{% set home = origin ~ ("/" if locale == "en" else "/bn/") %}
+{% set hub = origin ~ "/hub/" ~ locale %}
+<header class="top">
+<div class="wrap top-row">
+<a class="brand" href="{{ home }}">{% include "_logo.svg" %}<span class="brand-name">{{ tr("site_name") }}</span></a>
+<nav class="top-nav" aria-label="{{ tr('nav_label') }}">
+<a href="{{ hub }}"{% if current == "find" %} aria-current="page"{% endif %}>{{ tr("nav_find") }}</a>
+<a href="{{ home }}">{{ tr("nav_teachers") }}</a>
+<a href="{{ home }}faq/">{{ tr("footer_faq") }}</a>
+</nav>
+<div class="top-end">
+<div class="lang" role="group" aria-label="{{ tr('language_label') }}">
+{% if locale == "en" %}
+<span class="lang-now" aria-current="true">EN</span><span class="lang-sep" aria-hidden="true">|</span><a class="lang-switch" href="{{ other_href }}" hreflang="bn" lang="bn">বাংলা</a>
+{% else %}
+<a class="lang-switch" href="{{ other_href }}" hreflang="en" lang="en">EN</a><span class="lang-sep" aria-hidden="true">|</span><span class="lang-now" aria-current="true">বাংলা</span>
+{% endif %}
+</div>
+{% if sign_in %}
+<a class="btn btn-outline btn-sm top-sign" href="{{ sign_in }}">{{ tr("sign_in") }}</a>
+{% endif %}
+<details class="menu">
+<summary class="iconbtn" aria-label="{{ tr('menu') }}">{{ icon("menu", 22) }}</summary>
+<nav class="menu-panel" aria-label="{{ tr('menu_label') }}">
+<a class="menu-item" href="{{ hub }}"{% if current == "find" %} aria-current="page"{% endif %}>{{ icon("search", 20) }}<span>{{ tr("nav_find") }}</span></a>
+<a class="menu-item" href="{{ home }}">{{ icon("building", 20) }}<span>{{ tr("nav_teachers") }}</span></a>
+<a class="menu-item" href="{{ home }}faq/">{{ icon("info", 20) }}<span>{{ tr("footer_faq") }}</span></a>
+{% if sign_in %}
+<a class="btn btn-primary btn-block menu-sign" href="{{ sign_in }}">{{ tr("sign_in") }}</a>
+{% endif %}
+</nav>
+</details>
+</div>
+</div>
+</header>
+{%- endmacro %}
+
+{% macro footer(tr, locale, origin, other_href, other_locale, web_app) -%}
+{% set home = origin ~ ("/" if locale == "en" else "/bn/") %}
+<footer class="foot">
+<div class="wrap foot-row">
+<p class="foot-note">{{ tr("footer_note") }}</p>
+<nav class="foot-links" aria-label="{{ tr('footer_label') }}">
+<a href="{{ origin }}/hub/{{ locale }}">{{ tr("nav_find") }}</a>
+<a href="{{ home }}">{{ tr("nav_teachers") }}</a>
+<a href="{{ home }}faq/">{{ tr("footer_faq") }}</a>
+{% if web_app %}
+<a href="{{ web_app }}">{{ tr("footer_web_app") }}</a>
+{% endif %}
+<a href="{{ other_href }}" hreflang="{{ other_locale }}" lang="{{ other_locale }}">{{ tr("other_language") }}</a>
+</nav>
+</div>
+</footer>
+{%- endmacro %}

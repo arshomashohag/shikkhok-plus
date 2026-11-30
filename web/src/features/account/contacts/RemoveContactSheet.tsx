@@ -97,6 +97,12 @@ export function RemoveContactSheet({
     <Sheet title={t('contacts_remove_title')} onClose={onClose} dirty={password !== ''}>
       <form onSubmit={onSubmit} noValidate data-testid="remove-contact-sheet">
         <p style={{ marginTop: 0 }}>{t('contacts_remove_body', contact)}</p>
+        {/* What the body does not say: teachers find families by this contact. */}
+        <p className="meta">
+          {t(
+            kind === 'phone' ? 'web_contacts_remove_invites' : 'web_contacts_remove_invites_email',
+          )}
+        </p>
         <Field id="remove-password" label={t('web_password_current')} error={fieldError}>
           <PasswordInput
             id="remove-password"
@@ -141,10 +147,10 @@ export function RemoveContactSheet({
         ) : null}
         <div className="button-row">
           <button type="button" className="btn btn-outline" disabled={busy} onClick={onClose}>
-            {t('action_cancel')}
+            {t('web_contacts_keep_it')}
           </button>
           <button type="submit" className="btn btn-danger grow" disabled={busy}>
-            {t('contacts_remove_confirm')}
+            {t(kind === 'phone' ? 'web_contacts_remove_phone' : 'web_contacts_remove_email')}
           </button>
         </div>
       </form>

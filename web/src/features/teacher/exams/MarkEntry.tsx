@@ -1,43 +1,39 @@
 /**
  * T3 · Marks entry (`/exams/:examId/marks`), the web MarkEntryScreen.kt.
  *
- * **Continuous entry, keyboard first.** Every markable student has a box;
- * type a mark and press Enter to save it and move to the next student, or
- * Tab away (which also saves). The dock under the list names who is being
- * entered and offers Absent and the mark's history. On a phone the box
- * opens the decimal keyboard, which takes the place of Android's keypad.
+ * The rows, keys and autosave are the shared {@link MarkSheet}, which a
+ * centre examiner's screen uses too. This screen adds the batch owner's
+ * own parts: the publish step with its confirmation, Edit exam, Cancel
+ * exam, the examiner at a centre, and each mark's history.
  *
- * **Each mark is saved on its own, and the list is re-read after each**:
- * what a row shows is what the server recorded, never what was typed. A
- * refused mark (above the total, too precise) keeps the typed value in
- * its box with the server's message under it. Corrections after
- * publishing go through the same boxes; the server appends and supersedes,
- * and the history sheet shows both.
- *
- * Draft → review → publish: the publish bar above the list says how many
- * still need a result and offers Publish when none do. A refused publish
- * outlines the rows still missing one, as the design's review board does.
+ * Corrections after publishing go through the same boxes; the server
+ * appends and supersedes, and the history sheet shows both. A refused
+ * publish outlines the rows still missing a result, as the design's review
+ * board does. On a phone, Edit and Cancel sit behind one "Exam actions"
+ * button, so the destructive one is never beside the counter.
  */
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/errors'
-import { formatMark, formatShortDate } from '../../../core/format'
+import { formatShortDate } from '../../../core/format'
 import { useResource } from '../../../core/useResource'
+import { useWide } from '../../../core/useWide'
 import { useT } from '../../../i18n/i18n'
-import { EmptyState, ErrorCard, Loading, Sheet, TopBar } from '../../../ui/components'
-import { readResults, updateExam, writeMark } from './api'
+import { useInCentre } from '../../../session/useInCentre'
+import { ErrorCard, Loading, Sheet, StaleBanner, TopBar } from '../../../ui/components'
+import { MoreIcon } from '../../../ui/icons'
+import { publishExam, readResults, updateExam, writeMark } from './api'
 import { ExamFields, type ExamValues } from './ExamForm'
+import { ExaminerControl } from './Examiner'
+import { canCancel, mapResults, type ExamResults, type ResultRow } from './mappers'
+import { MarkSheet } from './MarkSheet'
 import {
-  cleanTyped,
-  mapResults,
-  progressOf,
-  rollLabel,
-  STATE_KEYS,
-  typedMark,
-  type ExamResults,
-  type ResultRow,
-} from './mappers'
-import { CancelExam, HistorySheet, PUBLISH_INCOMPLETE_KEY, PublishBar } from './parts'
+  CancelExamSheet,
+  HistorySheet,
+  ownerHistory,
+  PUBLISH_INCOMPLETE_KEY,
+  PublishStep,
+} from './parts'
 
 export function MarkEntry() {
   const { examId = '' } = useParams()
@@ -63,8 +59,15 @@ export function MarkEntry() {
       </>
     )
   }
-  return <Entry results={resource.data} reload={reload} stale={resource.error !== null} />
+  return (
+    <>
+      {resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null}
+      <Entry results={resource.data} reload={reload} stale={resource.error !== null} />
+    </>
+  )
 }
+
+type Open = 'menu' | 'edit' | 'cancel' | null
 
 function Entry({
   results,
@@ -75,92 +78,52 @@ function Entry({
   reload: () => void
   stale: boolean
 }) {
-  const { t, lang, message } = useT()
+  const { t, lang } = useT()
+  const wide = useWide()
+  const inCentre = useInCentre()
   const [search] = useSearchParams()
   const examId = results.exam.examId
-  const editable = results.rows.filter((r) => r.editable)
-  const [current, setCurrent] = useState<string | null>(
-    () =>
-      editable.find((r) => r.enrollmentId === search.get('seat'))?.enrollmentId ??
-      editable.find((r) => r.state === 'not_entered')?.enrollmentId ??
-      editable[0]?.enrollmentId ??
-      null,
-  )
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   const [outlineMissing, setOutlineMissing] = useState(false)
   const [historyFor, setHistoryFor] = useState<ResultRow | null>(null)
-  const [editing, setEditing] = useState(false)
-  const inputs = useRef(new Map<string, HTMLInputElement>())
-  const inFlight = useRef(new Map<string, string>())
-  /** Rows just marked Absent: their box's blur must not also save the typed number. */
-  const skipCommit = useRef(new Set<string>())
+  const [open, setOpen] = useState<Open>(null)
+  const cancellable = !stale && canCancel(results.exam)
+  const editable = results.writable && !stale
 
-  useEffect(() => {
-    if (current) inputs.current.get(current)?.focus()
-  }, [current])
-
-  const shown = (row: ResultRow) =>
-    drafts[row.enrollmentId] ?? (row.marks !== null ? formatMark(row.marks) : '')
-
-  const send = useCallback(
-    async (row: ResultRow, body: { result_state: 'marked' | 'absent'; marks: number | null }) => {
-      const key = `${body.result_state}:${body.marks ?? ''}`
-      if (inFlight.current.get(row.enrollmentId) === key) return
-      inFlight.current.set(row.enrollmentId, key)
-      setRowErrors(({ [row.enrollmentId]: _, ...rest }) => rest)
-      try {
-        await writeMark(examId, { enrollment_id: row.enrollmentId, ...body })
-        setDrafts(({ [row.enrollmentId]: _, ...rest }) => rest)
-        reload()
-      } catch (e) {
-        setRowErrors((all) => ({
-          ...all,
-          [row.enrollmentId]:
-            e instanceof ApiError ? message(e.messageKey, e.details) : t('error_unexpected'),
-        }))
-      } finally {
-        inFlight.current.delete(row.enrollmentId)
-      }
-    },
-    [examId, message, reload, t],
-  )
-
-  /** Save what is typed in a row, if it differs from what the server holds. */
-  const commit = (row: ResultRow) => {
-    if (skipCommit.current.delete(row.enrollmentId)) return
-    const typed = drafts[row.enrollmentId]
-    if (typed === undefined) return
-    const mark = typedMark(typed)
-    if (mark === null) {
-      // There is no "un-enter": an emptied box goes back to what is recorded.
-      setDrafts(({ [row.enrollmentId]: _, ...rest }) => rest)
-      return
-    }
-    if (row.state === 'marked' && row.marks === mark) {
-      setDrafts(({ [row.enrollmentId]: _, ...rest }) => rest)
-      return
-    }
-    void send(row, { result_state: 'marked', marks: mark })
-  }
-
-  const moveNext = (row: ResultRow) => {
-    const at = editable.findIndex((r) => r.enrollmentId === row.enrollmentId)
-    const next = editable[at + 1]
-    if (next) setCurrent(next.enrollmentId)
-  }
-
-  const onKey = (row: ResultRow) => (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      commit(row)
-      moveNext(row)
-    }
-  }
-
-  const currentRow = editable.find((r) => r.enrollmentId === current) ?? null
-  const { done, of } = progressOf(results.rows)
-  const missing = outlineMissing && results.toEnter > 0
+  const actions =
+    editable || cancellable ? (
+      wide ? (
+        <>
+          {editable ? (
+            <button
+              type="button"
+              className="btn btn-outline btn-small"
+              onClick={() => setOpen('edit')}
+            >
+              {t('exam_edit_title')}
+            </button>
+          ) : null}
+          {cancellable ? (
+            <button
+              type="button"
+              className="btn btn-danger btn-small"
+              onClick={() => setOpen('cancel')}
+            >
+              {t('exam_cancel_action')}
+            </button>
+          ) : null}
+        </>
+      ) : (
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t('web_exams_actions')}
+          aria-haspopup="dialog"
+          onClick={() => setOpen('menu')}
+        >
+          <MoreIcon size={22} />
+        </button>
+      )
+    ) : null
 
   return (
     <>
@@ -168,172 +131,74 @@ function Entry({
         title={`${results.exam.title} · ${t('batch_exam_out_of', results.exam.totalMarks)}`}
         subtitle={[results.exam.subjectName, formatShortDate(results.exam.date, lang)].join(' · ')}
         back
-        actions={
-          <>
-            {of > 0 ? (
-              <span className="amount mark-counter" aria-label={t('exam_entered_count', done, of)}>
-                {t('mark_entry_counter', done, of)}
-              </span>
-            ) : null}
-            {results.writable ? (
-              <button
-                type="button"
-                className="btn btn-text btn-small"
-                onClick={() => setEditing(true)}
-              >
-                {t('exam_edit_title')}
-              </button>
-            ) : null}
-            {stale ? null : <CancelExam exam={results.exam} onCancelled={reload} />}
-          </>
-        }
+        actions={actions}
       />
-      {of > 0 ? (
-        <div className="mark-progress" aria-hidden="true">
-          <span style={{ width: `${(done / of) * 100}%` }} />
-        </div>
-      ) : null}
-
       {results.exam.cancelled ? (
         <p className="banner">{t('marks_exam_cancelled')}</p>
       ) : !results.writable ? (
         <p className="banner">{t('mark_entry_read_only')}</p>
       ) : null}
-      {stale ? (
-        <p className="banner" role="status">
-          {t('error_network_unreachable')}
-        </p>
+      {inCentre && !stale ? (
+        <div className="card" style={{ marginBottom: 12 }}>
+          <ExaminerControl examId={examId} />
+        </div>
       ) : null}
 
-      {/* A wide window puts the entry dock beside the list, as W-T3 does. */}
-      <div className="mark-layout">
-        <div>
-          {results.rows.length === 0 ? (
-            <EmptyState title={t('mark_entry_empty_title')} body={t('mark_entry_empty_body')} />
-          ) : (
-            <>
-              <PublishBar
-                results={results}
-                onPublished={reload}
-                onRefused={(key) => setOutlineMissing(key === PUBLISH_INCOMPLETE_KEY)}
-              />
-              <ul className="card flush list mark-list" aria-label={t('screen_title_mark_entry')}>
-                {results.rows.map((row, index) => {
-                  const isCurrent = row.enrollmentId === current
-                  const error = rowErrors[row.enrollmentId]
-                  const flag = missing && row.editable && row.state === 'not_entered'
-                  return (
-                    <li
-                      key={row.enrollmentId}
-                      className={`mark-row${isCurrent ? ' current' : ''}${flag || error ? ' flagged' : ''}`}
-                    >
-                      <span className="mark-roll">{rollLabel(index)}</span>
-                      <label className="mark-name" htmlFor={`mark-${row.enrollmentId}`}>
-                        {row.displayName}
-                      </label>
-                      {row.editable && !stale ? (
-                        <span className="mark-cell">
-                          <input
-                            id={`mark-${row.enrollmentId}`}
-                            ref={(el) => {
-                              if (el) inputs.current.set(row.enrollmentId, el)
-                              else inputs.current.delete(row.enrollmentId)
-                            }}
-                            className={`mark-input${flag ? ' missing' : ''}`}
-                            inputMode="decimal"
-                            autoComplete="off"
-                            enterKeyHint="next"
-                            placeholder={row.state === 'absent' ? t('mark_entry_absent') : ''}
-                            value={shown(row)}
-                            onFocus={() => setCurrent(row.enrollmentId)}
-                            onChange={(e) =>
-                              setDrafts((d) => ({
-                                ...d,
-                                [row.enrollmentId]: cleanTyped(e.target.value),
-                              }))
-                            }
-                            onBlur={() => commit(row)}
-                            onKeyDown={onKey(row)}
-                            aria-invalid={error || flag ? true : undefined}
-                            aria-describedby={error ? `mark-${row.enrollmentId}-error` : undefined}
-                          />
-                          {error ? (
-                            <span
-                              className="field-error mark-error"
-                              id={`mark-${row.enrollmentId}-error`}
-                              role="alert"
-                            >
-                              {error}
-                            </span>
-                          ) : null}
-                        </span>
-                      ) : (
-                        <span className="mark-value">
-                          {row.state === 'joined_after'
-                            ? t('mark_entry_locked')
-                            : row.marks !== null
-                              ? formatMark(row.marks)
-                              : t(STATE_KEYS[row.state])}
-                        </span>
-                      )}
-                      <span className="mark-out-of">
-                        {row.state === 'joined_after'
-                          ? ''
-                          : t('mark_entry_out_of', results.exam.totalMarks)}
-                      </span>
-                    </li>
-                  )
-                })}
-              </ul>
-              <p className="meta mark-hint">{t('web_exams_keyboard_hint')}</p>
-            </>
-          )}
-        </div>
-        {currentRow && results.writable && !stale ? (
-          <div className="mark-dock" aria-label={t('mark_entry_now_entering', '')}>
-            <div className="grow">
-              <div className="meta">
-                {t(
-                  'mark_entry_now_entering',
-                  rollLabel(
-                    results.rows.findIndex((r) => r.enrollmentId === currentRow.enrollmentId),
-                  ),
-                )}
-              </div>
-              <div className="title">{currentRow.displayName}</div>
-            </div>
-            {currentRow.hasHistory ? (
-              <button
-                type="button"
-                className="btn btn-text btn-small"
-                onClick={() => setHistoryFor(currentRow)}
-              >
-                {t('mark_history_open')}
+      <MarkSheet
+        rows={results.rows}
+        total={results.exam.totalMarks}
+        writable={results.writable}
+        stale={stale}
+        initialSeat={search.get('seat')}
+        outlineMissing={outlineMissing}
+        write={(body) => writeMark(examId, body)}
+        onWritten={reload}
+        onHistory={setHistoryFor}
+        footer={
+          results.writable && !stale ? (
+            <PublishStep
+              rows={results.rows}
+              published={results.exam.published}
+              toEnter={results.toEnter}
+              publish={() => publishExam(examId)}
+              onPublished={reload}
+              onRefused={(key) => setOutlineMissing(key === PUBLISH_INCOMPLETE_KEY)}
+            />
+          ) : null
+        }
+      />
+
+      {open === 'menu' ? (
+        <Sheet title={t('web_exams_actions')} onClose={() => setOpen(null)}>
+          <div className="menu-list">
+            {editable ? (
+              <button type="button" className="menu-item" onClick={() => setOpen('edit')}>
+                {t('exam_edit_title')}
               </button>
             ) : null}
-            <button
-              type="button"
-              className="btn btn-outline btn-small"
-              // Keep focus in the list: clicking must not blur-save first.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                skipCommit.current.add(currentRow.enrollmentId)
-                setDrafts(({ [currentRow.enrollmentId]: _, ...rest }) => rest)
-                void send(currentRow, { result_state: 'absent', marks: null })
-                moveNext(currentRow)
-              }}
-            >
-              {t('mark_entry_absent')}
+            {cancellable ? (
+              <button type="button" className="menu-item danger" onClick={() => setOpen('cancel')}>
+                {t('exam_cancel_action')}
+              </button>
+            ) : null}
+            <button type="button" className="menu-item" onClick={() => setOpen(null)}>
+              {t('action_close')}
             </button>
           </div>
-        ) : null}
-      </div>
-
-      {historyFor ? (
-        <HistorySheet examId={examId} row={historyFor} onClose={() => setHistoryFor(null)} />
+        </Sheet>
       ) : null}
-      {editing ? (
-        <EditExamSheet results={results} onClose={() => setEditing(false)} onSaved={reload} />
+      {open === 'cancel' ? (
+        <CancelExamSheet exam={results.exam} onClose={() => setOpen(null)} onCancelled={reload} />
+      ) : null}
+      {historyFor ? (
+        <HistorySheet
+          row={historyFor}
+          load={ownerHistory(examId, historyFor.enrollmentId)}
+          onClose={() => setHistoryFor(null)}
+        />
+      ) : null}
+      {open === 'edit' ? (
+        <EditExamSheet results={results} onClose={() => setOpen(null)} onSaved={reload} />
       ) : null}
     </>
   )
@@ -352,6 +217,7 @@ function EditExamSheet({
   const { t, message } = useT()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [dirty, setDirty] = useState(false)
 
   async function save(values: ExamValues) {
     setSaving(true)
@@ -372,7 +238,7 @@ function EditExamSheet({
   }
 
   return (
-    <Sheet title={t('exam_edit_title')} onClose={onClose}>
+    <Sheet title={t('exam_edit_title')} onClose={onClose} dirty={dirty}>
       <ExamFields
         initial={{
           title: results.exam.title,
@@ -385,6 +251,8 @@ function EditExamSheet({
         submitLabel={t('exam_edit_save')}
         onSubmit={(v) => void save(v)}
         onCancel={onClose}
+        onDirty={setDirty}
+        note={t('web_exams_total_note')}
       />
     </Sheet>
   )

@@ -10,7 +10,6 @@ import {
   checkMyUsername,
   checkUsername,
   inviteMember,
-  lookupAlreadyAdded,
   readHubPreview,
   removeContact,
   requestContactCode,
@@ -366,15 +365,6 @@ describe('the identity API functions [frontend-components § 4]', () => {
       search: '',
       body: { kind: 'email', password: 'correct horse' },
     })
-  })
-
-  it('lookupAlreadyAdded keeps U2’s query shape, for a phone and now an email', async () => {
-    await lookupAlreadyAdded({ phone: '01711234567' })
-    await lookupAlreadyAdded({ email: 'rina@example.com' })
-    expect(sent(0)).toMatchObject({ method: 'GET', path: '/v1/accounts/already-added' })
-    expect(new URLSearchParams(sent(0).search).get('phone')).toBe('01711234567')
-    expect(new URLSearchParams(sent(1).search).get('email')).toBe('rina@example.com')
-    expect(new URLSearchParams(sent(1).search).has('phone')).toBe(false)
   })
 
   it('inviteMember sends email and/or phone in the body', async () => {

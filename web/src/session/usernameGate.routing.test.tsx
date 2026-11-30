@@ -412,7 +412,7 @@ describe('fail closed, with a way out [NFR3.15] [NFR3.16]', () => {
     expect(gate()).toBeNull()
     expect(watcher.seen.shell).toBe(false)
     expect(screen.getByRole('button', { name: en('auth_retry') })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: en('more_log_out') }))
+    await userEvent.click(screen.getByRole('button', { name: en('web_auth_sign_out') }))
     await waitFor(() => expect(readTokens()).toBeNull())
     expect(calls.some((c) => c.method === 'POST' && c.path === '/v1/auth/logout')).toBe(true)
     watcher.stop()
@@ -426,7 +426,7 @@ describe('fail closed, with a way out [NFR3.15] [NFR3.16]', () => {
     await choose('nadia_k')
     await screen.findByRole('alert')
     expect(screen.queryByRole('button', { name: en('auth_retry') })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: en('more_log_out') }))
+    await userEvent.click(screen.getByRole('button', { name: en('web_auth_sign_out') }))
     await waitFor(() => expect(readTokens()).toBeNull())
   })
 

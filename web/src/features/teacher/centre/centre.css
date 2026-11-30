@@ -1,0 +1,238 @@
+/* Centre tools (redesign v2): staff & payroll, members, timetable. */
+
+/* Staff · Payroll: link tabs, the current one marked by aria-current. */
+.centre-tabs a[aria-current='page'] {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.centre-block {
+  display: block;
+}
+
+.centre-month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+}
+.centre-month h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  text-align: center;
+}
+.centre-month .icon-btn {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  font-size: 1.5rem;
+}
+.centre-week-label {
+  text-align: center;
+}
+
+.centre-summary {
+  margin: 0 0 var(--s2);
+}
+.centre-empty .title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.centre-lines {
+  display: grid;
+  gap: var(--s3);
+}
+.centre-line-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s1);
+}
+.centre-adjustments {
+  list-style: none;
+  margin: var(--s2) 0 0;
+  padding: 0;
+}
+.centre-adjustments li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--touch);
+}
+.centre-confirm-list .row {
+  min-height: var(--touch);
+}
+
+/* A money field with its taka sign in front. */
+.centre-money-input {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.centre-money-input > span {
+  font-weight: 700;
+  color: var(--on-surface-variant);
+}
+.centre-money-input > input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Full-screen forms, in short numbered sections. */
+.centre-note {
+  margin: 0 0 var(--s3);
+}
+.centre-form {
+  display: grid;
+  gap: var(--s3);
+}
+.centre-form-section h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.centre-step {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 0.875rem;
+}
+.centre-fieldset {
+  border: 0;
+  padding: 0;
+  margin-inline: 0;
+}
+.centre-fieldset .choice {
+  align-items: center;
+  min-height: var(--touch);
+  padding: var(--s3) var(--s4);
+}
+.centre-consequences {
+  margin: var(--s3) 0 0;
+  padding-left: 18px;
+}
+
+.centre-people .chip {
+  margin-top: 2px;
+}
+.centre-people .title + .chip {
+  margin-left: var(--s2);
+}
+
+/* Open a coaching centre: what changes, before anything is created. */
+.centre-open-changes h3 {
+  margin: var(--s4) 0 0;
+  font-size: 1rem;
+}
+.centre-open-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s3);
+}
+.centre-open-list dt {
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+/* Timetable. A cancelled class keeps full contrast: the badge says it. */
+.centre-class {
+  color: inherit;
+}
+.centre-class:disabled {
+  opacity: 1;
+  color: inherit;
+  cursor: default;
+}
+.centre-time {
+  min-width: 72px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.centre-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: 2px;
+}
+.centre-badges:empty {
+  display: none;
+}
+.centre-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--s1);
+  margin-bottom: var(--s3);
+}
+.centre-days button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: var(--s1) 0;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--r-field);
+  background: var(--surface);
+  color: var(--on-surface);
+  cursor: pointer;
+}
+.centre-days button[aria-pressed='true'] {
+  border: 2px solid var(--primary);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.centre-grouping {
+  margin-bottom: var(--s3);
+}
+.centre-week {
+  display: grid;
+  gap: var(--s4);
+}
+@media (min-width: 900px) {
+  .centre-week {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    align-items: start;
+  }
+}
+.centre-grid th,
+.centre-grid td {
+  padding: var(--s2);
+  vertical-align: top;
+}
+.centre-grid td {
+  min-width: 110px;
+  border-bottom: 1px solid var(--divider);
+}
+.centre-grid th[aria-current='date'] {
+  color: var(--primary);
+}
+.centre-class.compact {
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  margin-bottom: var(--s1);
+  padding: var(--s2);
+  border: 1px solid var(--outline-variant);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--r-field);
+  background: var(--surface);
+  text-align: left;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.centre-class.compact:disabled {
+  border-left-color: var(--outline);
+}
+.centre-attention .title {
+  margin: 0 0 var(--s2);
+  font-size: 1rem;
+}
+.centre-attention .row {
+  min-height: var(--touch);
+  padding-inline: 0;
+}

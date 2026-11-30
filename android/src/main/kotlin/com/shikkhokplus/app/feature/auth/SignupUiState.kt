@@ -14,24 +14,6 @@ sealed interface SignupUiState {
     /** The empty form. No number has been looked up yet. */
     data object Empty : SignupUiState
 
-    /** The lookup is in flight. */
-    data object CheckingNumber : SignupUiState
-
-    /**
-     * A teacher already added this number.
-     *
-     * **The role is locked** [BR4.5, AC1.12.1]. The screen also states
-     * that a teacher added this number and names **neither the teacher
-     * nor the batch** [AC1.12.2] -- which this state can honour because
-     * it holds neither value to render. It holds **no name** either:
-     * the lookup stopped returning one [C-06], so the person's own
-     * typed name is what is sent.
-     *
-     * @property lockedRole The role the seat carries
-     */
-    data class AlreadyAdded(
-        val lockedRole: SignupRole,
-    ) : SignupUiState
 
     /**
      * The form has a problem the person can fix without the server.

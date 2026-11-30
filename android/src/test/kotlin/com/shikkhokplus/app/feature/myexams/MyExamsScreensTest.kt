@@ -1,12 +1,15 @@
 package com.shikkhokplus.app.feature.myexams
 
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.shikkhokplus.app.core.network.ExamExaminerDto
+import com.shikkhokplus.app.feature.marks.ui.TAG_MARK_ENTRY_ABSENT
+import com.shikkhokplus.app.feature.marks.ui.TAG_MARK_ENTRY_PUBLISH
 import com.shikkhokplus.app.core.network.ExamResultDto
 import com.shikkhokplus.app.core.network.ExaminerResultsDto
 import com.shikkhokplus.app.core.network.MemberDto
@@ -15,9 +18,7 @@ import com.shikkhokplus.app.feature.myexams.ui.ExaminerControl
 import com.shikkhokplus.app.feature.myexams.ui.MyExamMarksActions
 import com.shikkhokplus.app.feature.myexams.ui.MyExamMarksScreen
 import com.shikkhokplus.app.feature.myexams.ui.MyExamsScreen
-import com.shikkhokplus.app.feature.myexams.ui.TAG_MY_EXAM_PUBLISH
 import com.shikkhokplus.app.feature.myexams.ui.examinerChoiceTag
-import com.shikkhokplus.app.feature.myexams.ui.myExamAbsentTag
 import com.shikkhokplus.app.feature.myexams.ui.myExamTag
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +29,7 @@ import kotlin.test.assertEquals
 
 /** An examiner's screens and the examiner control, rendered. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h1400dp")
 class MyExamsScreensTest {
 
     @get:Rule
@@ -57,7 +58,7 @@ class MyExamsScreensTest {
     }
 
     @Test
-    fun `a sheet shows each result, marks absent, and offers publish`() {
+    fun `a sheet shows each result on the shared mark entry, marks absent, and offers publish`() {
         val absent = mutableListOf<String>()
         compose.setContent {
             MyExamMarksScreen(
@@ -79,12 +80,14 @@ class MyExamsScreensTest {
                 actions = MyExamMarksActions(onAbsent = { absent += it }),
             )
         }
-        compose.onNodeWithText("17.5 / 20").assertIsDisplayed()
-        compose.onNodeWithText("Joined after the exam").assertIsDisplayed()
-        compose.onNodeWithTag(myExamAbsentTag("e-2")).assertDoesNotExist()
-        compose.onNodeWithTag(myExamAbsentTag("e-1")).performClick()
+        // CT-Marks-M: the examiner's sheet is the teacher's mark-entry
+        // screen, keypad and all; a seat that joined after is locked.
+        compose.onAllNodesWithText("Rafi", useUnmergedTree = true).onFirst().assertIsDisplayed()
+        compose.onNodeWithText("17.5", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("This student joined after the exam.", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(TAG_MARK_ENTRY_ABSENT).performClick()
         assertEquals(listOf("e-1"), absent)
-        compose.onNodeWithTag(TAG_MY_EXAM_PUBLISH).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(TAG_MARK_ENTRY_PUBLISH).assertIsDisplayed()
     }
 
     @Test

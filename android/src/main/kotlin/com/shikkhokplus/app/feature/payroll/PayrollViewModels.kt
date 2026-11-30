@@ -105,6 +105,7 @@ data class PayrollUiState(
     val saving: Boolean = false,
     val failureKey: String? = null,
     val saved: Boolean = false,
+    val bulk: BulkApproval? = null,
 ) {
     /** False on the current month: there is no payroll ahead of it. */
     val canGoForward: Boolean get() = month < currentMonth()
@@ -170,6 +171,48 @@ class PayrollViewModel(
      * @param lineId The line
      */
     fun approve(lineId: String) = writeLine { repository.approve(lineId) }
+
+    /**
+     * Approve every draft line of the month, one at a time (v2 "Approve
+     * all drafts").
+     *
+     * **Each salary is approved separately**, as the server approves
+     * them: one that is refused does not undo the others, and the
+     * result names who was not approved and why, so the teacher can
+     * retry just those. Nothing is approved twice: only lines still in
+     * draft are sent.
+     */
+    fun approveAll() {
+        val drafts = (_state.value.lines as? Loadable.Loaded)?.value.orEmpty().filter { it.draft }
+        if (drafts.isEmpty() || _state.value.saving) return
+        _state.update { it.copy(saving = true, failureKey = null, saved = false, bulk = null) }
+        viewModelScope.launch {
+            var approved = 0
+            val failed = mutableListOf<BulkFailure>()
+            drafts.forEach { draft ->
+                when (val result = repository.approve(draft.lineId)) {
+                    is AuthResult.Ok -> {
+                        approved++
+                        _state.update { state ->
+                            val current = (state.lines as? Loadable.Loaded)?.value.orEmpty()
+                            state.copy(
+                                lines =
+                                    Loadable.Loaded(
+                                        current.map { if (it.lineId == draft.lineId) result.value else it },
+                                    ),
+                            )
+                        }
+                    }
+                    is AuthResult.Refused -> failed += BulkFailure(draft.staffName, result.envelope.error.messageKey)
+                    AuthResult.TransportFailure -> failed += BulkFailure(draft.staffName, OFFLINE_KEY)
+                }
+            }
+            _state.update { it.copy(saving = false, saved = failed.isEmpty(), bulk = BulkApproval(approved, failed)) }
+        }
+    }
+
+    /** The bulk result has been read. */
+    fun dismissBulk() = _state.update { it.copy(bulk = null) }
 
     /**
      * Remove a bonus or deduction from a draft line.
@@ -306,3 +349,19 @@ class MyPayViewModel(
         load()
     }
 }
+
+/**
+ * What "Approve all drafts" did: how many were approved, and who was not.
+ *
+ * @property approved How many salaries the server approved
+ * @property failed Each salary it refused, by name, with why
+ */
+data class BulkApproval(val approved: Int, val failed: List<BulkFailure>)
+
+/**
+ * One salary "Approve all" could not approve.
+ *
+ * @property staffName Whose salary
+ * @property messageKey Why, as the server's message key
+ */
+data class BulkFailure(val staffName: String, val messageKey: String)

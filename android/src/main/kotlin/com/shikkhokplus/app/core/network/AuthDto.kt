@@ -189,6 +189,10 @@ data class VerifyResponse(
     @SerialName("mfa_expires_in") val mfaExpiresIn: Int? = null,
     @SerialName("password_setup_token") val passwordSetupToken: String? = null,
     @SerialName("password_setup_expires_in") val passwordSetupExpiresIn: Int? = null,
+    // True when a sign-up form was waiting for this number or address but
+    // it already had an account: the code signed in to that account and
+    // the form was discarded. Reported only after the code is accepted.
+    @SerialName("existing_account") val existingAccount: Boolean = false,
 )
 
 /**

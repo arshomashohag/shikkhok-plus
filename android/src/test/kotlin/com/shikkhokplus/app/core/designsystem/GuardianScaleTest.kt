@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
  * The guardian's larger scale (G1–G4) keeps the design's own rules.
  *
  * **Larger, never off the scale.** Each slot is the standard slot or one
- * of the seven steps above it, so the 13sp floor and the Bangla
+ * of the seven steps above it, so the caption floor and the Bangla
  * line-height ratio hold by the same table TypographyScaleTest uses; and
  * no slot is smaller than the standard one, which would make a guardian
  * screen harder to read than a teacher's.
@@ -23,7 +23,7 @@ class GuardianScaleTest {
             .associate { it.name.removePrefix("get") to it.invoke(of) as TextStyle }
 
     private val designSteps =
-        mapOf(34f to 52f, 26f to 40f, 21f to 34f, 18f to 30f, 16f to 26f, 14f to 22f, 13f to 20f)
+        mapOf(32f to 52f, 24f to 40f, 20f to 32f, 16f to 26f, 15f to 24f, 13f to 21f, 12f to 20f)
 
     @Test
     fun `every guardian style is one of the design's seven steps`() {

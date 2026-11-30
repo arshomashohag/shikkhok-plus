@@ -84,3 +84,146 @@
   font-size: 1.0625rem;
   line-height: 1.5;
 }
+
+/* ------------------------------------------------------- v2 pay flow */
+
+/* Three bars under the app bar; the subtitle says the step in words. */
+.pay-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s1);
+  margin: 0 0 var(--s3);
+}
+.pay-steps span {
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--outline-variant);
+}
+.pay-steps span.on {
+  background: var(--primary);
+}
+
+.pay-fieldset {
+  min-width: 0;
+  margin-left: 0;
+  margin-right: 0;
+  border: 0;
+}
+.pay-fieldset legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+.pay-fieldset legend + * {
+  clear: both;
+}
+
+/* A choice row: a native radio, the whole row the target, at least 56px. */
+.pay-option {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 56px;
+  margin-top: var(--s2);
+  padding: var(--s2) var(--s4);
+  border: 1.5px solid var(--outline-variant);
+  border-radius: var(--r-field);
+  background: var(--surface);
+  cursor: pointer;
+}
+.pay-option:has(input:checked) {
+  border: 2px solid var(--primary);
+  background: var(--info-container);
+}
+.pay-option input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+}
+.pay-option .grow {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pay-for .pay-owed {
+  margin: var(--s2) 0 0;
+}
+.pay-why {
+  margin: var(--s2) 0 0;
+  text-align: center;
+}
+
+.pay-copy {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s1);
+}
+.pay-copy .field-error {
+  max-width: 220px;
+  text-align: right;
+}
+
+.pay-subheading {
+  margin: var(--s3) 0 var(--s2);
+  font-size: 1rem;
+}
+.pay-how {
+  margin: 0;
+  padding-left: var(--s6);
+  line-height: 1.6;
+}
+.pay-how li + li {
+  margin-top: var(--s2);
+}
+.pay-next {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pay-next li {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+}
+.pay-next li + li {
+  margin-top: var(--s3);
+}
+.pay-next li > span {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ৳ before the amount, beside the field. */
+.pay-affix {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.pay-affix > span {
+  font-weight: 700;
+  color: var(--on-surface-variant);
+}
+.pay-affix input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pay-missing {
+  margin-top: var(--s2);
+}
+.pay-missing ul {
+  margin: var(--s1) 0 0;
+  padding-left: var(--s6);
+}
+
+.pay-cash-tell summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-weight: 600;
+  cursor: pointer;
+}

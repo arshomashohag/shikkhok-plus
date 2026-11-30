@@ -1,1 +1,1 @@
-"""Signup, the already-added lookup, and the decision routes."""
+"""Signup and the decision routes."""

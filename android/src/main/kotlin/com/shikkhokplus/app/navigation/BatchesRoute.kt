@@ -22,12 +22,13 @@ import io.ktor.client.HttpClient
  *
  * @param client The authenticated HTTP client
  * @param navController The controller to navigate with
- * @param bottomBar The teacher's tab bar
+ * @param bottomBar A screen-level bar; none by default, because the shell
+ *   draws the tabs (AppShell)
  */
 internal fun NavGraphBuilder.batchesRoute(
     client: HttpClient,
     navController: NavHostController,
-    bottomBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     composable(Destination.Batches.route) {
         val model: BatchesViewModel =
@@ -36,21 +37,23 @@ internal fun NavGraphBuilder.batchesRoute(
 
         LaunchedEffect(Unit) { model.load() }
 
-        BatchesScreen(
-            state = state,
-            bottomBar = bottomBar,
-            onOpen = { id ->
-                val name =
-                    (state as? BatchesUiState.Loaded)
-                        ?.rows
-                        ?.firstOrNull { it.id == id }
-                        ?.name
-                        .orEmpty()
-                navController.navigate(Destination.Roster.of(id, name))
-            },
-            onRetry = model::retry,
-            onCreate = { navController.navigate(Destination.CreateBatch.route) },
-            barActions = { InboxBellFor(client) { navController.navigate(Destination.Inbox.route) } },
-        )
+        // The bell comes from TopLevel, as on every top-level screen.
+        TopLevel(client, navController) {
+            BatchesScreen(
+                state = state,
+                bottomBar = bottomBar,
+                onOpen = { id ->
+                    val name =
+                        (state as? BatchesUiState.Loaded)
+                            ?.rows
+                            ?.firstOrNull { it.id == id }
+                            ?.name
+                            .orEmpty()
+                    navController.navigate(Destination.Roster.of(id, name))
+                },
+                onRetry = model::retry,
+                onCreate = { navController.navigate(Destination.CreateBatch.route) },
+            )
+        }
     }
 }

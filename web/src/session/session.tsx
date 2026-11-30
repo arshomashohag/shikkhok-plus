@@ -35,6 +35,7 @@ import {
   type TokenResponse,
 } from '../api/tokens'
 import { reconcileWorkspace, storeWorkspace } from '../api/workspace'
+import { clearAddressStep } from './onboarding'
 
 export type Lens = 'teacher' | 'class_teacher' | 'student' | 'guardian'
 
@@ -244,6 +245,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const held = readTokens()
     clearTokens()
     if (held) void revokeSession(held.refresh)
+    clearAddressStep()
     storeLens(null)
     storeWorkspace(null)
   }, [])

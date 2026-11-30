@@ -4,25 +4,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import com.shikkhokplus.app.core.designsystem.Banner
-import com.shikkhokplus.app.core.designsystem.BannerTone
-import com.shikkhokplus.app.core.designsystem.ErrorCard
-import com.shikkhokplus.app.core.designsystem.SkeletonList
-import com.shikkhokplus.app.core.designsystem.TextAction
-import com.shikkhokplus.app.feature.auth.MessageKeys
-import com.shikkhokplus.app.feature.hubenquiry.AfterSave
-import com.shikkhokplus.app.feature.hubenquiry.HttpHubEnquiryApi
-import com.shikkhokplus.app.feature.hubenquiry.OwnerEnquiryUiState
-import com.shikkhokplus.app.feature.hubenquiry.OwnerEnquiryViewModel
-import com.shikkhokplus.app.feature.hubenquiry.ui.TAG_ENQUIRY_CLOSE_RETRY
-import com.shikkhokplus.app.feature.students.ui.StudentPrefill
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -30,11 +21,22 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.designsystem.Banner
+import com.shikkhokplus.app.core.designsystem.BannerTone
+import com.shikkhokplus.app.core.designsystem.ErrorCard
 import com.shikkhokplus.app.core.designsystem.ScreenScaffold
+import com.shikkhokplus.app.core.designsystem.SkeletonList
+import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.format.todayIso
 import com.shikkhokplus.app.core.network.HttpTeacherStudentsRepository
 import com.shikkhokplus.app.core.ui.WriteState
+import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.fees.FeeReader
+import com.shikkhokplus.app.feature.hubenquiry.AfterSave
+import com.shikkhokplus.app.feature.hubenquiry.HttpHubEnquiryApi
+import com.shikkhokplus.app.feature.hubenquiry.OwnerEnquiryUiState
+import com.shikkhokplus.app.feature.hubenquiry.OwnerEnquiryViewModel
+import com.shikkhokplus.app.feature.hubenquiry.ui.TAG_ENQUIRY_CLOSE_RETRY
 import com.shikkhokplus.app.feature.students.StudentDetailUiState
 import com.shikkhokplus.app.feature.students.StudentDetailViewModel
 import com.shikkhokplus.app.feature.students.StudentFilter
@@ -42,10 +44,12 @@ import com.shikkhokplus.app.feature.students.StudentsStateMapper
 import com.shikkhokplus.app.feature.students.StudentsUiState
 import com.shikkhokplus.app.feature.students.StudentsViewModel
 import com.shikkhokplus.app.feature.students.ui.AddStudentForm
+import com.shikkhokplus.app.feature.students.ui.NewStudent
 import com.shikkhokplus.app.feature.students.ui.PickStudentsActions
 import com.shikkhokplus.app.feature.students.ui.PickStudentsScreen
 import com.shikkhokplus.app.feature.students.ui.StudentDetailActions
 import com.shikkhokplus.app.feature.students.ui.StudentDetailScreen
+import com.shikkhokplus.app.feature.students.ui.StudentPrefill
 import com.shikkhokplus.app.feature.students.ui.StudentsActions
 import com.shikkhokplus.app.feature.students.ui.StudentsScreen
 import io.ktor.client.HttpClient
@@ -59,12 +63,13 @@ import io.ktor.client.HttpClient
  *
  * @param client The authenticated HTTP client
  * @param navController The controller to navigate with
- * @param bottomBar The teacher's tab bar, shown on the Students tab
+ * @param bottomBar A screen-level bar; none by default, because the shell
+ *   draws the tabs (AppShell)
  */
 internal fun NavGraphBuilder.teacherStudentsRoutes(
     client: HttpClient,
     navController: NavHostController,
-    bottomBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     composable(Destination.Students.route) {
         val model: StudentsViewModel = viewModel { StudentsViewModel(HttpTeacherStudentsRepository(client)) }
@@ -76,22 +81,23 @@ internal fun NavGraphBuilder.teacherStudentsRoutes(
         // On every entry, so a student added on the form is listed here.
         LaunchedEffect(Unit) { model.load() }
 
-        StudentsScreen(
-            state = state,
-            filter = filter,
-            query = query,
-            batches = batches,
-            actions =
-                StudentsActions(
-                    onOpen = { navController.navigate(Destination.StudentDetail.of(it)) },
-                    onAdd = { navController.navigate(Destination.NewStudent.of()) },
-                    onFilter = model::load,
-                    onSearch = model::search,
-                    onRetry = model::retry,
-                ),
-            bottomBar = bottomBar,
-            barActions = { InboxBellFor(client) { navController.navigate(Destination.Inbox.route) } },
-        )
+        TopLevel(client, navController) {
+            StudentsScreen(
+                state = state,
+                filter = filter,
+                query = query,
+                batches = batches,
+                actions =
+                    StudentsActions(
+                        onOpen = { navController.navigate(Destination.StudentDetail.of(it)) },
+                        onAdd = { navController.navigate(Destination.NewStudent.of()) },
+                        onFilter = model::load,
+                        onSearch = model::search,
+                        onRetry = model::retry,
+                    ),
+                bottomBar = bottomBar,
+            )
+        }
     }
 
     newStudentRoute(client, navController)
@@ -144,6 +150,10 @@ private fun NavGraphBuilder.newStudentRoute(client: HttpClient, navController: N
         val names = (students as? StudentsUiState.Loaded)?.rows?.map { it.name }.orEmpty()
         // Once saved, the student is never sent again, rotation included.
         var saved by rememberSaveable { mutableStateOf(false) }
+        // **Save & add next** (T-StudentNew-M): a confirmed add clears the
+        // form for the next student and counts how many were added.
+        var addNext by rememberSaveable { mutableStateOf(false) }
+        var added by rememberSaveable { mutableIntStateOf(0) }
 
         LaunchedEffect(Unit) {
             model.load()
@@ -153,7 +163,11 @@ private fun NavGraphBuilder.newStudentRoute(client: HttpClient, navController: N
             if (write == WriteState.Saved) {
                 model.acknowledgeWrite()
                 // From a request, the form leaves once it is answered (FromEnquiry).
-                if (request == null) navController.popBackStack() else saved = true
+                when {
+                    request != null -> saved = true
+                    addNext -> added += 1
+                    else -> navController.popBackStack()
+                }
             }
         }
         val leave = {
@@ -162,11 +176,32 @@ private fun NavGraphBuilder.newStudentRoute(client: HttpClient, navController: N
             Unit
         }
 
-        ScreenScaffold(title = stringResource(R.string.screen_title_add_student), onBack = leave) {
+        val count = if (added > 0) pluralStringResource(R.plurals.student_add_added_so_far, added, added) else null
+        ScreenScaffold(title = stringResource(R.string.screen_title_add_student), subtitle = count, onBack = leave) {
             val form: @Composable (StudentPrefill?, String?) -> Unit = { prefill, batch ->
+                val create: (NewStudent) -> Unit = {
+                    model.create(
+                        it.name,
+                        it.studentPhone,
+                        it.guardianPhone,
+                        it.seats,
+                        it.studentEmail,
+                        it.guardianEmail,
+                    )
+                }
                 AddStudentForm(
                     batches = batches,
+                    onSaveAndNext =
+                        if (request == null) {
+                            {
+                                addNext = true
+                                create(it)
+                            }
+                        } else {
+                            null
+                        },
                     onSave = {
+                        addNext = false
                         model.create(
                             it.name,
                             it.studentPhone,
@@ -188,7 +223,8 @@ private fun NavGraphBuilder.newStudentRoute(client: HttpClient, navController: N
                 )
             }
             if (request == null) {
-                form(null, preselected)
+                // Keyed on the count, so a confirmed add-next starts a fresh form.
+                key(added) { form(null, preselected) }
             } else {
                 FromEnquiry(request, saved, preselected, onLeave = { navController.popBackStack() }, form = form)
             }

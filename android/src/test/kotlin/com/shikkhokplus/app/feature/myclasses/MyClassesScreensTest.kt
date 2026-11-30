@@ -6,8 +6,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import com.shikkhokplus.app.core.network.ClassRosterDto
+import com.shikkhokplus.app.feature.attendance.ui.TAG_ATTENDANCE_TOGGLE
+import com.shikkhokplus.app.feature.attendance.ui.TAG_CLASS_TALLY
 import com.shikkhokplus.app.core.network.MyClassDto
 import com.shikkhokplus.app.core.network.RosterSeatDto
 import com.shikkhokplus.app.feature.myclasses.ui.MyClassActions
@@ -17,7 +22,6 @@ import com.shikkhokplus.app.feature.myclasses.ui.MyClassesScreen
 import com.shikkhokplus.app.feature.myclasses.ui.TAG_MY_CLASS_FAILURE
 import com.shikkhokplus.app.feature.myclasses.ui.TAG_MY_CLASS_SAVE_ATTENDANCE
 import com.shikkhokplus.app.feature.myclasses.ui.myClassTag
-import com.shikkhokplus.app.feature.myclasses.ui.mySeatTag
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,7 +31,7 @@ import kotlin.test.assertEquals
 
 /** A centre teacher's classes and one class, rendered. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h1400dp")
 class MyClassesScreensTest {
 
     @get:Rule
@@ -87,8 +91,11 @@ class MyClassesScreensTest {
     }
 
     @Test
-    fun `each seat toggles, and a refusal is shown above the roster`() {
+    fun `each seat toggles on the shared class screen, and a refusal is shown above the roster`() {
+        // CT-Class-M: the class teacher's class is the teacher's class
+        // screen; each seat's A marks the exception, and Save is docked.
         val toggled = mutableListOf<String>()
+        var saves = 0
         compose.setContent {
             MyClassScreen(
                 state =
@@ -97,15 +104,18 @@ class MyClassesScreensTest {
                         absent = setOf("e-2"),
                         failureKey = "class.reassigned",
                     ),
-                actions = MyClassActions(onToggle = { toggled += it }),
+                actions = MyClassActions(onToggle = { toggled += it }, onSave = { saves++ }),
+                title = "Chemistry · Batch C",
             )
         }
         compose.onNodeWithTag(TAG_MY_CLASS_FAILURE).assertIsDisplayed()
-        compose.onNodeWithTag(mySeatTag("e-2")).assertIsDisplayed()
-        compose.onNodeWithText("Absent").assertIsDisplayed()
-        compose.onNodeWithTag(mySeatTag("e-1")).performClick()
+        compose.onNodeWithText("Chemistry · Batch C").assertIsDisplayed()
+        compose.onNode(hasContentDescription("Absent, Mitu")).assertIsSelected()
+        compose.onNodeWithTag(TAG_CLASS_TALLY).assertTextEquals("1 present · 1 absent")
+        compose.onAllNodesWithTag(TAG_ATTENDANCE_TOGGLE)[0].performClick()
         assertEquals(listOf("e-1"), toggled)
-        compose.onNodeWithTag(TAG_MY_CLASS_SAVE_ATTENDANCE).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(TAG_MY_CLASS_SAVE_ATTENDANCE).assertIsDisplayed().performClick()
+        assertEquals(1, saves)
     }
 
     @Test
@@ -117,7 +127,7 @@ class MyClassesScreensTest {
             )
         }
         compose.onNodeWithTag(TAG_MY_CLASS_SAVE_ATTENDANCE).assertDoesNotExist()
-        compose.onNodeWithText("This class can no longer be changed.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(mySeatTag("e-1")).assertIsNotEnabled()
+        compose.onNodeWithText("This class can no longer be changed.").assertIsDisplayed()
+        compose.onAllNodesWithTag(TAG_ATTENDANCE_TOGGLE)[0].assertIsNotEnabled()
     }
 }

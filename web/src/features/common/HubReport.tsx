@@ -38,6 +38,7 @@ const REASONS: readonly Reason[] = [
   'abusive',
   'fake',
   'misleading',
+  'spam',
   'other',
 ]
 

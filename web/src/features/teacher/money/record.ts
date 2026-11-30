@@ -30,6 +30,12 @@ export interface RecordInput {
   reference: string
   note: string
   disposition: Disposition | null
+  /**
+   * The day the money changed hands, `YYYY-MM-DD`, only once the teacher
+   * picked a day other than today; null leaves it to the server, which
+   * takes today in Dhaka and refuses a day in the future.
+   */
+  paidOn: string | null
   /** One per draft, reused on every resend so the server replays. */
   clientMutationId: string
 }
@@ -53,6 +59,7 @@ export function openRecord(owed: Money, clientMutationId: string): RecordInput {
     reference: '',
     note: '',
     disposition: null,
+    paidOn: null,
     clientMutationId,
   }
 }
@@ -94,6 +101,7 @@ export function recordBody(
     note: trimmed(input.note, RECORD_NOTE_MAX),
     shortfall_disposition: state.needsDisposition ? input.disposition : null,
     client_mutation_id: input.clientMutationId,
+    ...(input.paidOn ? { paid_on: input.paidOn } : {}),
     ...(extraFeeId ? { purpose: 'extra' as const, extra_fee_id: extraFeeId } : {}),
   }
 }

@@ -142,7 +142,18 @@ class AttendanceViewModel(
                             it
                         }
                     },
+                edited = true,
             )
+    }
+
+    /**
+     * Mark every seat present, on the device only: "All present" on the
+     * class screen. Ignored where [toggle] is.
+     */
+    fun markAllPresent() {
+        val marking = _state.value as? AttendanceUiState.Marking ?: return
+        if (!marking.writable || marking.seats.all { it.present }) return
+        _state.value = marking.copy(seats = marking.seats.map { it.copy(present = true) }, edited = true)
     }
 
     /**

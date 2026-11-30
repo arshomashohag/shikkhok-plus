@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.navigation
 
+import com.shikkhokplus.app.core.session.Lens
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -108,6 +109,9 @@ class DestinationTest {
                 Destination.ExtraFeeDetail.of("f-1"),
                 Destination.EditStaff.of("s-1"),
                 Destination.MyClass.of("c-1"),
+                Destination.MyClass.of("c-1", "Chemistry · Batch C"),
+                Destination.BatchClass.of("b-1", "s-1"),
+                Destination.BatchClass.of("b-1", "s-1", "2026-11-29", "Physics A"),
                 Destination.MyExamMarks.of("x-1"),
                 Destination.HelpThread.of("t-1"),
                 Destination.HubReport.of("owner_listing", "o-1"),
@@ -192,12 +196,6 @@ class DestinationTest {
     }
 
     @Test
-    fun `the add-student route substitutes the batch id`() {
-        val built = Destination.AddStudent.of("b-7")
-        assertEquals("batches/b-7/roster/add", built)
-    }
-
-    @Test
     fun `the U3 account screens have their routes, and replace names its kind`() {
         // [W5, W6] Username and Contacts take no argument; nothing typed
         // or owner-private travels in a route [NFR3.1].
@@ -212,6 +210,40 @@ class DestinationTest {
             Destination.ReplaceContact.of(com.shikkhokplus.app.core.model.IdentifierKind.EMAIL),
         )
         assertTrue(Destination.ReplaceContact.route.contains("{${Destination.ReplaceContact.ARG_KIND}}"))
+    }
+
+    @Test
+    fun `no route's bare path is another destination's whole route`() {
+        // **Audit P1.** `Pay` was `me/pay?seat={seat}`, so `Pay.of()`
+        // with no seat built the concrete `me/pay` — exactly `MyPay`'s
+        // route, which Navigation preferred as the exact match: a
+        // student's Pay opened the centre teacher's salary screen. The
+        // patterns were distinct, so "every route is distinct" passed.
+        // This checks the concrete form an optional query collapses to.
+        val all = allDestinations()
+        val plain = all.associateBy { it.route }
+        all.filter { "?" in it.route }.forEach { destination ->
+            val bare = destination.route.substringBefore("?")
+            val clash = plain[bare]
+            assertTrue(clash == null, "${destination.route} without its query is ${clash?.route}")
+        }
+    }
+
+    @Test
+    fun `a student's Pay with no seat does not open My pay`() {
+        assertTrue(Destination.Pay.of() != Destination.MyPay.route)
+        assertTrue(Destination.Pay.of("s1").startsWith(Destination.Pay.route.substringBefore("?")))
+    }
+
+    @Test
+    fun `every lens's top-level routes are plain`() {
+        // The same rule as below, for every tab of every lens (v2 added
+        // Money's segments and the family Fees tab).
+        listOf(Lens.TEACHER, Lens.CLASS_TEACHER, Lens.STUDENT, Lens.GUARDIAN, null).forEach { lens ->
+            topLevelRoutesFor(lens).forEach {
+                assertTrue("{" !in it && "?" !in it, "a tab route takes no argument: $it")
+            }
+        }
     }
 
     @Test

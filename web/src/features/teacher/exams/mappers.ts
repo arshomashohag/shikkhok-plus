@@ -123,17 +123,70 @@ export function mapResults(dto: Schemas['ExamResultsResponse']): ExamResults {
     exam,
     writable: dto.writable,
     toEnter: Math.max(0, exam.expectedCount - exam.enteredCount),
-    rows: dto.results.map((r) => {
-      const state = knownState(r.result_state)
-      return {
-        enrollmentId: r.enrollment_id,
-        displayName: r.display_name,
-        state,
-        marks: r.marks ?? null,
-        editable: dto.writable && state !== 'joined_after' && state !== 'unknown',
-        hasHistory: state === 'marked' || state === 'absent',
-      }
-    }),
+    rows: dto.results.map((r) => mapResultRow(r, dto.writable)),
+  }
+}
+
+/**
+ * One row as the server sent it, for either lens: the batch owner's
+ * `SeatResultResponse` and a centre examiner's `ExamineeResponse` carry
+ * the same four fields, so both screens draw rows through this one rule.
+ */
+export function mapResultRow(
+  r: { enrollment_id: string; display_name: string; result_state: string; marks?: number | null },
+  writable: boolean,
+): ResultRow {
+  const state = knownState(r.result_state)
+  return {
+    enrollmentId: r.enrollment_id,
+    displayName: r.display_name,
+    state,
+    marks: r.marks ?? null,
+    editable: writable && state !== 'joined_after' && state !== 'unknown',
+    hasHistory: state === 'marked' || state === 'absent',
+  }
+}
+
+/** A centre examiner's exam and its rows [D15]: no counts, no topics. */
+export interface ExaminerExam {
+  examId: string
+  title: string
+  subjectName: string
+  batchName: string
+  centreName: string
+  date: string
+  totalMarks: number
+  published: boolean
+  cancelled: boolean
+  rows: ResultRow[]
+  writable: boolean
+}
+
+export function mapExaminerResults(dto: Schemas['ExaminerResultsResponse']): ExaminerExam {
+  return {
+    examId: dto.exam.exam_id,
+    title: dto.exam.title,
+    subjectName: dto.exam.subject_name,
+    batchName: dto.exam.batch_name,
+    centreName: dto.exam.centre_name,
+    date: dto.exam.date,
+    totalMarks: dto.exam.total_marks,
+    published: dto.exam.published,
+    cancelled: dto.exam.cancelled,
+    writable: dto.writable,
+    rows: dto.results.map((r) => mapResultRow(r, dto.writable)),
+  }
+}
+
+/**
+ * How many rows the server records as marked and as absent, for the
+ * publish confirmation's summary. A count of the server's own states;
+ * nothing is averaged or ranked.
+ */
+export function stateCounts(rows: ResultRow[]): { marked: number; absent: number } {
+  return {
+    marked: rows.filter((r) => r.state === 'marked').length,
+    absent: rows.filter((r) => r.state === 'absent').length,
   }
 }
 
@@ -150,7 +203,9 @@ export interface HistoryEntry {
   superseded: boolean
 }
 
-export function mapHistory(rows: Schemas['CorrectionEntryResponse'][]): HistoryEntry[] {
+export type CorrectionEntry = Schemas['CorrectionEntryResponse']
+
+export function mapHistory(rows: CorrectionEntry[]): HistoryEntry[] {
   return rows.map((r) => ({
     state: knownState(r.result_state),
     marks: r.marks ?? null,

@@ -19,12 +19,17 @@ import { MonthStrip } from '../../teacher/money/SeatFees'
 import '../../teacher/money/money.css'
 import { familyPaths, type Reader } from '../reader'
 import { readFamilyFees, readSeatExtraFees } from './api'
+import { useSeatIdentity } from '../batch/seat'
 import './pay.css'
 
 export function FamilyFees({ reader }: { reader: Reader }) {
   const { seat = '' } = useParams()
   const { t, lang } = useT()
   const online = useOnline()
+  // Whose fees these are: a guardian's screens always name the child [v2].
+  const identity = useSeatIdentity(reader, seat)
+  const subtitle =
+    [identity?.childName, identity?.batchName].filter(Boolean).join(' · ') || undefined
   const { resource, reload } = useResource(
     (signal) => readFamilyFees(reader, seat, signal).then(mapFeeHistory),
     [reader, seat],
@@ -46,7 +51,7 @@ export function FamilyFees({ reader }: { reader: Reader }) {
     [seat],
   )
   const progress = (
-    <Link className="btn btn-text btn-small" to={familyPaths.dashboard(reader, seat)}>
+    <Link className="btn btn-text btn-small" to={familyPaths.progress(reader, seat)}>
       {t('dashboard_open_progress')}
     </Link>
   )
@@ -54,7 +59,7 @@ export function FamilyFees({ reader }: { reader: Reader }) {
   if (resource.state === 'loading') {
     return (
       <>
-        <TopBar title={t('screen_title_fee_history')} back />
+        <TopBar title={t('screen_title_fee_history')} subtitle={subtitle} back />
         <Loading rows={4} />
       </>
     )
@@ -62,7 +67,7 @@ export function FamilyFees({ reader }: { reader: Reader }) {
   if (resource.state === 'failed') {
     return (
       <>
-        <TopBar title={t('screen_title_fee_history')} back />
+        <TopBar title={t('screen_title_fee_history')} subtitle={subtitle} back />
         <ErrorCard title={t('screen_title_fee_history')} error={resource.error} onRetry={reload} />
       </>
     )
@@ -72,7 +77,7 @@ export function FamilyFees({ reader }: { reader: Reader }) {
   const canPay = online && resource.error === null
   return (
     <>
-      <TopBar title={t('screen_title_fee_history')} back actions={progress} />
+      <TopBar title={t('screen_title_fee_history')} subtitle={subtitle} back actions={progress} />
       {resource.error ? <StaleBanner error={resource.error} loadedAt={resource.loadedAt} /> : null}
       {history.kind === 'empty' ? (
         <div className="card meta">{t('fees_empty')}</div>

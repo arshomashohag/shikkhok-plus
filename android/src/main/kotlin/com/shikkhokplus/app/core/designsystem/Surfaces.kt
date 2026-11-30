@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.border
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.painter.Painter
 
 /**
  * The shared surfaces every screen is built from.
@@ -84,9 +86,14 @@ fun ShikkhokCard(
  * nothing. The title states the fact, the body explains what the thing
  * is and what to do, and the action follows.
  *
+ * **v2 adds an optional icon** (DS-Patterns, "Empty / error": "Icon ·
+ * what this place is for · one action"): a line icon in a soft circle
+ * above the title, decorative because the title says it all.
+ *
  * @param title The fact, in a few words
  * @param body What this is and what to do about it
  * @param modifier The layout modifier
+ * @param icon A line icon for this place, or null for none
  * @param action The primary action, or nothing
  */
 @Composable
@@ -94,11 +101,11 @@ fun EmptyState(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    icon: Painter? = null,
     action: @Composable (() -> Unit)? = null,
 ) {
-    // A white card, title 18/30 SemiBold and body 14/22 Regular
-    // (Components.dc.html, "Empty"). The body was labelLarge, which is
-    // SemiBold, so explanatory text read as a heading.
+    // A white card, title SemiBold and body Regular (DS-Components,
+    // "Empty, loading, error").
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -106,6 +113,21 @@ fun EmptyState(
             .padding(horizontal = Spacing.screen, vertical = Spacing.section),
         verticalArrangement = Arrangement.spacedBy(Spacing.tight),
     ) {
+        if (icon != null) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),

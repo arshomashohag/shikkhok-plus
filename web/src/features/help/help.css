@@ -130,6 +130,12 @@
 .help-head .chips {
   align-items: center;
 }
+/* A question waiting for support: outlined, so it reads as neither a payment state nor done. */
+.chip-ticket-open {
+  background: var(--surface);
+  color: var(--on-surface);
+  border-color: var(--outline);
+}
 .help-closed {
   margin-bottom: var(--s3);
 }

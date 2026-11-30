@@ -4,7 +4,6 @@ import com.shikkhokplus.app.core.model.Identifier
 import com.shikkhokplus.app.core.model.IdentifierKind
 import com.shikkhokplus.app.core.model.PostalAddress
 import com.shikkhokplus.app.core.model.SignupRole
-import com.shikkhokplus.app.core.network.AlreadyAddedDto
 import com.shikkhokplus.app.core.network.ErrorBody
 import com.shikkhokplus.app.core.network.ErrorEnvelope
 import com.shikkhokplus.app.core.network.SignupResponseDto
@@ -57,30 +56,16 @@ class SignupViewModelTest {
     }
 
     private class FakeRepository(
-        var lookupResult: AuthResult<AlreadyAddedDto> =
-            AuthResult.Ok(AlreadyAddedDto(alreadyAdded = false)),
         var signupResult: AuthResult<SignupResponseDto> =
             AuthResult.Ok(SignupResponseDto("acc-1", "+8801700000000")),
     ) : SignupRepository {
-        var lookupCalls = 0
         var signupCalls = 0
         val sentRoles = mutableListOf<Pair<String, String?>>()
 
-        override suspend fun lookup(phone: String): AuthResult<AlreadyAddedDto> {
-            lookupCalls++
-            return lookupResult
-        }
-
         val sentIdentifiers = mutableListOf<Identifier>()
         val sentUsernames = mutableListOf<String>()
-        val emailLookups = mutableListOf<String>()
         val usernameLookups = mutableListOf<String>()
         var usernameResult: AuthResult<UsernameAvailabilityDto> = AuthResult.Ok(UsernameAvailabilityDto("available"))
-
-        override suspend fun lookupEmail(email: String): AuthResult<AlreadyAddedDto> {
-            emailLookups += email
-            return lookupResult
-        }
 
         override suspend fun checkUsername(username: String): AuthResult<UsernameAvailabilityDto> {
             usernameLookups += username
@@ -122,53 +107,10 @@ class SignupViewModelTest {
     ) = SignupForm(identifier, selfName, address, role, password, confirm, centreName, username)
 
     @Test
-    fun `editing the number drops what was said about the old one`() = runTest(dispatcher) {
-        // A locked role or a refusal about the previous number must not
-        // stand beside a number it was never about.
-        val repo =
-            FakeRepository(
-                lookupResult =
-                    AuthResult.Ok(AlreadyAddedDto(alreadyAdded = true, role = "student")),
-            )
-        val model = SignupViewModel(repo)
-        model.lookup("+8801700000000")
-        advanceUntilIdle()
-        assertIs<SignupUiState.AlreadyAdded>(model.state.value)
-
-        model.numberEdited()
-
-        assertEquals(SignupUiState.Empty, model.state.value)
-    }
-
-    @Test
-    fun `editing the number lets the same number be looked up again`() = runTest(dispatcher) {
-        val repo = FakeRepository()
-        val model = SignupViewModel(repo)
-        model.lookup("+8801700000000")
-        advanceUntilIdle()
-
-        model.numberEdited()
-        model.lookup("+8801700000000")
-        advanceUntilIdle()
-
-        assertEquals(2, repo.lookupCalls)
-    }
-
-    @Test
-    fun `editing the number while it is being checked changes nothing`() = runTest(dispatcher) {
-        val model = SignupViewModel(FakeRepository())
-        model.lookup("+8801700000000")
-
-        model.numberEdited()
-
-        assertEquals(SignupUiState.CheckingNumber, model.state.value)
-    }
-
-    @Test
     fun `a refusal about the old number is dropped when it is edited`() = runTest(dispatcher) {
         val model =
-            SignupViewModel(FakeRepository(lookupResult = AuthResult.Refused(refused("phone.invalid", false))))
-        model.lookup("+8801700000000")
+            SignupViewModel(FakeRepository(signupResult = AuthResult.Refused(refused("phone.invalid", false))))
+        model.submit(form("+8801700000000"))
         advanceUntilIdle()
         assertIs<SignupUiState.Failed>(model.state.value)
 
@@ -176,84 +118,6 @@ class SignupViewModelTest {
 
         assertEquals(SignupUiState.Empty, model.state.value)
     }
-
-    @Test
-    fun `a number with no seat gives the empty form`() = runTest(dispatcher) {
-        val repo = FakeRepository()
-        val model = SignupViewModel(repo)
-
-        model.lookup("+8801700000000")
-        advanceUntilIdle()
-
-        assertEquals(SignupUiState.Empty, model.state.value)
-        assertEquals(1, repo.lookupCalls)
-    }
-
-    @Test
-    fun `a recorded number locks the role and pre-fills the name`() =
-        runTest(dispatcher) {
-            // The reason the lookup runs BEFORE the form: a person
-            // whose teacher already added them should not type a role
-            // that is then silently overridden.
-            val repo =
-                FakeRepository(
-                    lookupResult =
-                        AuthResult.Ok(
-                            AlreadyAddedDto(alreadyAdded = true, role = "student"),
-                        ),
-                )
-            val model = SignupViewModel(repo)
-
-            model.lookup("+8801700000000")
-            advanceUntilIdle()
-
-            val state = assertIs<SignupUiState.AlreadyAdded>(model.state.value)
-            assertEquals(SignupRole.STUDENT, state.lockedRole)
-        }
-
-    @Test
-    fun `an incomplete number never reaches the network`() = runTest(dispatcher) {
-        // Format only, never policy: this checks the number looks like
-        // a number. Whether it is already registered is the server's
-        // decision and is not duplicated here.
-        val repo = FakeRepository()
-        val model = SignupViewModel(repo)
-
-        model.lookup("12")
-        advanceUntilIdle()
-
-        assertEquals(0, repo.lookupCalls, "a short number must not be sent")
-    }
-
-    @Test
-    fun `typing a number one character at a time raises no error`() =
-        runTest(dispatcher) {
-            // **The defect this exists to prevent, found on a device.**
-            // The screen calls lookup on EVERY keystroke, so the first
-            // character arrives long before a whole number does. An
-            // earlier version reported the length rule against each
-            // prefix, so typing "0" produced "that is not a number"
-            // and it never cleared — every later keystroke was also
-            // too short.
-            //
-            // The state must stay at rest until there is enough to ask
-            // the server about. The rule is not weakened: submit still
-            // validates, where the person has said they are finished.
-            val repo = FakeRepository()
-            val model = SignupViewModel(repo)
-
-            "01711".forEachIndexed { i, _ ->
-                model.lookup("01711".take(i + 1))
-                advanceUntilIdle()
-                assertEquals(
-                    SignupUiState.Empty,
-                    model.state.value,
-                    "a partial number must not raise an error: ${"01711".take(i + 1)}",
-                )
-            }
-
-            assertEquals(0, repo.lookupCalls, "no prefix may be sent")
-        }
 
     @Test
     fun `a malformed number is refused on submit`() = runTest(dispatcher) {
@@ -336,39 +200,15 @@ class SignupViewModelTest {
         }
 
     @Test
-    fun `the phone from the lookup is what submit sends`() = runTest(dispatcher) {
-        // The screen's onSubmit carries name, address and role only,
-        // so the number has to come from here. If this drifted, signup
-        // would post a blank number and the server would refuse
-        // something the person never typed.
+    fun `the phone the form sent is kept for the code step`() = runTest(dispatcher) {
         val repo = FakeRepository()
         val model = SignupViewModel(repo)
 
-        model.lookup("+8801711111111")
+        model.submit(form("Rahim", identifier = Identifier.phone("+8801711111111")))
         advanceUntilIdle()
 
         assertEquals("+8801711111111", model.lastPhone)
     }
-
-    @Test
-    fun `a complete number is looked up once, however often the field changes`() =
-        runTest(dispatcher) {
-            val repo = FakeRepository()
-            val model = SignupViewModel(repo)
-
-            model.lookup("+8801711111111")
-            advanceUntilIdle()
-            model.lookup("+8801711111111")
-            advanceUntilIdle()
-
-            assertEquals(1, repo.lookupCalls)
-
-            model.lookup("+88017")
-            advanceUntilIdle()
-            model.lookup("+8801711111111")
-            advanceUntilIdle()
-            assertEquals(2, repo.lookupCalls, "a number edited back to complete is asked again")
-        }
 
     @Test
     fun `a coaching sign-up sends the centre's name, trimmed`() = runTest(dispatcher) {
@@ -402,7 +242,6 @@ class SignupViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(Identifier.email("rafi@example.com")), repo.sentIdentifiers)
-        assertEquals(0, repo.lookupCalls)
         assertEquals(SignupUiState.CodeSent("rafi@example.com", IdentifierKind.EMAIL), model.state.value)
     }
 
@@ -559,45 +398,6 @@ class SignupViewModelTest {
         advanceUntilIdle()
 
         model.submit(form("+8801700000000", username = "nadia_k"))
-        advanceUntilIdle()
-
-        assertEquals(1, repo.signupCalls)
-    }
-
-    @Test
-    fun `leaving an email asks once per value and a seat locks the role`() = runTest(dispatcher) {
-        val repo = FakeRepository(lookupResult = AuthResult.Ok(AlreadyAddedDto(alreadyAdded = true, role = "student")))
-        val model = SignupViewModel(repo)
-
-        model.emailLeft(" rina@example.com ")
-        advanceUntilIdle()
-        model.emailLeft("rina@example.com")
-        advanceUntilIdle()
-
-        assertEquals(listOf("rina@example.com"), repo.emailLookups)
-        assertEquals(SignupUiState.AlreadyAdded(SignupRole.STUDENT), model.state.value)
-    }
-
-    @Test
-    fun `a malformed email asks nothing`() = runTest(dispatcher) {
-        val repo = FakeRepository()
-        val model = SignupViewModel(repo)
-
-        model.emailLeft("rina@example")
-        advanceUntilIdle()
-
-        assertEquals(emptyList(), repo.emailLookups)
-        assertEquals(SignupUiState.Empty, model.state.value)
-    }
-
-    @Test
-    fun `an email lookup ceiling leaves the form usable`() = runTest(dispatcher) {
-        val repo = FakeRepository(lookupResult = AuthResult.Refused(refused("auth.lookup.too_many", false)))
-        val model = SignupViewModel(repo)
-
-        model.emailLeft("rina@example.com")
-        advanceUntilIdle()
-        model.submit(form("x", identifier = Identifier.email("rina@example.com")))
         advanceUntilIdle()
 
         assertEquals(1, repo.signupCalls)

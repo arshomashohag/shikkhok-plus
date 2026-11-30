@@ -1,60 +1,86 @@
-/* A teacher's students [0018]: the batch multi-select and the detail rows. */
+/* A teacher's students [0018]: the list, one student, add, and pick. */
 
-.multi-select {
-  position: relative;
+/* ------------------------------------------------------------ list */
+
+.people-toolbar {
   display: flex;
   flex-direction: column;
-  gap: var(--s1);
+  gap: var(--s3);
+  margin: 0 0 var(--s4);
 }
-.multi-select-trigger {
+.people-toolbar .search {
   min-height: var(--touch);
-  padding: 0 var(--s3);
+  padding: 0 var(--s4);
   border: 1px solid var(--outline);
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-pill);
   background: var(--surface);
   color: var(--on-surface);
   font: inherit;
-  text-align: left;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 1rem;
 }
-.multi-select-trigger:focus-visible,
-.multi-select-list li:focus-visible {
+.people-toolbar .search:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+}
+@media (min-width: 900px) {
+  .people-toolbar {
+    flex-direction: row;
+    align-items: center;
+  }
+  .people-toolbar .search {
+    flex: 0 1 360px;
+  }
+}
+
+/* The one batch chip: a native select dressed as a filter chip. */
+.chip-select {
+  position: relative;
+  padding: 0;
+}
+.chip-select[data-on='true'] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: var(--primary);
+}
+.chip-select select {
+  min-height: 42px;
+  padding: 0 32px 0 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.chip-select select:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
-.multi-select-list {
-  list-style: none;
-  margin: 0;
-  padding: var(--s1);
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--r-sm, 8px);
-  background: var(--surface);
-}
-.multi-select-list li {
+
+.people-sub {
   display: flex;
-  align-items: center;
-  gap: var(--s2);
-  min-height: var(--touch);
-  padding: 0 var(--s2);
-  border-radius: 6px;
-  cursor: pointer;
+  flex-wrap: wrap;
+  column-gap: var(--s2);
 }
-.multi-select-list li:hover {
-  background: var(--surface-container);
+.people-sub > span + span::before {
+  content: '·';
+  margin-right: var(--s2);
 }
-.multi-select-list .grow {
-  flex: 1;
-  min-width: 0;
+.people-list .end .amount {
+  font-weight: 600;
 }
+
+/* ------------------------------------------------------ one student */
 
 .kv-row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: var(--s3);
-  padding: var(--s1) 0;
+  padding: var(--s2) 0;
+}
+.kv-row + .kv-row {
+  border-top: 1px solid var(--outline-variant);
 }
 .section-label {
   margin: var(--s4) 0 var(--s2);
@@ -64,8 +90,62 @@
   text-transform: uppercase;
   color: var(--on-surface-variant);
 }
+.people-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+.people-summary .grow {
+  flex: 1;
+  min-width: 0;
+}
+.people-total {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.people-seats > li {
+  border-top: 1px solid var(--outline-variant);
+}
+.people-seats > li:first-child {
+  border-top: 0;
+}
+.people-seats .row {
+  border-top: 0;
+}
+.people-seats .seat-action {
+  width: 100%;
+  min-height: var(--touch);
+  border-top: 1px solid var(--outline-variant);
+  border-radius: 0;
+}
+.people-card-title {
+  margin: 0 0 var(--s2);
+  font-size: 1rem;
+}
+.people-add-batch,
+.people-remove {
+  margin-top: var(--s4);
+}
+.people-add-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.people-add-row .grow {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.people-consequences {
+  margin: 0 0 var(--s2);
+  padding-left: 1.2em;
+}
+.people-consequences li + li {
+  margin-top: var(--s2);
+}
 
-/* On a wide window the student's summary sits left, their batches right. */
+/* On a wide window the student's summary sits left, the rest right. */
 @media (min-width: 900px) {
   .student-detail {
     display: grid;
@@ -76,12 +156,96 @@
   .student-detail > * {
     grid-column: 2;
   }
-  .student-detail > .card:first-child {
+  .student-detail > .people-summary {
     grid-column: 1;
     grid-row: 1 / span 4;
     margin-top: 0 !important;
   }
-  .student-detail > .section-label:nth-child(2) {
-    margin-top: 0;
-  }
+}
+
+/* ------------------------------------------------------ add student */
+
+.people-phone {
+  display: flex;
+  align-items: stretch;
+}
+.people-phone .prefix {
+  display: grid;
+  place-items: center;
+  padding: 0 var(--s3);
+  border: 1px solid var(--outline);
+  border-right: 0;
+  border-radius: var(--r-field) 0 0 var(--r-field);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+}
+.people-phone input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0 var(--r-field) var(--r-field) 0 !important;
+}
+.people-ok {
+  background: var(--paid-container);
+  color: var(--on-paid-container);
+}
+.people-batches {
+  border: 0;
+  padding: 0;
+  margin-inline: 0;
+}
+.people-batches .list {
+  padding: 0;
+}
+.people-batch + .people-batch {
+  border-top: 1px solid var(--outline-variant);
+}
+.people-check {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 56px;
+  padding: var(--s2) var(--s4);
+  cursor: pointer;
+}
+.people-check input {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.people-check .grow {
+  flex: 1;
+  min-width: 0;
+}
+.people-fee {
+  margin: 0;
+  padding: 0 var(--s4) var(--s3) calc(var(--s4) + 22px + var(--s3));
+}
+.people-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.people-actions .grow {
+  flex: 1;
+}
+
+/* ----------------------------------------------------- pick students */
+
+.people-new {
+  border-top: 0;
+  min-height: 64px;
+}
+.people-new .avatar {
+  display: grid;
+  place-items: center;
+}
+.people-pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: var(--touch);
+}
+.people-pick-head .label {
+  margin: 0;
 }

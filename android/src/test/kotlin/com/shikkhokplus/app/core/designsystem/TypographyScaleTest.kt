@@ -15,9 +15,11 @@ import kotlin.test.assertTrue
  * noticed, so text fell below the 13sp floor and under the line-height
  * ratio Bangla needs. This test fails instead.
  *
- * The rules are the design's own (TypeScale.dc.html): "caption 13/20 --
- * floor, nothing smaller", and "line height is at least 1.53x the size
- * on every step", because tighter ratios clip Bangla conjuncts.
+ * The rules are the v2 design's own (DS-Foundations): "Caption 12/16 --
+ * the floor; never smaller" for the size, and "line-height ≥1.6" for
+ * Bangla, because tighter ratios clip Bangla conjuncts. Android sets the
+ * Bangla leading on every step, since one font and one line height serve
+ * both scripts (Type.kt).
  */
 class TypographyScaleTest {
 
@@ -33,13 +35,27 @@ class TypographyScaleTest {
             .associate { it.name.removePrefix("get") to it.invoke(ShikkhokTypography) as TextStyle }
 
     private companion object {
-        /** The tightest ratio on the design's scale, 34/52, rounded down. */
-        const val MIN_RATIO: Float = 1.52f
+        /** The design's Bangla leading: "line-height ≥1.6". */
+        const val MIN_RATIO: Float = 1.6f
+
+        /** The caption floor, in sp. */
+        const val FLOOR_SP: Float = 12f
     }
 
-    /** The design's seven steps: size to line height, in sp. */
+    /**
+     * The design's seven sizes with their Bangla-safe line heights, in sp:
+     * display 32, heading 1 24, heading 2 20, heading 3 16, body 15,
+     * small 13 and caption 12. Written out here rather than read from
+     * [TypeSteps], so the test is a second statement of the table and not
+     * the table checking itself.
+     */
     private val designSteps =
-        mapOf(34f to 52f, 26f to 40f, 21f to 34f, 18f to 30f, 16f to 26f, 14f to 22f, 13f to 20f)
+        mapOf(32f to 52f, 24f to 40f, 20f to 32f, 16f to 26f, 15f to 24f, 13f to 21f, 12f to 20f)
+
+    @Test
+    fun `the scale's own table is the design's`() {
+        assertEquals(designSteps, TypeSteps)
+    }
 
     @Test
     fun `the reflection actually finds the slots`() {
@@ -50,18 +66,15 @@ class TypographyScaleTest {
 
     @Test
     fun `no style is smaller than the caption floor`() {
-        val below = allSlots().filter { it.value.fontSize.value < 13f }
-        assertEquals(emptyMap(), below.mapValues { it.value.fontSize }, "below 13sp")
+        val below = allSlots().filter { it.value.fontSize.value < FLOOR_SP }
+        assertEquals(emptyMap(), below.mapValues { it.value.fontSize }, "below 12sp")
     }
 
     @Test
     fun `every style keeps the Bangla line-height ratio`() {
-        // **1.52, not the 1.53 the design states.** The design's own
-        // display step is 34/52, a ratio of 1.529 -- its "at least
-        // 1.53x" is that figure rounded. Testing the rounded description
-        // would fail the design's own scale. The exact-step test below
-        // pins every value precisely; this one catches a slot that
-        // drifts off the scale in a direction that clips.
+        // The exact-step test below pins every value precisely; this one
+        // catches a slot that drifts off the scale in a direction that
+        // clips.
         val tight =
             allSlots().filter { (_, style) ->
                 style.lineHeight.value / style.fontSize.value < MIN_RATIO
@@ -69,13 +82,13 @@ class TypographyScaleTest {
         assertEquals(
             emptyMap(),
             tight.mapValues { "${it.value.fontSize}/${it.value.lineHeight}" },
-            "under 1.53x clips Bangla conjuncts",
+            "under 1.6x clips Bangla conjuncts",
         )
     }
 
     @Test
     fun `every style is one of the design's seven steps`() {
-        // Not merely above the floor: ON the scale. A 15sp slot would
+        // Not merely above the floor: ON the scale. A 14sp slot would
         // pass both tests above and still be a size the design never
         // drew or checked against Bangla.
         val off =
@@ -85,7 +98,7 @@ class TypographyScaleTest {
         assertEquals(
             emptyMap(),
             off.mapValues { "${it.value.fontSize}/${it.value.lineHeight}" },
-            "not a TypeScale.dc.html step",
+            "not a step of the v2 scale",
         )
     }
 }

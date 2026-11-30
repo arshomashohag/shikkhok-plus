@@ -75,7 +75,7 @@ it('names the child who carries a shortfall on a payment two children share', as
   expect(within(dialog).getByText('৳500 short')).toBeInTheDocument()
 
   const confirm = within(dialog).getByRole('button', { name: 'Approve ৳1,500' })
-  await userEvent.click(within(dialog).getByLabelText(/Carry forward/))
+  await userEvent.click(within(dialog).getByLabelText(/Keep it owed/))
   expect(confirm).toBeDisabled() // still needs the child
   expect(within(dialog).getByText('Who still owes ৳500')).toBeInTheDocument()
   await userEvent.click(within(dialog).getByRole('radio', { name: /^Ayan/ }))
@@ -102,10 +102,10 @@ it('credits an overpayment to the child named', async () => {
     url.endsWith('/approval') ? json(200, { ...over, status: 'approved' }) : json(200, over),
   )
   show('/verify/s1')
-  await userEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Approve ৳2,500…' }))
   const dialog = await screen.findByRole('dialog')
   expect(within(dialog).getByText('Credit the extra to')).toBeInTheDocument()
-  expect(within(dialog).queryByLabelText(/Carry forward/)).toBeNull()
+  expect(within(dialog).queryByLabelText(/Keep it owed/)).toBeNull()
   await userEvent.click(within(dialog).getByRole('radio', { name: /^Tasnim/ }))
   await userEvent.click(within(dialog).getByRole('button', { name: 'Approve ৳2,500' }))
   await waitFor(() => expect(posted('/approval')).toBeDefined())
@@ -138,12 +138,16 @@ it('changes a decision by rejecting with correcting: true', async () => {
   )
   show('/verify/s1')
   expect(await screen.findByText('“Thanks”')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Reject…' })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Change decision…' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
-  const dialog = await screen.findByRole('dialog')
+  // It says what changing does before anything re-opens.
+  const ask = await screen.findByRole('dialog', { name: 'Change this decision?' })
+  expect(within(ask).getByText(/the fee ledger is corrected/)).toBeInTheDocument()
+  expect(within(ask).getByRole('button', { name: 'Keep it approved' })).toHaveFocus()
+  await userEvent.click(within(ask).getByRole('button', { name: 'Reject instead…' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Reject this payment?' })
   await userEvent.type(within(dialog).getByLabelText('Note to them (optional)'), 'Wrong TrxID')
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Reject' }))
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Reject payment' }))
   await waitFor(() => expect(posted('/rejection')).toBeDefined())
   expect(posted('/rejection')).toEqual({ note: 'Wrong TrxID', correcting: true })
   expect(await screen.findByText(/Rejected by you/)).toBeInTheDocument()
@@ -177,10 +181,10 @@ it('re-reads a payment someone else decided meanwhile, and says so', async () =>
     )
   })
   show('/verify/s1')
-  await userEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Approve ৳1,200' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('already recorded a decision')
   expect(await screen.findByText(/Rejected by you/)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Approve ৳1,200' })).toBeNull()
 })
 
 it('shows the facts and the server’s duplicate warning, and reverses the defaults', async () => {
@@ -204,8 +208,95 @@ it('shows the facts and the server’s duplicate warning, and reverses the defau
   expect(await screen.findByText('01911-000003 (guardian)')).toBeInTheDocument()
   expect(screen.getByText('bKash → 01711-000001')).toBeInTheDocument()
   expect(screen.getByText(/Used before for Sakib \(Paid, ৳1,500, 12 Oct\)/)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Reject as duplicate' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Approve anyway' })).toBeInTheDocument()
+  // Rejecting is the filled, likely choice; approving is deliberate.
+  expect(screen.getByRole('button', { name: 'Reject as duplicate…' })).toHaveClass(
+    'btn-destructive',
+  )
+  expect(screen.getByRole('button', { name: 'Approve anyway ৳1,200' })).toHaveClass('btn-outline')
+  // The checks come before the details.
+  const checks = screen.getByRole('heading', { name: 'Checks' })
+  const details = screen.getByRole('heading', { name: 'Details' })
+  expect(checks.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+it('asks before approving a reused transaction ID, and sends nothing on Go back', async () => {
+  const dup = {
+    ...base,
+    children: [base.children[0]],
+    comparison: 'matches',
+    owed_together: '1200.00',
+    total_amount: '1200.00',
+    difference: '0.00',
+    duplicate_of: {
+      submission_id: 's0',
+      display_name: 'Sakib',
+      amount: '1200.00',
+      status: 'approved',
+      decided_at: '2026-10-12T05:00:00Z',
+    },
+  }
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/approval') ? json(200, { ...dup, status: 'approved' }) : json(200, dup),
+  )
+  show('/verify/s1')
+  await userEvent.click(await screen.findByRole('button', { name: 'Approve anyway ৳1,200' }))
+  let ask = await screen.findByRole('dialog', { name: 'Approve a reused TrxID?' })
+  expect(within(ask).getByText(/BJK400Q1IL was used before for Sakib/)).toBeInTheDocument()
+  await userEvent.click(within(ask).getByRole('button', { name: 'Go back' }))
+  expect(posted('/approval')).toBeUndefined()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Approve anyway ৳1,200' }))
+  ask = await screen.findByRole('dialog', { name: 'Approve a reused TrxID?' })
+  await userEvent.click(within(ask).getByRole('button', { name: 'Approve anyway ৳1,200' }))
+  await waitFor(() =>
+    expect(posted('/approval')).toEqual({
+      received_amount: '1200.00',
+      note: null,
+      correcting: false,
+    }),
+  )
+})
+
+it('rejects with quick reasons and a note, both optional, behind a red named button', async () => {
+  const matches = {
+    ...base,
+    children: [base.children[0]],
+    comparison: 'matches',
+    owed_together: '1200.00',
+    total_amount: '1200.00',
+    difference: '0.00',
+  }
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/rejection') ? json(200, { ...matches, status: 'rejected' }) : json(200, matches),
+  )
+  show('/verify/s1?act=reject')
+  const dialog = await screen.findByRole('dialog', { name: 'Reject this payment?' })
+  const reject = within(dialog).getByRole('button', { name: 'Reject payment' })
+  expect(reject).toHaveClass('btn-destructive')
+  expect(within(dialog).getByRole('button', { name: 'Go back' })).toBeInTheDocument()
+  const reason = within(dialog).getByRole('button', { name: 'Not in my statement' })
+  await userEvent.click(reason)
+  expect(reason).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.type(within(dialog).getByLabelText('Note to them (optional)'), 'Please check')
+  await userEvent.click(reject)
+  await waitFor(() =>
+    expect(posted('/rejection')).toEqual({
+      note: 'Not in my statement. Please check',
+      correcting: false,
+    }),
+  )
+  expect(await screen.findByText("Rejected Tasnim's ৳1,200")).toBeInTheDocument()
+})
+
+it('rejects with no reason at all', async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/rejection') ? json(200, { ...base, status: 'rejected' }) : json(200, base),
+  )
+  show('/verify/s1')
+  await userEvent.click(await screen.findByRole('button', { name: 'Reject…' }))
+  const dialog = await screen.findByRole('dialog')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Reject payment' }))
+  await waitFor(() => expect(posted('/rejection')).toEqual({ note: null, correcting: false }))
 })
 
 it('measures the payment against the exam fee the teacher picks, then approves it there', async () => {
@@ -252,7 +343,7 @@ it('measures the payment against the exam fee the teacher picks, then approves i
     await screen.findByText(/applying this to Half-yearly exam fee instead of Monthly fee/),
   ).toBeInTheDocument()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve ৳500' }))
   await waitFor(() =>
     expect(posted('/approval')).toMatchObject({
       received_amount: '500.00',

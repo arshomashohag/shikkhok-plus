@@ -179,7 +179,13 @@ private fun Filters(
         )
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(entries, key = { it.first }) { (filter, label) ->
-            FilterPill(label, state.filter == filter, { actions.onFilter(filter) }, TAG_BATCH_MONTH_FILTER)
+            FilterPill(
+                label,
+                state.filter == filter,
+                { actions.onFilter(filter) },
+                TAG_BATCH_MONTH_FILTER,
+                singleChoice = true,
+            )
         }
     }
 }

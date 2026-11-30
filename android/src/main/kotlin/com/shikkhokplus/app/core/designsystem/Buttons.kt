@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -23,36 +22,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * The design's buttons (Components.dc.html, "Buttons").
+ * The design's buttons (DS-Components v2, "Buttons").
  *
- * **One place for heights, pills and disabled colours**, because every
- * screen used raw M3 buttons: 40dp tall with 14sp text, where the design
- * draws a 56dp pill at 16sp for the main action and a 48dp pill for the
- * rest (drawn at 15sp, set on the scale's 14sp label step — see
- * `ButtonText`), and greys a disabled button to `#E4E8EE` with `#6E7682`
- * text rather than M3's translucent onSurface.
+ * **One place for heights, shape and disabled colours.** v2 draws every
+ * button with an 8dp radius (not a pill) and 15/600 text, and greys a
+ * disabled button to the high container with outline-coloured text
+ * rather than M3's translucent onSurface.
+ *
+ * **Heights stay at Android's touch floor.** The web draws 44 default
+ * and 52 large; Android keeps 48 for every button and 56 for the main
+ * action, because 48dp is the platform's minimum touch target and the
+ * main action is the one a near-miss costs most.
  */
 
-/** The main action's text: 16/26 SemiBold. */
+/** The main action's text: the heading-3 size at 600 (16/26). */
 private val LargeButtonText: TextStyle
-    @Composable get() =
-        // A guardian's main action is set on the reading step (G1, 18/30),
-        // a teacher's on the body step.
-        (if (LocalTouchScale.current.large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium)
-            .copy(fontWeight = FontWeight.SemiBold)
+    @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
 
-/**
- * A secondary action's text: the label step, 14/22 SemiBold.
- *
- * The board drew 15/24, which sits between two steps of the type scale
- * and under its Bangla line-height ratio. The scale's own table gives
- * buttons the label step, so that is what a secondary pill uses.
- */
+/** A secondary action's text: the body step at 600, 15/24. */
 private val ButtonText: TextStyle
     @Composable get() = MaterialTheme.typography.labelLarge
 
-/** Side padding inside a pill. */
-private val PillPadding = PaddingValues(horizontal = 20.dp)
+/** Side padding inside a button: 18, as the web's `.btn`. */
+private val PillPadding = PaddingValues(horizontal = 18.dp)
 
 /**
  * The screen's main action: a 56dp filled pill.
@@ -77,7 +69,7 @@ fun PrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = CircleShape,
+        shape = MaterialTheme.shapes.small,
         contentPadding = PillPadding,
         colors =
             ButtonDefaults.buttonColors(
@@ -109,7 +101,7 @@ fun SecondaryButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = CircleShape,
+        shape = MaterialTheme.shapes.small,
         contentPadding = PillPadding,
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
@@ -138,7 +130,7 @@ fun TonalButton(
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
-        shape = CircleShape,
+        shape = MaterialTheme.shapes.small,
         contentPadding = PillPadding,
         colors =
             ButtonDefaults.filledTonalButtonColors(
@@ -174,7 +166,7 @@ fun DestructiveButton(
         Button(
             onClick = onClick,
             enabled = enabled,
-            shape = CircleShape,
+            shape = MaterialTheme.shapes.small,
             contentPadding = PillPadding,
             colors =
                 ButtonDefaults.buttonColors(
@@ -191,7 +183,7 @@ fun DestructiveButton(
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,
-            shape = CircleShape,
+            shape = MaterialTheme.shapes.small,
             contentPadding = PillPadding,
             border = BorderStroke(1.5.dp, error),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = error),

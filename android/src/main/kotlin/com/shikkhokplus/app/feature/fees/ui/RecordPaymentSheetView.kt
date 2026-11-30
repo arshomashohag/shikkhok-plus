@@ -1,5 +1,8 @@
 package com.shikkhokplus.app.feature.fees.ui
 
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.ShikkhokBottomSheet
+import com.shikkhokplus.app.core.format.dhakaTodayIso
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,9 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -22,8 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
-import com.shikkhokplus.app.core.designsystem.Banner
-import com.shikkhokplus.app.core.designsystem.BannerTone
 import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.TextAction
@@ -54,6 +53,9 @@ const val TAG_RECORD_NOTE: String = "record_note"
 /** The record sheet's confirm button. */
 const val TAG_RECORD_CONFIRM: String = "record_confirm"
 
+/** The record sheet's "Date received". */
+const val TAG_RECORD_DATE: String = "record_date"
+
 /** The line saying how the typed amount compares with what is owed. */
 const val TAG_RECORD_LINE: String = "record_line"
 
@@ -67,6 +69,8 @@ const val TAG_RECORD_LINE: String = "record_line"
  * @property onDisposition `carried` or `waived`
  * @property onConfirm Send the record
  * @property onDismiss Close without recording
+ * @property onDate The day received, `yyyy-MM-dd`, or null where the
+ *   sheet offers no date
  */
 class RecordActions(
     val onType: (String) -> Unit,
@@ -76,6 +80,7 @@ class RecordActions(
     val onDisposition: (String) -> Unit,
     val onConfirm: () -> Unit,
     val onDismiss: () -> Unit,
+    val onDate: ((String) -> Unit)? = null,
 )
 
 /**
@@ -88,19 +93,20 @@ class RecordActions(
  *
  * @param sheet The sheet's state
  * @param actions What the sheet can do
+ * @param months The seat's unpaid months, with their years, as the
+ *   server's statuses report them, or null
+ * @param today Today in Dhaka, the latest day "Date received" offers
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecordPaymentSheetView(
     sheet: RecordSheet,
     actions: RecordActions,
+    months: String? = null,
+    today: String = dhakaTodayIso(),
 ) {
     val received = sheet.received
-    ModalBottomSheet(
-        onDismissRequest = actions.onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
+    ShikkhokBottomSheet(onDismissRequest = { if (!sheet.busy) actions.onDismiss() }) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -114,9 +120,7 @@ fun RecordPaymentSheetView(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            sheet.errorKey?.let {
-                Banner(title = stringResource(MessageKeys.resolve(it)), tone = BannerTone.ERROR)
-            }
+            sheet.errorKey?.let { InlineErrorBanner(title = stringResource(MessageKeys.resolve(it))) }
             ShikkhokTextField(
                 value = sheet.typed,
                 onValueChange = actions.onType,
@@ -128,7 +132,22 @@ fun RecordPaymentSheetView(
             )
             ComparisonLine(sheet.side)
             if (sheet.needsDisposition) {
-                CarryOrWaive(selected = sheet.disposition, shortfall = null, onChoose = actions.onDisposition)
+                CarryOrWaive(
+                    selected = sheet.disposition,
+                    shortfall = null,
+                    onChoose = actions.onDisposition,
+                    months = months,
+                )
+            }
+            actions.onDate?.let { onDate ->
+                MoneyDateField(
+                    label = stringResource(R.string.money_date_received),
+                    iso = sheet.paidOn ?: today,
+                    latest = today,
+                    onPick = onDate,
+                    help = stringResource(R.string.money_date_received_help),
+                    buttonModifier = Modifier.testTag(TAG_RECORD_DATE),
+                )
             }
             Text(stringResource(R.string.fees_record_channel), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,7 +188,12 @@ fun RecordPaymentSheetView(
                 enabled = sheet.canConfirm,
                 modifier = Modifier.fillMaxWidth().testTag(TAG_RECORD_CONFIRM),
             )
-            TextAction(stringResource(R.string.action_cancel), actions.onDismiss, Modifier.fillMaxWidth())
+            TextAction(
+                stringResource(R.string.action_go_back),
+                actions.onDismiss,
+                Modifier.fillMaxWidth(),
+                enabled = !sheet.busy,
+            )
         }
     }
 }
