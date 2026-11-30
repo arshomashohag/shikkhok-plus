@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shikkhokplus.app.core.network.PaymentApprovalBodyDto
 import com.shikkhokplus.app.core.network.PaymentReviewDto
+import com.shikkhokplus.app.core.model.Money
 import com.shikkhokplus.app.feature.auth.AuthResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,19 @@ class PaymentReviewViewModel(
     val sheet: StateFlow<ApprovalSheet?> = _sheet.asStateFlow()
 
     private var submissionId: String = ""
+
+    private val _result = MutableStateFlow<DecisionResult?>(null)
+
+    /**
+     * The decision that just landed, for the result toast with its
+     * "Change decision…", or null.
+     */
+    val result: StateFlow<DecisionResult?> = _result.asStateFlow()
+
+    /** The toast has been shown. */
+    fun acknowledgeResult() {
+        _result.value = null
+    }
 
     /**
      * Load a payment, unless it is this payment and already loaded.
@@ -240,22 +254,29 @@ class PaymentReviewViewModel(
      */
     private fun send(body: PaymentApprovalBodyDto) {
         val loaded = decidable() ?: return
-        write(loaded) { repository.approve(submissionId, body) }
+        write(loaded, body.receivedAmount) { repository.approve(submissionId, body) }
     }
 
     /**
      * Send a decision, then show the payment as the server now has it.
      *
      * @param loaded The state the decision is made from
+     * @param approved The amount approved, or null for a rejection
      * @param call The decision
      */
-    private fun write(loaded: ReviewUiState.Loaded, call: suspend () -> AuthResult<PaymentReviewDto>) {
+    private fun write(
+        loaded: ReviewUiState.Loaded,
+        approved: Money? = null,
+        call: suspend () -> AuthResult<PaymentReviewDto>,
+    ) {
         _state.value = loaded.copy(busy = true, errorKey = null)
         viewModelScope.launch {
             when (val result = call()) {
                 is AuthResult.Ok -> {
                     _sheet.value = null
-                    _state.value = VerifyStateMapper.afterDetail(result.value)
+                    val decided = VerifyStateMapper.afterDetail(result.value)
+                    _state.value = decided
+                    _result.value = (decided as? ReviewUiState.Loaded)?.card?.let { DecisionResult(it, approved) }
                 }
                 is AuthResult.Refused -> refused(loaded, result)
                 AuthResult.TransportFailure ->

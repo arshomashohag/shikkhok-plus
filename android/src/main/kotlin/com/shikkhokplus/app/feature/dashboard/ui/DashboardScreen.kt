@@ -141,20 +141,33 @@ fun DashboardScreen(
         onBack = actions.onBack,
         modifier = modifier,
     ) {
-        when (state) {
-            DashboardUiState.Loading -> SkeletonList(modifier = Modifier.testTag(TAG_DASHBOARD_LOADING))
-            is DashboardUiState.Failed ->
-                // "Couldn't load the results" (G2), with the server's reason
-                // under it rather than as the heading.
-                ErrorCard(
-                    title = stringResource(R.string.dashboard_load_failed),
-                    body = stringResource(MessageKeys.resolve(state.messageKey)),
-                    modifier = Modifier.testTag(TAG_DASHBOARD_ERROR),
-                    retryLabel = if (state.retryable) stringResource(R.string.dues_retry) else null,
-                    onRetry = if (state.retryable) actions.onRetry else null,
-                )
-            is DashboardUiState.Loaded -> Dashboard(state, actions)
-        }
+        DashboardBody(state, actions)
+    }
+}
+
+/**
+ * The dashboard's content without its own bar: what [DashboardScreen]
+ * draws, and what the teacher's seat screen shows under its Progress tab
+ * (v2), where the seat's header and tabs sit above it.
+ *
+ * @param state What to render
+ * @param actions What the controls do
+ */
+@Composable
+fun DashboardBody(state: DashboardUiState, actions: DashboardActions) {
+    when (state) {
+        DashboardUiState.Loading -> SkeletonList(modifier = Modifier.testTag(TAG_DASHBOARD_LOADING))
+        is DashboardUiState.Failed ->
+            // "Couldn't load the results" (G2), with the server's reason
+            // under it rather than as the heading.
+            ErrorCard(
+                title = stringResource(R.string.dashboard_load_failed),
+                body = stringResource(MessageKeys.resolve(state.messageKey)),
+                modifier = Modifier.testTag(TAG_DASHBOARD_ERROR),
+                retryLabel = if (state.retryable) stringResource(R.string.dues_retry) else null,
+                onRetry = if (state.retryable) actions.onRetry else null,
+            )
+        is DashboardUiState.Loaded -> Dashboard(state, actions)
     }
 }
 

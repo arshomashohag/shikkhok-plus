@@ -1,5 +1,22 @@
 package com.shikkhokplus.app.feature.timetable.ui
 
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import com.shikkhokplus.app.core.designsystem.BadgeTone
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.SecondaryButton
+import com.shikkhokplus.app.core.designsystem.ShikkhokBottomSheet
+import com.shikkhokplus.app.core.designsystem.ShikkhokFilterChip
+import com.shikkhokplus.app.core.designsystem.Spacing
+import com.shikkhokplus.app.core.designsystem.StatusBadge
+import com.shikkhokplus.app.core.format.dayMonthYear
+import com.shikkhokplus.app.feature.timetable.weekFrom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,8 +26,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +48,7 @@ import com.shikkhokplus.app.core.designsystem.asHeading
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.format.dayHeading
 import com.shikkhokplus.app.core.network.TimetableClassDto
+import com.shikkhokplus.app.core.network.RoomDto
 import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.timetable.RoomsUiState
 import com.shikkhokplus.app.feature.timetable.TimetableBody
@@ -99,6 +115,7 @@ fun roomArchiveTag(roomId: String): String = "rooms_archive_$roomId"
  * @property onRooms Opens the rooms
  * @property onRetry Reads again
  * @property onBack Leaves the screen
+ * @property onThisWeek Jumps back to the week that holds today
  */
 data class TimetableActions(
     val onShift: (Int) -> Unit = {},
@@ -111,7 +128,17 @@ data class TimetableActions(
     val onRooms: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onBack: () -> Unit = {},
+    val onThisWeek: () -> Unit = {},
 )
+
+/** The week's label. Not user-visible text. */
+const val TAG_TIMETABLE_WEEK: String = "timetable_week"
+
+/** "This week". Not user-visible text. */
+const val TAG_TIMETABLE_THIS_WEEK: String = "timetable_this_week"
+
+/** A cancelled class's badge. Not user-visible text. */
+const val TAG_TIMETABLE_CANCELLED: String = "timetable_cancelled"
 
 /**
  * The centre's timetable: a week of classes with their teacher and room.
@@ -135,18 +162,7 @@ fun TimetableScreen(
         onBack = actions.onBack,
         actions = { TextAction(stringResource(R.string.rooms_title), actions.onRooms) },
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextAction(
-                text = stringResource(R.string.timetable_prev_week),
-                onClick = { actions.onShift(-1) },
-                modifier = Modifier.testTag(TAG_TIMETABLE_PREVIOUS),
-            )
-            TextAction(
-                text = stringResource(R.string.timetable_next_week),
-                onClick = { actions.onShift(1) },
-                modifier = Modifier.testTag(TAG_TIMETABLE_NEXT),
-            )
-        }
+        WeekBar(state, actions)
         when (val body = state.body) {
             TimetableBody.Loading -> SkeletonList(rows = 5)
             is TimetableBody.Loaded -> body.days.forEach { (day, classes) -> Day(day, classes, actions.onOpen) }
@@ -160,6 +176,47 @@ fun TimetableScreen(
         }
     }
     if (state.change != null) ChangeSheet(state, actions)
+}
+
+/**
+ * The week (v2): its dates with the year, "24 Nov – 30 Nov 2026", the
+ * previous and next weeks, and "This week" whenever another is shown.
+ *
+ * @param state The timetable
+ * @param actions What the controls call
+ */
+@Composable
+private fun WeekBar(state: TimetableUiState, actions: TimetableActions) {
+    val days = weekFrom(state.weekStart)
+    val label = stringResource(R.string.timetable_week_of, dayMonthYear(days.first()), dayMonthYear(days.last()))
+    Text(
+        label,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.fillMaxWidth().asHeading().testTag(TAG_TIMETABLE_WEEK),
+    )
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextAction(
+            text = stringResource(R.string.timetable_prev_week),
+            onClick = { actions.onShift(-1) },
+            modifier = Modifier.testTag(TAG_TIMETABLE_PREVIOUS),
+        )
+        if (!state.isThisWeek) {
+            SecondaryButton(
+                text = stringResource(R.string.timetable_this_week),
+                onClick = actions.onThisWeek,
+                modifier = Modifier.testTag(TAG_TIMETABLE_THIS_WEEK),
+            )
+        }
+        TextAction(
+            text = stringResource(R.string.timetable_next_week),
+            onClick = { actions.onShift(1) },
+            modifier = Modifier.testTag(TAG_TIMETABLE_NEXT),
+        )
+    }
 }
 
 @Composable
@@ -200,14 +257,16 @@ private fun Day(day: String, classes: List<TimetableClassDto>, onOpen: (String) 
                         )
                         when {
                             item.cancelled ->
-                                Text(
+                                StatusBadge(
                                     stringResource(R.string.timetable_cancelled),
-                                    color = MaterialTheme.colorScheme.error,
+                                    BadgeTone.DANGER,
+                                    Modifier.padding(top = 4.dp).testTag(TAG_TIMETABLE_CANCELLED),
                                 )
                             item.overridden ->
-                                Text(
+                                StatusBadge(
                                     stringResource(R.string.timetable_overridden),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    BadgeTone.INFO,
+                                    Modifier.padding(top = 4.dp),
                                 )
                             else -> Unit
                         }
@@ -237,91 +296,101 @@ fun failureText(failure: TimetableFailure): String {
 @Composable
 private fun ChangeSheet(state: TimetableUiState, actions: TimetableActions) {
     val change = state.change ?: return
-    AlertDialog(
-        onDismissRequest = actions.onClose,
-        title = {
-            Text("${Numerals.freeText(change.target.batchName)} · ${change.target.startTime}")
-        },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.timetable_teacher_label), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = change.teacherMemberId == null,
-                        onClick = { actions.onTeacher(null) },
-                        label = { Text(stringResource(R.string.timetable_none_option)) },
-                        modifier = Modifier.testTag(teacherChoiceTag("none")),
-                    )
-                    state.teachers.forEach { member ->
-                        FilterChip(
-                            selected = change.teacherMemberId == member.memberId,
-                            onClick = { actions.onTeacher(member.memberId) },
-                            label = { Text(Numerals.freeText(member.displayName)) },
-                            modifier = Modifier.testTag(teacherChoiceTag(member.memberId)),
-                        )
-                    }
-                }
-                Text(stringResource(R.string.timetable_room_label), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = change.roomId == null,
-                        onClick = { actions.onRoom(null) },
-                        label = { Text(stringResource(R.string.timetable_none_option)) },
-                    )
-                    state.rooms.forEach { room ->
-                        FilterChip(
-                            selected = change.roomId == room.roomId,
-                            onClick = { actions.onRoom(room.roomId) },
-                            label = { Text(Numerals.freeText(room.name)) },
-                        )
-                    }
-                }
-                Text(
-                    stringResource(R.string.timetable_this_class_only),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val title = "${Numerals.freeText(change.target.batchName)} · ${change.target.startTime}"
+    ShikkhokBottomSheet(onDismissRequest = { if (!state.saving) actions.onClose() }) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .semantics { paneTitle = title }
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.screen)
+                .padding(bottom = Spacing.section),
+            verticalArrangement = Arrangement.spacedBy(Spacing.tight),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
+            Text(dayMonthYear(change.target.date), style = MaterialTheme.typography.bodyMedium)
+            state.failure?.let {
+                InlineErrorBanner(title = failureText(it), modifier = Modifier.testTag(TAG_TIMETABLE_FAILURE))
+            }
+            Text(stringResource(R.string.timetable_teacher_label), style = MaterialTheme.typography.labelLarge)
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShikkhokFilterChip(
+                    label = stringResource(R.string.timetable_none_option),
+                    selected = change.teacherMemberId == null,
+                    onClick = { actions.onTeacher(null) },
+                    singleChoice = true,
+                    modifier = Modifier.testTag(teacherChoiceTag("none")),
                 )
-                if (state.swapCandidates.isNotEmpty()) {
-                    Text(stringResource(R.string.timetable_swap_label), style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = change.swapWith == null,
-                            onClick = { actions.onSwapWith(null) },
-                            label = { Text(stringResource(R.string.timetable_swap_none)) },
-                            modifier = Modifier.testTag(swapChoiceTag("none")),
-                        )
-                        state.swapCandidates.forEach { other ->
-                            FilterChip(
-                                selected = change.swapWith == other.sessionId,
-                                onClick = { actions.onSwapWith(other.sessionId) },
-                                label = { Text("${other.startTime} · ${Numerals.freeText(other.batchName)}") },
-                                modifier = Modifier.testTag(swapChoiceTag(other.sessionId)),
-                            )
-                        }
-                    }
-                }
-                state.failure?.let {
-                    Banner(
-                        title = failureText(it),
-                        tone = BannerTone.ERROR,
-                        modifier = Modifier.testTag(TAG_TIMETABLE_FAILURE),
+                state.teachers.forEach { member ->
+                    ShikkhokFilterChip(
+                        label = Numerals.freeText(member.displayName),
+                        selected = change.teacherMemberId == member.memberId,
+                        onClick = { actions.onTeacher(member.memberId) },
+                        singleChoice = true,
+                        modifier = Modifier.testTag(teacherChoiceTag(member.memberId)),
                     )
                 }
             }
-        },
-        confirmButton = {
-            TextAction(
+            Text(stringResource(R.string.timetable_room_label), style = MaterialTheme.typography.labelLarge)
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShikkhokFilterChip(
+                    label = stringResource(R.string.timetable_none_option),
+                    selected = change.roomId == null,
+                    onClick = { actions.onRoom(null) },
+                    singleChoice = true,
+                )
+                state.rooms.forEach { room ->
+                    ShikkhokFilterChip(
+                        label = Numerals.freeText(room.name),
+                        selected = change.roomId == room.roomId,
+                        onClick = { actions.onRoom(room.roomId) },
+                        singleChoice = true,
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.timetable_this_class_only),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (state.swapCandidates.isNotEmpty()) {
+                Text(stringResource(R.string.timetable_swap_label), style = MaterialTheme.typography.labelLarge)
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShikkhokFilterChip(
+                        label = stringResource(R.string.timetable_swap_none),
+                        selected = change.swapWith == null,
+                        onClick = { actions.onSwapWith(null) },
+                        singleChoice = true,
+                        modifier = Modifier.testTag(swapChoiceTag("none")),
+                    )
+                    state.swapCandidates.forEach { other ->
+                        ShikkhokFilterChip(
+                            label = "${other.startTime} · ${Numerals.freeText(other.batchName)}",
+                            selected = change.swapWith == other.sessionId,
+                            onClick = { actions.onSwapWith(other.sessionId) },
+                            singleChoice = true,
+                            modifier = Modifier.testTag(swapChoiceTag(other.sessionId)),
+                        )
+                    }
+                }
+            }
+            PrimaryButton(
                 text =
                     stringResource(
-                        if (change.swapWith != null) R.string.timetable_swap_submit else R.string.staff_save,
+                        if (change.swapWith != null) R.string.timetable_swap_submit else R.string.timetable_save_change,
                     ),
                 onClick = actions.onSave,
                 enabled = !state.saving,
-                modifier = Modifier.testTag(TAG_TIMETABLE_SAVE),
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.tight).testTag(TAG_TIMETABLE_SAVE),
             )
-        },
-        dismissButton = { TextAction(stringResource(R.string.action_cancel), actions.onClose) },
-    )
+            TextAction(
+                stringResource(R.string.action_go_back),
+                actions.onClose,
+                Modifier.fillMaxWidth(),
+                enabled = !state.saving,
+            )
+        }
+    }
 }
 
 /**
@@ -353,6 +422,19 @@ fun RoomsScreen(
     actions: RoomsActions,
     modifier: Modifier = Modifier,
 ) {
+    var stopping by remember { mutableStateOf<RoomDto?>(null) }
+    stopping?.let { room ->
+        ConfirmationSheet(
+            title = stringResource(R.string.rooms_archive_title, Numerals.freeText(room.name)),
+            consequence = stringResource(R.string.rooms_archive_body),
+            confirmLabel = stringResource(R.string.rooms_archive),
+            onConfirm = {
+                stopping = null
+                actions.onArchive(room.roomId, true)
+            },
+            onDismiss = { stopping = null },
+        )
+    }
     ScreenScaffold(title = stringResource(R.string.rooms_title), modifier = modifier, onBack = actions.onBack) {
         state.failureKey?.let { Banner(title = stringResource(MessageKeys.resolve(it)), tone = BannerTone.ERROR) }
         if (state.loading) {
@@ -375,7 +457,9 @@ fun RoomsScreen(
                     }
                     TextAction(
                         text = stringResource(if (room.archived) R.string.rooms_restore else R.string.rooms_archive),
-                        onClick = { actions.onArchive(room.roomId, !room.archived) },
+                        onClick = {
+                            if (room.archived) actions.onArchive(room.roomId, false) else stopping = room
+                        },
                         enabled = !state.saving,
                         modifier = Modifier.testTag(roomArchiveTag(room.roomId)),
                     )

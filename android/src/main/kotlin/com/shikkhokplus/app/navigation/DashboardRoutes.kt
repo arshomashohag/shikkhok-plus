@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.navigation
 
+import com.shikkhokplus.app.feature.fees.ui.SeatTab
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,6 +58,11 @@ internal fun NavGraphBuilder.dashboardRoutes(
                 ?: DashboardReader.STUDENT
         val child = args?.getString(Destination.Dashboard.ARG_CHILD).orEmpty()
         val batch = args?.getString(Destination.Dashboard.ARG_BATCH).orEmpty()
+        // A teacher's progress is the seat screen's Progress tab (v2).
+        if (reader == DashboardReader.TEACHER) {
+            TeacherSeatRoute(seat, child, batch, SeatTab.PROGRESS, client, navController)
+            return@composable
+        }
         val model: DashboardViewModel =
             viewModel(key = "dashboard-${reader.name}-$seat") { DashboardViewModel(HttpDashboardRepository(client)) }
         val state by model.state.collectAsState()

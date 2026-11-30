@@ -1,5 +1,8 @@
 package com.shikkhokplus.app.feature.timetable
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -90,8 +93,9 @@ class TimetableScreensTest {
             )
         }
 
-        compose.onNodeWithTag(teacherChoiceTag("m-2")).performClick()
-        compose.onNodeWithTag(swapChoiceTag("c-2")).performScrollTo().performClick()
+        // The change is a bottom sheet now (v2), its choices 48dp chips.
+        compose.onNodeWithTag(teacherChoiceTag("m-2")).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag(swapChoiceTag("c-2")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag(TAG_TIMETABLE_FAILURE).performScrollTo().assertIsDisplayed()
 
         assertEquals(listOf<String?>("m-2"), chosen)
@@ -112,9 +116,12 @@ class TimetableScreensTest {
             )
         }
 
+        // Stopping a room asks first (v2); resuming one does not.
         compose.onNodeWithTag(roomArchiveTag("r-1")).performClick()
+        compose.onNodeWithTag(TAG_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag(roomArchiveTag("r-2")).performClick()
 
         assertEquals(listOf("r-1" to true, "r-2" to false), archived)
     }
 }
+

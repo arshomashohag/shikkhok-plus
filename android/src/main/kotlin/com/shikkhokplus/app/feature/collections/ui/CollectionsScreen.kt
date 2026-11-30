@@ -1,8 +1,9 @@
 package com.shikkhokplus.app.feature.collections.ui
 
+import com.shikkhokplus.app.core.designsystem.ShikkhokFilterChip
+import com.shikkhokplus.app.core.format.monthYear
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -171,7 +171,7 @@ private fun Report(
         Chart(state.months, state.headlinePeriod, actions.onSelectMonth)
         state.headlinePeriod?.let { period ->
             Text(
-                stringResource(R.string.collections_by_batch, monthName(period, short = false)),
+                stringResource(R.string.collections_by_batch, monthYear(period)),
                 style = MaterialTheme.typography.titleSmall,
             )
             state.batchRows.forEach { row ->
@@ -210,7 +210,7 @@ private fun Tiles(state: CollectionsUiState.Loaded) {
         ShikkhokCard(Modifier.weight(1f).testTag(TAG_COLLECTIONS_COLLECTED)) {
             state.headlinePeriod?.let {
                 Text(
-                    stringResource(R.string.collections_collected_in, monthName(it)),
+                    stringResource(R.string.collections_collected_in, monthYear(it)),
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
@@ -260,7 +260,7 @@ private fun Chart(
         }
         inProgress?.let {
             Text(
-                "* " + stringResource(R.string.collections_in_progress_note, monthName(it.period, short = false)),
+                "* " + stringResource(R.string.collections_in_progress_note, monthYear(it.period)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -373,12 +373,14 @@ private fun FailedBatchRow(
 }
 
 /**
- * A 32dp filter chip: tonal with a tick when on, outlined when off.
+ * A filter chip: the shared 48dp control with a real role and its
+ * selected state (v2, audit P8: these were 32dp pills with no role).
  *
  * @param text Its label
  * @param on Whether it is on
  * @param onClick Called when tapped
  * @param tag Its test identifier
+ * @param singleChoice Whether the row is one choice (radio) rather than toggles
  */
 @Composable
 fun FilterPill(
@@ -386,26 +388,13 @@ fun FilterPill(
     on: Boolean,
     onClick: () -> Unit,
     tag: String,
+    singleChoice: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(8.dp)
-    Surface(
-        shape = shape,
-        color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-        contentColor =
-            if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            Modifier
-                .heightIn(min = 32.dp)
-                .then(if (on) Modifier else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape))
-                .clickable(onClick = onClick)
-                .testTag(tag),
-    ) {
-        Text(
-            (if (on) "✓ " else "") + text,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-    }
+    ShikkhokFilterChip(
+        label = text,
+        selected = on,
+        onClick = onClick,
+        singleChoice = singleChoice,
+        modifier = Modifier.testTag(tag),
+    )
 }

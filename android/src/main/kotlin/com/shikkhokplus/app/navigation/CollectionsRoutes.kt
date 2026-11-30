@@ -51,7 +51,10 @@ internal fun NavGraphBuilder.collectionsRoutes(
                         },
                         onBack = null,
                     ),
-                header = { MoneySegments(navController, Destination.Collections.route) },
+                header = {
+                    MoneySegments(navController, Destination.Collections.route)
+                    MoneyTools(navController)
+                },
             )
         }
     }

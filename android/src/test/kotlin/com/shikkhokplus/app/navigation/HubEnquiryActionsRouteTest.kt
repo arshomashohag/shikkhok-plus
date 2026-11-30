@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.navigation
 
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
 import android.content.Intent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,8 @@ class HubEnquiryActionsRouteTest : HubEnquiryRouteHarness() {
         request()
 
         compose.onNodeWithTag(enquiryActionTag(EnquiryOutcome.NOT_NOW)).performScrollTo().performClick()
+        // Each answer asks first, quoting what the family sees (v2).
+        compose.onNodeWithTag(TAG_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
 
         waitForText("Answered: not now")
         assertEquals(listOf("""POST /v1/hub/enquiries/$ENQUIRY/close {"outcome":"not_now"}"""), writes.toList())
@@ -81,6 +84,8 @@ class HubEnquiryActionsRouteTest : HubEnquiryRouteHarness() {
         request()
 
         compose.onNodeWithTag(enquiryActionTag(EnquiryOutcome.CALL_US)).performScrollTo().performClick()
+        // Each answer asks first, quoting what the family sees (v2).
+        compose.onNodeWithTag(TAG_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
 
         waitForText("Asked them to call you")
         assertEquals(listOf("""POST /v1/hub/enquiries/$ENQUIRY/close {"outcome":"call_us"}"""), writes.toList())
@@ -91,6 +96,8 @@ class HubEnquiryActionsRouteTest : HubEnquiryRouteHarness() {
         request(OwnerServer(offered = true, closeFails = true))
 
         compose.onNodeWithTag(enquiryActionTag(EnquiryOutcome.NOT_NOW)).performScrollTo().performClick()
+        // Each answer asks first, quoting what the family sees (v2).
+        compose.onNodeWithTag(TAG_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
         waitForTag(TAG_ENQUIRY_CLOSE_RETRY)
         compose.onNodeWithTag(TAG_ENQUIRY_CLOSE_RETRY).performScrollTo().performClick()
 

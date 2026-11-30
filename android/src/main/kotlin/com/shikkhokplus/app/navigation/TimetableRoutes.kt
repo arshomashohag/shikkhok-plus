@@ -43,6 +43,7 @@ internal fun NavGraphBuilder.timetableRoutes(
                     onSave = model::save,
                     onClose = model::close,
                     onRooms = { navController.navigate(Destination.CentreRooms.route) },
+                    onThisWeek = model::thisWeek,
                     onRetry = model::retry,
                     onBack = { navController.popBackStack() },
                 ),

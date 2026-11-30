@@ -78,7 +78,7 @@ fun MonthBar(
             modifier = Modifier.testTag(TAG_MONTH_PREVIOUS).semantics { contentDescription = previous },
         )
         Text(
-            text = monthName(month, short = false),
+            text = "${monthName(month, short = false)} ${month.take(YEAR_LENGTH)}",
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f).asHeading(),
@@ -148,3 +148,6 @@ private fun MoneyLine(label: String, amount: Money, emphasised: Boolean) {
         Text(text = Numerals.money(amount), style = MaterialTheme.typography.bodyLarge, fontWeight = weight)
     }
 }
+
+/** `YYYY`, the year part of a month. */
+private const val YEAR_LENGTH = 4

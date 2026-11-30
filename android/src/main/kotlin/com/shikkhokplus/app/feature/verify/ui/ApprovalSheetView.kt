@@ -1,5 +1,8 @@
 package com.shikkhokplus.app.feature.verify.ui
 
+import com.shikkhokplus.app.core.format.monthYear
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.ShikkhokBottomSheet
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,12 +13,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -24,14 +24,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
-import com.shikkhokplus.app.core.designsystem.Banner
-import com.shikkhokplus.app.core.designsystem.BannerTone
 import com.shikkhokplus.app.core.designsystem.BodyCompact
 import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.format.Numerals
-import com.shikkhokplus.app.core.format.monthName
 import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.verify.AmountSide
 import com.shikkhokplus.app.feature.verify.ApprovalSheet
@@ -94,7 +91,6 @@ class SheetActions(
  * @param errorKey A failed write's message key, if any
  * @param actions What the sheet can do
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ApprovalSheetView(
     sheet: ApprovalSheet,
@@ -104,11 +100,7 @@ fun ApprovalSheetView(
 ) {
     val card = sheet.card
     val received = sheet.received
-    ModalBottomSheet(
-        onDismissRequest = actions.onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
+    ShikkhokBottomSheet(onDismissRequest = { if (!busy) actions.onDismiss() }) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -138,16 +130,14 @@ fun ApprovalSheetView(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            errorKey?.let {
-                Banner(title = stringResource(MessageKeys.resolve(it)), tone = BannerTone.ERROR)
-            }
+            errorKey?.let { InlineErrorBanner(title = stringResource(MessageKeys.resolve(it))) }
             card.children.forEach { child ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
                         stringResource(
                             R.string.verify_child_line,
                             Numerals.freeText(child.displayName),
-                            monthName(child.period, short = false),
+                            monthYear(child.period),
                         ),
                         style = BodyCompact,
                     )
@@ -164,6 +154,7 @@ fun ApprovalSheetView(
                 label = stringResource(R.string.verify_received_amount),
                 prefix = "৳",
                 error = stringResource(R.string.fee_invalid).takeIf { received == null && sheet.typed.isNotEmpty() },
+                help = stringResource(R.string.verify_received_help, Numerals.money(card.totalAmount)),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 fieldModifier = Modifier.testTag(TAG_SHEET_AMOUNT),
             )
@@ -188,7 +179,12 @@ fun ApprovalSheetView(
                 enabled = sheet.canConfirm && !busy,
                 modifier = Modifier.fillMaxWidth().testTag(TAG_SHEET_CONFIRM),
             )
-            TextAction(stringResource(R.string.action_cancel), actions.onDismiss, Modifier.fillMaxWidth())
+            TextAction(
+                stringResource(R.string.action_go_back),
+                actions.onDismiss,
+                Modifier.fillMaxWidth(),
+                enabled = !busy,
+            )
         }
     }
 }
@@ -239,27 +235,41 @@ private fun Disposition(sheet: ApprovalSheet, actions: SheetActions) {
         selected = sheet.disposition,
         shortfall = sheet.shownDifference?.let(Numerals::money),
         onChoose = actions.onDisposition,
+        months = coveredMonths(sheet.card),
     )
 }
 
 /**
- * Carry forward or waive: the question a short amount must answer
+ * Keep it owed or waive: the question a short amount must answer
  * [BR5.4]. Neither is preselected, because the two have opposite
  * consequences for the family. Shared by the approval sheet and the
  * teacher's "Record payment" sheet, so both ask it in the same words.
  *
+ * **The words are the server's rule** (`app/fees/verification.py`):
+ * keeping it owed writes nothing and leaves each month's shortfall on
+ * that month, settled oldest first by the next payment; waiving forgives
+ * the shortfall in every unpaid month, each on its own month. The amount
+ * is named only when the server has said what it is.
+ *
  * @param selected `carried`, `waived`, or null while unanswered
  * @param shortfall The shortfall in words, when the server has said it
  * @param onChoose Called with `carried` or `waived`
+ * @param months The unpaid months it applies to, with their years, or null
  */
 @Composable
 fun CarryOrWaive(
     selected: String?,
     shortfall: String?,
     onChoose: (String) -> Unit,
+    months: String? = null,
 ) {
+    Text(
+        shortfall?.let { stringResource(R.string.money_still_owed_amount, it) }
+            ?: stringResource(R.string.money_still_owed),
+        style = MaterialTheme.typography.titleSmall,
+    )
     Option(
-        title = stringResource(R.string.verify_carry_forward),
+        title = stringResource(R.string.money_keep_owed),
         body =
             shortfall?.let { stringResource(R.string.verify_carry_forward_amount, it) }
                 ?: stringResource(R.string.verify_carry_forward_body),
@@ -268,8 +278,15 @@ fun CarryOrWaive(
         modifier = Modifier.testTag(TAG_SHEET_CARRY),
     )
     Option(
-        title = stringResource(R.string.verify_waive),
-        body = stringResource(R.string.verify_waive_body),
+        title =
+            when {
+                shortfall != null && months != null ->
+                    stringResource(R.string.money_waive_amount_months, shortfall, months)
+                shortfall != null -> stringResource(R.string.money_waive_amount, shortfall)
+                months != null -> stringResource(R.string.money_waive_months, months)
+                else -> stringResource(R.string.money_waive)
+            },
+        body = stringResource(R.string.money_waive_body),
         selected = selected == WAIVED,
         onSelect = { onChoose(WAIVED) },
         modifier = Modifier.testTag(TAG_SHEET_WAIVE),

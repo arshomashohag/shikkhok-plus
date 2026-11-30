@@ -219,6 +219,13 @@ class WriteContractTest {
                     ),
                 )
             },
+            // v2 "Date received": a day other than today is sent as paid_on.
+            Write("post", "/v1/enrollments/{enrollment_id}/payments") {
+                HttpFeesRepository(it).recordPayment(
+                    ID,
+                    RecordPaymentBodyDto(amount = Money.of("1500.00"), clientMutationId = ID, paidOn = "2026-11-20"),
+                )
+            },
             Write("delete", "/v1/me") { HttpProfileRepository(it).deleteAccount() },
             Write("post", "/v1/invitations/{enrollment_id}/accept") {
                 HttpInvitationsRepository(it).accept(ID)

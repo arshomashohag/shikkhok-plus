@@ -1,5 +1,7 @@
 package com.shikkhokplus.app.feature.staff
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -46,10 +48,11 @@ class StaffScreensTest {
 
         compose.onAllNodesWithText("Teacher · ৳8,000 a month")[0].assertIsDisplayed()
         compose.onNodeWithText("Invited to the app").assertIsDisplayed()
-        compose.onNodeWithText("Left on 31 Oct").assertIsDisplayed()
+        // Dates carry their year (v2).
+        compose.onNodeWithText("Left on 31 Oct 2026").assertIsDisplayed()
         compose.onNodeWithTag(staffLeaveTag("s-2")).assertDoesNotExist()
         compose.onNodeWithTag(staffLeaveTag("s-1")).performScrollTo().performClick()
-        compose.onNodeWithTag(TAG_STAFF_LEAVE_CONFIRM).performClick()
+        compose.onNodeWithTag(TAG_STAFF_LEAVE_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf("s-1"), left)
     }
@@ -82,7 +85,8 @@ class StaffScreensTest {
             )
         }
 
-        compose.onNodeWithTag(TAG_STAFF_SAVE).performScrollTo().assertIsNotEnabled()
+        // The save is docked (v2).
+        compose.onNodeWithTag(TAG_STAFF_SAVE).assertIsNotEnabled()
     }
 
     @Test

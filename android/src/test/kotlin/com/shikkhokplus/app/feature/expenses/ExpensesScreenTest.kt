@@ -1,5 +1,7 @@
 package com.shikkhokplus.app.feature.expenses
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -88,7 +90,7 @@ class ExpensesScreenTest {
 
         compose.onNodeWithTag(expenseVoidTag("x1")).performScrollTo().performClick()
         compose.onNodeWithTag(TAG_EXPENSES_VOID_REASON).performTextInput("Duplicate")
-        compose.onNodeWithTag(TAG_EXPENSES_VOID_CONFIRM).performClick()
+        compose.onNodeWithTag(TAG_EXPENSES_VOID_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf("x1" to "Duplicate"), voids)
     }
@@ -118,7 +120,8 @@ class ExpensesScreenTest {
                 actions = RecordExpenseActions(onSave = { saves++ }),
             )
         }
-        compose.onNodeWithTag(TAG_EXPENSE_SAVE).performScrollTo().assertIsNotEnabled()
+        // The save is docked (v2), so it is on screen without scrolling.
+        compose.onNodeWithTag(TAG_EXPENSE_SAVE).assertIsNotEnabled()
         assertEquals(0, saves)
     }
 
@@ -131,7 +134,7 @@ class ExpensesScreenTest {
                 actions = RecordExpenseActions(onSave = { saves++ }),
             )
         }
-        compose.onNodeWithTag(TAG_EXPENSE_SAVE).performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag(TAG_EXPENSE_SAVE).assertIsEnabled().performClick()
         assertEquals(1, saves)
     }
 

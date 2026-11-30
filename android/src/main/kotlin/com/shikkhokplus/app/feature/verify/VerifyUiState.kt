@@ -141,7 +141,56 @@ data class ReviewCard(
 
     /** The first child's period, which names the month on a row. */
     val period: String get() = children.firstOrNull()?.period.orEmpty()
+
+    /** Every period the payment covers, once each, oldest first (`YYYY-MM`). */
+    val periods: List<String> get() = children.map { it.period.take(PERIOD_LENGTH) }.distinct().sorted()
+
+    /**
+     * What the filled button does, read from the server's flags alone:
+     * a reused transaction ID leads with rejecting it, a match with
+     * approving it as reported, anything else with the approval sheet.
+     */
+    val primaryAction: PrimaryAction
+        get() =
+            when {
+                duplicate != null -> PrimaryAction.REJECT_DUPLICATE
+                comparison == Comparison.MATCHES -> PrimaryAction.APPROVE
+                comparison == Comparison.SHORT -> PrimaryAction.APPROVE_PART
+                else -> PrimaryAction.APPROVE_OVER
+            }
 }
+
+/** `YYYY-MM`, the month part of a period. */
+private const val PERIOD_LENGTH = 7
+
+/**
+ * What a payment's filled button does (v2), following the server's
+ * `comparison` and `duplicate_of` as sent. Nothing is compared here.
+ */
+enum class PrimaryAction {
+    /** The transaction ID was used before: "Reject as duplicate…", in red. */
+    REJECT_DUPLICATE,
+
+    /** It matches what is owed: "Approve ৳1,200", as reported. */
+    APPROVE,
+
+    /** It is short: "Approve part ৳800…", which opens the approval sheet. */
+    APPROVE_PART,
+
+    /** It is over: "Approve ৳1,500…", which opens the approval sheet. */
+    APPROVE_OVER,
+}
+
+/**
+ * A decision that has just landed, for the result toast: "Approved
+ * ৳1,200 for Rafsan · Oct 2026", with "Change decision…" beside it.
+ *
+ * @property card The payment as the server now has it
+ * @property approved The amount the teacher approved, as sent: the
+ *   typed amount from the approval sheet, or the reported amount when
+ *   approved as reported; null for a rejection
+ */
+data class DecisionResult(val card: ReviewCard, val approved: Money? = null)
 
 /**
  * A decision from the last day.
@@ -170,11 +219,19 @@ sealed interface VerifyUiState {
      *
      * @property pending The waiting payments, oldest first
      * @property recent The last day's decisions
+     * @property staleKey Why the last refresh failed, as a message key,
+     *   while these cards are the last ones read; null when fresh. A
+     *   stale queue holds its Approve buttons back, because a decision
+     *   must never be made against figures that may have changed.
      */
     data class Waiting(
         val pending: List<ReviewCard>,
         val recent: List<RecentRow>,
-    ) : VerifyUiState
+        val staleKey: String? = null,
+    ) : VerifyUiState {
+        /** Whether these cards are the last ones read rather than fresh ones. */
+        val stale: Boolean get() = staleKey != null
+    }
 
     /**
      * Nothing waits.

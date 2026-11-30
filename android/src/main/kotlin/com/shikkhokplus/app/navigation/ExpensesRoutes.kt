@@ -21,8 +21,7 @@ import io.ktor.client.HttpClient
 
 /**
  * The owner's spending: the expense list, recording an expense, and the
- * monthly summary. Each screen opens the other from its top bar, so the
- * two replace each other rather than stacking.
+ * monthly summary. Each screen opens the other from its top bar.
  *
  * @param client The authenticated HTTP client
  * @param navController The controller to navigate with
@@ -44,11 +43,7 @@ internal fun NavGraphBuilder.expensesRoutes(
                     onRecord = { navController.navigate(Destination.RecordExpense.route) },
                     onVoid = model::void,
                     onRetry = model::retry,
-                    onOpenSummary = {
-                        navController.navigate(Destination.MoneySummary.route) {
-                            popUpTo(Destination.Expenses.route) { inclusive = true }
-                        }
-                    },
+                    onOpenSummary = { navController.openSibling(Destination.MoneySummary.route) },
                     onBack = { navController.popBackStack() },
                 ),
         )
@@ -84,13 +79,21 @@ internal fun NavGraphBuilder.expensesRoutes(
                 SummaryActions(
                     onShift = model::shift,
                     onRetry = model::retry,
-                    onOpenExpenses = {
-                        navController.navigate(Destination.Expenses.route) {
-                            popUpTo(Destination.MoneySummary.route) { inclusive = true }
-                        }
-                    },
+                    onOpenExpenses = { navController.openSibling(Destination.Expenses.route) },
                     onBack = { navController.popBackStack() },
                 ),
         )
     }
+}
+
+/**
+ * Open Expenses from Summary or Summary from Expenses (v2): back to it
+ * when it is already under this screen, else pushed, so Back always
+ * returns to the screen the teacher came from (audit: the two used to
+ * replace each other in the back stack, which made Back surprising).
+ *
+ * @param route The sibling's route
+ */
+private fun NavHostController.openSibling(route: String) {
+    if (!popBackStack(route, inclusive = false)) navigate(route)
 }

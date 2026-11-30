@@ -1,14 +1,18 @@
 package com.shikkhokplus.app.feature.centres.ui
 
+import androidx.compose.ui.semantics.semantics
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.DestructiveButton
+import com.shikkhokplus.app.core.designsystem.DockedActionBar
+import com.shikkhokplus.app.core.designsystem.FilterChipRow
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.ShikkhokFilterChip
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +33,6 @@ import com.shikkhokplus.app.core.designsystem.EmptyState
 import com.shikkhokplus.app.core.designsystem.ErrorCard
 import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.ScreenScaffold
-import com.shikkhokplus.app.core.designsystem.SecondaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokCard
 import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.SkeletonList
@@ -62,8 +65,8 @@ const val TAG_INVITE_PHONE: String = "centre_invite_phone"
 /** The invite form's email field [FR6.4]. */
 const val TAG_INVITE_EMAIL: String = "centre_invite_email"
 
-/** The confirm button of the remove dialog. */
-const val TAG_MEMBER_REMOVE_CONFIRM: String = "centre_member_remove_confirm"
+/** The confirm button of the remove confirmation: the shared verb. */
+const val TAG_MEMBER_REMOVE_CONFIRM: String = TAG_CONFIRM
 
 /** The centres' offers section. */
 const val TAG_OFFERS: String = "centre_offers"
@@ -121,7 +124,21 @@ fun OpenCentreScreen(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ScreenScaffold(title = stringResource(R.string.centre_open_title), modifier = modifier, onBack = onCancel) {
+    ScreenScaffold(
+        title = stringResource(R.string.centre_open_title),
+        modifier = modifier,
+        onBack = onCancel,
+        bottomBar = {
+            DockedActionBar {
+                PrimaryButton(
+                    text = stringResource(R.string.centre_open_submit),
+                    onClick = onOpen,
+                    enabled = state.canOpen,
+                    modifier = Modifier.weight(1f).testTag(TAG_CENTRE_OPEN),
+                )
+            }
+        },
+    ) {
         Text(
             stringResource(R.string.centre_open_sub),
             style = MaterialTheme.typography.bodyMedium,
@@ -138,18 +155,45 @@ fun OpenCentreScreen(
             onValueChange = onManagerName,
             label = stringResource(R.string.centre_manager_name_label),
         )
-        state.failureKey?.let { Banner(title = stringResource(MessageKeys.resolve(it)), tone = BannerTone.ERROR) }
-        PrimaryButton(
-            text = stringResource(R.string.centre_open_submit),
-            onClick = onOpen,
-            enabled = state.canOpen,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_CENTRE_OPEN),
-        )
-        SecondaryButton(
-            text = stringResource(R.string.action_cancel),
-            onClick = onCancel,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        state.failureKey?.let {
+            InlineErrorBanner(
+                title = stringResource(MessageKeys.resolve(it)),
+                onRetry = onOpen.takeIf { state.canOpen },
+            )
+        }
+        OpenCentreChanges()
+    }
+}
+
+/**
+ * What opening a centre changes (v2), so the teacher knows before they
+ * tap: a second workspace, staff and members, payroll, rooms and
+ * timetable, and becoming its manager.
+ */
+@Composable
+private fun OpenCentreChanges() {
+    Text(
+        stringResource(R.string.centre_open_changes),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.asHeading(),
+    )
+    ShikkhokCard {
+        listOf(
+            R.string.centre_open_workspace to R.string.centre_open_workspace_body,
+            R.string.centre_open_people to R.string.centre_open_people_body,
+            R.string.centre_open_payroll to R.string.centre_open_payroll_body,
+            R.string.centre_open_timetable to R.string.centre_open_timetable_body,
+        ).forEach { (title, body) ->
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Text(stringResource(R.string.centre_open_manager), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -185,7 +229,6 @@ data class MembersActions(
  * @param actions What the controls call
  * @param modifier Layout modifier from the caller
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MembersScreen(
     state: MembersUiState,
@@ -195,6 +238,7 @@ fun MembersScreen(
     var removing by remember { mutableStateOf<MemberLine?>(null) }
     ScreenScaffold(
         title = stringResource(R.string.centre_members_title),
+        subtitle = stringResource(R.string.centre_members_only_invite),
         modifier = modifier,
         onBack = actions.onBack,
     ) {
@@ -222,81 +266,106 @@ fun MembersScreen(
                     onRetry = if (body.retryable) actions.onRetry else null,
                 )
         }
-        Text(
-            stringResource(R.string.centre_invite_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.asHeading(),
+        InviteForm(state, actions)
+    }
+    removing?.let { member ->
+        ConfirmationSheet(
+            title = stringResource(R.string.centre_member_remove_title, Numerals.freeText(member.displayName)),
+            consequence = stringResource(R.string.centre_member_remove_body),
+            confirmLabel = stringResource(R.string.centre_member_remove_confirm_label),
+            onConfirm = {
+                removing = null
+                actions.onRemove(member.memberId)
+            },
+            onDismiss = { removing = null },
+            destructive = true,
         )
+    }
+}
+
+/**
+ * Invite someone (v2): Members is the only place to. Name, a phone or an
+ * email, and the role, with what the role can see.
+ *
+ * @param state What to render
+ * @param actions What the controls call
+ */
+@Composable
+private fun InviteForm(state: MembersUiState, actions: MembersActions) {
+    Text(
+        stringResource(R.string.centre_invite_title),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.asHeading(),
+    )
+    Text(
+        stringResource(R.string.centre_invite_help),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    ShikkhokTextField(
+        value = state.inviteName,
+        onValueChange = actions.onInviteName,
+        label = stringResource(R.string.centre_invite_name_label),
+        fieldModifier = Modifier.testTag(TAG_INVITE_NAME),
+    )
+    Text(
+        stringResource(R.string.centre_invite_by_help),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    ShikkhokTextField(
+        value = state.invitePhone,
+        onValueChange = actions.onInvitePhone,
+        label = stringResource(R.string.centre_invite_phone_label),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        fieldModifier = Modifier.testTag(TAG_INVITE_PHONE),
+    )
+    // Someone else's address: no autofill, so the device's own
+    // accounts are not offered [NFR3.6].
+    ShikkhokTextField(
+        value = state.inviteEmail,
+        onValueChange = actions.onInviteEmail,
+        label = stringResource(R.string.centre_invite_email_label),
+        error = stringResource(R.string.signup_email_invalid).takeIf { state.inviteEmailRejected },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
+        fieldModifier = Modifier.testTag(TAG_INVITE_EMAIL),
+    )
+    Text(stringResource(R.string.centre_invite_role_label), style = MaterialTheme.typography.labelLarge)
+    FilterChipRow {
+        MemberRole.entries.forEach { role ->
+            ShikkhokFilterChip(
+                label = stringResource(roleLabel(role)),
+                selected = state.inviteRole == role,
+                onClick = { actions.onInviteRole(role) },
+                singleChoice = true,
+            )
+        }
+    }
+    Text(
+        stringResource(
+            if (state.inviteRole == MemberRole.MANAGER) {
+                R.string.centre_role_manager_help
+            } else {
+                R.string.centre_role_teacher_help
+            },
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (state.inviteRole == MemberRole.TEACHER && state.invitePhone.isBlank() && state.inviteEmail.isNotBlank()) {
         Text(
-            stringResource(R.string.centre_invite_help),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ShikkhokTextField(
-            value = state.inviteName,
-            onValueChange = actions.onInviteName,
-            label = stringResource(R.string.centre_invite_name_label),
-            fieldModifier = Modifier.testTag(TAG_INVITE_NAME),
-        )
-        Text(
-            stringResource(R.string.centre_invite_by_help),
+            stringResource(R.string.centre_invite_no_record),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ShikkhokTextField(
-            value = state.invitePhone,
-            onValueChange = actions.onInvitePhone,
-            label = stringResource(R.string.centre_invite_phone_label),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            fieldModifier = Modifier.testTag(TAG_INVITE_PHONE),
-        )
-        // Someone else's address: no autofill, so the device's own
-        // accounts are not offered [NFR3.6].
-        ShikkhokTextField(
-            value = state.inviteEmail,
-            onValueChange = actions.onInviteEmail,
-            label = stringResource(R.string.centre_invite_email_label),
-            error = stringResource(R.string.signup_email_invalid).takeIf { state.inviteEmailRejected },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
-            fieldModifier = Modifier.testTag(TAG_INVITE_EMAIL),
-        )
-        Text(stringResource(R.string.centre_invite_role_label), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MemberRole.entries.forEach { role ->
-                FilterChip(
-                    selected = state.inviteRole == role,
-                    onClick = { actions.onInviteRole(role) },
-                    label = { Text(stringResource(roleLabel(role))) },
-                )
-            }
-        }
-        PrimaryButton(
-            text = stringResource(R.string.centre_invite_submit),
-            onClick = actions.onInvite,
-            enabled = state.canInvite,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_INVITE_SUBMIT),
-        )
     }
-    removing?.let { member ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text(stringResource(R.string.centre_member_remove)) },
-            text = {
-                Text(stringResource(R.string.centre_member_remove_confirm, Numerals.freeText(member.displayName)))
-            },
-            confirmButton = {
-                TextAction(
-                    text = stringResource(R.string.centre_member_remove),
-                    onClick = {
-                        removing = null
-                        actions.onRemove(member.memberId)
-                    },
-                    modifier = Modifier.testTag(TAG_MEMBER_REMOVE_CONFIRM),
-                )
-            },
-            dismissButton = { TextAction(stringResource(R.string.action_cancel), { removing = null }) },
-        )
-    }
+    PrimaryButton(
+        text = stringResource(R.string.centre_invite_submit),
+        onClick = actions.onInvite,
+        enabled = state.canInvite,
+        modifier = Modifier.fillMaxWidth().testTag(TAG_INVITE_SUBMIT),
+    )
+
 }
 
 @Composable
@@ -318,9 +387,10 @@ private fun MemberCard(member: MemberLine, onRemove: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // Never on your own row: a manager cannot remove themselves here.
             if (!member.revoked && !member.isYou) {
-                TextAction(
-                    text = stringResource(R.string.centre_member_remove),
+                DestructiveButton(
+                    text = stringResource(R.string.centre_member_remove_open),
                     onClick = onRemove,
                     modifier = Modifier.testTag(memberRemoveTag(member.memberId)),
                 )

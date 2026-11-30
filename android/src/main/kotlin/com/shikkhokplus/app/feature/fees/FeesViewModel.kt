@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.feature.fees
 
+import com.shikkhokplus.app.core.format.dhakaTodayIso
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shikkhokplus.app.core.model.Money
@@ -261,6 +262,19 @@ class FeesViewModel(
      */
     fun chooseRecordDisposition(disposition: String) {
         _sheet.value = _sheet.value?.copy(disposition = disposition)
+    }
+
+    /**
+     * Pick the day the money was received (v2 "Date received").
+     *
+     * Today is sent as no date, which the server reads as today; the
+     * server refuses a day in the future or before the seat began.
+     *
+     * @param day `yyyy-MM-dd`
+     * @param today Today in Dhaka, `yyyy-MM-dd`
+     */
+    fun chooseRecordDate(day: String, today: String = dhakaTodayIso()) {
+        _sheet.value = _sheet.value?.copy(paidOn = day.takeIf { it != today }, errorKey = null)
     }
 
     /** Close the sheet without recording anything. */

@@ -53,6 +53,8 @@ internal fun NavGraphBuilder.payrollRoutes(
                     onClose = model::close,
                     onRetry = model::retry,
                     onBack = { navController.popBackStack() },
+                    onApproveAll = model::approveAll,
+                    onDismissBulk = model::dismissBulk,
                 ),
         )
     }
