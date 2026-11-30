@@ -34,6 +34,8 @@ import kotlinx.coroutines.launch
  * @property errorKey A refusal to show, by message key; the form stays open
  * @property subjects The batch's subjects, for the chooser
  * @property subjectId The chosen subject, if any
+ * @property suggestion The last topic logged in this batch, offered as
+ *   "Continue: ..." while the topic is empty
  */
 data class ClassDayUiState(
     val clazz: CalendarClassUi,
@@ -50,6 +52,7 @@ data class ClassDayUiState(
     val errorKey: String? = null,
     val subjects: List<SubjectOptionDto> = emptyList(),
     val subjectId: String? = null,
+    val suggestion: String? = null,
 )
 
 /**
@@ -113,12 +116,20 @@ class ClassDayViewModel(
         batchId ?: return
         viewModelScope.launch {
             val options = subjects.load(batchId)
+            val suggestion = subjects.lastTopic(batchId, clazz.sessionId)
             _state.value =
                 _state.value?.copy(
                     subjects = options,
                     subjectId = options.firstOrNull { it.name == clazz.subjectName }?.id,
+                    suggestion = suggestion,
                 )
         }
+    }
+
+    /** Fill the topic with the last one logged in this batch. */
+    fun useSuggestion() {
+        val current = _state.value ?: return
+        _state.value = current.copy(topic = capClassText(current.suggestion ?: return))
     }
 
     /**

@@ -72,6 +72,8 @@ sealed interface AttendanceUiState {
      *   forbids
      * @property topicVersion The version a topic write for this session
      *   composes against, carried so the class screen can save both
+     * @property edited Whether the teacher changed a mark since the roster
+     *   opened, so leaving asks before throwing the marks away
      */
     data class Marking(
         val sessionId: String,
@@ -81,6 +83,7 @@ sealed interface AttendanceUiState {
         val writable: Boolean,
         val queued: QueueBadge? = null,
         val topicVersion: Int = 0,
+        val edited: Boolean = false,
     ) : AttendanceUiState
 
     /**

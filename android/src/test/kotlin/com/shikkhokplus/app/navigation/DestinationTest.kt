@@ -109,6 +109,9 @@ class DestinationTest {
                 Destination.ExtraFeeDetail.of("f-1"),
                 Destination.EditStaff.of("s-1"),
                 Destination.MyClass.of("c-1"),
+                Destination.MyClass.of("c-1", "Chemistry · Batch C"),
+                Destination.BatchClass.of("b-1", "s-1"),
+                Destination.BatchClass.of("b-1", "s-1", "2026-11-29", "Physics A"),
                 Destination.MyExamMarks.of("x-1"),
                 Destination.HelpThread.of("t-1"),
                 Destination.HubReport.of("owner_listing", "o-1"),
@@ -190,12 +193,6 @@ class DestinationTest {
         assertEquals("students-add?batch=b-1", Destination.NewStudent.of("b-1"))
         assertEquals("students-add?enquiry=e-1", Destination.NewStudent.of(null, "e-1"))
         assertEquals("students-add?batch=b-1&enquiry=e-1", Destination.NewStudent.of("b-1", "e-1"))
-    }
-
-    @Test
-    fun `the add-student route substitutes the batch id`() {
-        val built = Destination.AddStudent.of("b-7")
-        assertEquals("batches/b-7/roster/add", built)
     }
 
     @Test

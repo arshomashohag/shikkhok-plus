@@ -73,6 +73,8 @@ internal fun NavGraphBuilder.teachingRoutes(
     queue: QueueStore,
     navController: NavHostController,
 ) {
+    classRoute(client, queue, navController)
+
     composable(Destination.Verify.route) {
         val model: VerifyViewModel =
             viewModel {
@@ -311,6 +313,7 @@ internal fun NavGraphBuilder.teachingRoutes(
                 },
                 onRetry = model::retry,
                 onBack = { navController.popBackStack() },
+                onAllPresent = model::markAllPresent,
             )
         }
     }
@@ -443,6 +446,7 @@ internal fun NavGraphBuilder.teachingRoutes(
             onPublish = model::publish,
             onCancelExam = model::cancelExam,
             examiner = { if (rememberInCentre()) ExaminerSlot(client, examId) },
+            onBack = { navController.popBackStack() },
         )
         history?.let { MarkHistorySheet(it, onDismiss = model::closeHistory) }
         (state as? MarksUiState.EntryLoaded)?.takeIf { editingExam }?.let { open ->

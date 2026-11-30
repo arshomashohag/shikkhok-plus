@@ -386,7 +386,7 @@ private fun ShikkhokGraph(
             }
         }
 
-        batchDetailRoute(client, queue, navController)
+        batchDetailRoute(client, navController)
 
         collectionsRoutes(client, navController)
         expensesRoutes(client, navController)
@@ -397,8 +397,6 @@ private fun ShikkhokGraph(
         myClassesRoutes(client, navController)
         myExamsRoutes(client, navController)
         payrollRoutes(client, navController)
-
-        addStudentRoute(client, navController)
 
         teachingRoutes(client, queue, navController)
 

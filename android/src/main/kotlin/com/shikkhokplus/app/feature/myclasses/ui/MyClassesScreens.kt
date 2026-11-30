@@ -5,32 +5,36 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
 import com.shikkhokplus.app.core.designsystem.Banner
-import com.shikkhokplus.app.core.designsystem.BannerTone
 import com.shikkhokplus.app.core.designsystem.EmptyState
 import com.shikkhokplus.app.core.designsystem.ErrorCard
-import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.ScreenScaffold
 import com.shikkhokplus.app.core.designsystem.ShikkhokCard
 import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.SkeletonList
 import com.shikkhokplus.app.core.designsystem.TextAction
-import com.shikkhokplus.app.core.designsystem.TonalButton
 import com.shikkhokplus.app.core.designsystem.asHeading
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.format.dayHeading
-import com.shikkhokplus.app.core.network.ClassRosterDto
 import com.shikkhokplus.app.core.network.MyClassDto
+import com.shikkhokplus.app.feature.attendance.AttendanceSeat
+import com.shikkhokplus.app.feature.attendance.ui.ClassDock
+import com.shikkhokplus.app.feature.attendance.ui.ClassNotSavedBanner
+import com.shikkhokplus.app.feature.attendance.ui.ClassRosterUi
+import com.shikkhokplus.app.feature.attendance.ui.ClassScreen
 import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.myclasses.MyClassBody
 import com.shikkhokplus.app.feature.myclasses.MyClassUiState
@@ -89,6 +93,7 @@ data class MyClassesActions(
  * @param actions What the controls call
  * @param modifier Layout modifier from the caller
  * @param bottomBar The lens's tab bar
+ * @param snackbarHostState Where a saved class's result is said
  */
 @Composable
 fun MyClassesScreen(
@@ -96,12 +101,14 @@ fun MyClassesScreen(
     actions: MyClassesActions,
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
+    snackbarHostState: SnackbarHostState? = null,
 ) {
     ScreenScaffold(
         title = stringResource(R.string.my_classes_title),
         subtitle = stringResource(R.string.my_classes_sub),
         modifier = modifier,
         bottomBar = bottomBar,
+        snackbarHostState = snackbarHostState,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextAction(
@@ -187,6 +194,8 @@ private fun classMeta(item: MyClassDto): String =
  * @property onSaveTopic Sends the topic
  * @property onRetry Reads again
  * @property onBack Leaves the screen
+ * @property onSave The one Save: what was taught, then every seat's mark
+ * @property onAllPresent Marks every seat present
  */
 data class MyClassActions(
     val onToggle: (String) -> Unit = {},
@@ -195,116 +204,132 @@ data class MyClassActions(
     val onSaveTopic: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onBack: () -> Unit = {},
+    val onSave: () -> Unit = onSaveAttendance,
+    val onAllPresent: () -> Unit = {},
 )
 
 /**
- * One assigned class: attendance for the whole roster at once, and what
- * was taught. Names and marks only.
+ * One assigned class (CT-Class-M), on **the same class screen as the
+ * teacher's**: what was taught on top, the whole roster with everyone
+ * Present and the exceptions tapped, a live count, and one docked Save.
+ * The class-teacher lens leaves out only the subject choice and moving
+ * or cancelling; the app bar names the class.
+ *
+ * **Online only**, as this lens always was: a failed save says so and
+ * keeps every mark and the topic on screen. Names and marks only.
  *
  * @param state What to render
  * @param actions What the controls call
  * @param modifier Layout modifier from the caller
+ * @param title The class as the list named it, or null
  */
 @Composable
 fun MyClassScreen(
     state: MyClassUiState,
     actions: MyClassActions,
     modifier: Modifier = Modifier,
+    title: String? = null,
 ) {
-    ScreenScaffold(
-        title = stringResource(R.string.my_class_attendance),
-        modifier = modifier,
+    val body = state.body
+    val roster = (body as? MyClassBody.Loaded)?.roster
+    val heading =
+        title?.takeIf { it.isNotBlank() }?.let(Numerals::freeText) ?: stringResource(R.string.my_class_attendance)
+    val dirty =
+        roster != null &&
+            (
+                roster.seats.filter { it.present == false }.map { it.enrollmentId }.toSet() != state.absent ||
+                    state.topic.trim() != roster.topic.orEmpty().trim()
+            )
+    ClassScreen(
+        title = heading,
+        subtitle = null,
+        roster = rosterOf(state, actions.onRetry),
+        dock = dockOf(state),
         onBack = actions.onBack,
+        onSave = actions.onSave,
+        modifier = modifier,
+        onToggle = { seat, _ -> actions.onToggle(seat.enrollmentId) },
+        onAllPresent = actions.onAllPresent,
+        dirty = dirty && !state.saved,
+        saveTag = TAG_MY_CLASS_SAVE_ATTENDANCE,
     ) {
-        when (val body = state.body) {
-            MyClassBody.Loading -> SkeletonList(rows = 4)
-            is MyClassBody.Failed ->
-                ErrorCard(
-                    title = stringResource(MessageKeys.resolve(body.messageKey)),
-                    body = null,
-                    retryLabel = if (body.retryable) stringResource(R.string.auth_retry) else null,
-                    onRetry = if (body.retryable) actions.onRetry else null,
+        if (roster != null) {
+            state.failureKey?.let {
+                ClassNotSavedBanner(
+                    reason = stringResource(MessageKeys.resolve(it)),
+                    modifier = Modifier.testTag(TAG_MY_CLASS_FAILURE),
                 )
-            is MyClassBody.Loaded -> {
-                state.failureKey?.let {
-                    Banner(
-                        title = stringResource(MessageKeys.resolve(it)),
-                        tone = BannerTone.ERROR,
-                        modifier = Modifier.testTag(TAG_MY_CLASS_FAILURE),
-                    )
-                }
-                if (state.saved) Banner(title = stringResource(R.string.my_class_saved))
-                Roster(state, body.roster, actions)
-                Topic(state, actions)
             }
-        }
-    }
-}
-
-@Composable
-private fun Roster(state: MyClassUiState, roster: ClassRosterDto, actions: MyClassActions) {
-    if (roster.seats.isEmpty()) {
-        EmptyState(
-            title = stringResource(R.string.my_class_attendance),
-            body = stringResource(R.string.my_class_no_students),
-        )
-        return
-    }
-    roster.seats.forEach { seat ->
-        val absent = seat.enrollmentId in state.absent
-        ShikkhokCard {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (state.saved) {
+                Banner(
+                    title = stringResource(R.string.my_class_saved),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            ShikkhokTextField(
+                value = state.topic,
+                onValueChange = actions.onTopic,
+                label = stringResource(R.string.record_question),
+                singleLine = false,
+                minLines = 2,
+                enabled = !state.saving,
+                fieldModifier = Modifier.testTag(TAG_MY_CLASS_TOPIC),
+            )
+            if (roster.seats.isEmpty()) {
                 Text(
-                    Numerals.freeText(seat.displayName),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                FilterChip(
-                    selected = !absent,
-                    onClick = { actions.onToggle(seat.enrollmentId) },
-                    enabled = state.writable && !state.saving,
-                    label = {
-                        Text(stringResource(if (absent) R.string.my_class_absent else R.string.my_class_present))
-                    },
-                    modifier = Modifier.testTag(mySeatTag(seat.enrollmentId)),
+                    stringResource(R.string.my_class_no_students),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
     }
-    if (state.writable) {
-        PrimaryButton(
-            text = stringResource(R.string.my_class_save_attendance),
-            onClick = actions.onSaveAttendance,
-            enabled = !state.saving,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_MY_CLASS_SAVE_ATTENDANCE),
-        )
-    } else {
-        Text(
-            stringResource(R.string.my_class_not_writable),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
+/**
+ * The roster part of the shared class screen, from this lens's state.
+ *
+ * @param state What to render
+ * @param onRetry Reads again
+ * @return What the class screen draws
+ */
 @Composable
-private fun Topic(state: MyClassUiState, actions: MyClassActions) {
-    Text(
-        stringResource(R.string.my_class_topic_label),
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.asHeading(),
-    )
-    ShikkhokTextField(
-        value = state.topic,
-        onValueChange = actions.onTopic,
-        label = stringResource(R.string.my_class_topic_label),
-        singleLine = false,
-        minLines = 3,
-    )
-    TonalButton(
-        text = stringResource(R.string.my_class_save_topic),
-        onClick = actions.onSaveTopic,
-        enabled = !state.saving && state.topic.isNotBlank(),
-        modifier = Modifier.fillMaxWidth().testTag(TAG_MY_CLASS_SAVE_TOPIC),
+private fun rosterOf(state: MyClassUiState, onRetry: () -> Unit): ClassRosterUi =
+    when (val body = state.body) {
+        MyClassBody.Loading -> ClassRosterUi.Loading
+        is MyClassBody.Failed ->
+            ClassRosterUi.Failed(
+                stringResource(MessageKeys.resolve(body.messageKey)),
+                onRetry.takeIf { body.retryable },
+            )
+        is MyClassBody.Loaded ->
+            ClassRosterUi.Marking(
+                seats =
+                    body.roster.seats.map {
+                        AttendanceSeat(it.enrollmentId, it.displayName, it.enrollmentId !in state.absent)
+                    },
+                writable = body.roster.writable && !state.saving,
+                closedNote = stringResource(R.string.my_class_not_writable).takeIf { !body.roster.writable },
+            )
+    }
+
+/**
+ * Save, where there is something the server would take: the roster of a
+ * class still open, or a topic typed.
+ *
+ * @param state What to render
+ * @return The dock
+ */
+@Composable
+private fun dockOf(state: MyClassUiState): ClassDock {
+    val roster = (state.body as? MyClassBody.Loaded)?.roster ?: return ClassDock.None
+    if (!roster.writable && state.topic.isBlank()) return ClassDock.None
+    return ClassDock.Save(
+        label = stringResource(R.string.classday_save),
+        enabled = !state.saving,
+        hint = stringResource(R.string.class_saving).takeIf { state.saving },
     )
 }
+
+/** What was taught, on one class. */
+const val TAG_MY_CLASS_TOPIC: String = "my_class_topic"

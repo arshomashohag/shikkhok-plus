@@ -11,7 +11,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -30,9 +29,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
-/** Today's class: fields, the roster, one Save. */
+/** Today's class: fields, the roster, one Save, docked under the roster (T-Class-M). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h1600dp")
 class ClassDayScreenTest {
 
     @get:Rule
@@ -66,7 +65,7 @@ class ClassDayScreenTest {
         compose.onNodeWithTag(TAG_DAY_TOPIC).assertExists()
         compose.onNodeWithTag(TAG_CLASS_NOTES).assertExists()
         compose.onAllNodesWithTag(TAG_ATTENDANCE_SEAT).assertCountEquals(2)
-        compose.onNodeWithTag(TAG_DAY_SAVE).performScrollTo().performClick()
+        compose.onNodeWithTag(TAG_DAY_SAVE).performClick()
         assertEquals(1, saved)
     }
 
@@ -93,7 +92,7 @@ class ClassDayScreenTest {
 
         compose.onNodeWithTag(TAG_CLASS_ERROR).assertExists()
         compose.onNodeWithTag(TAG_DAY_TOPIC).assertIsEnabled()
-        compose.onNodeWithTag(TAG_DAY_SAVE).performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag(TAG_DAY_SAVE).assertIsEnabled().performClick()
         assertEquals(1, saved)
     }
 

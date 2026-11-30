@@ -13,6 +13,10 @@ import androidx.compose.ui.test.performClick
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.shikkhokplus.app.core.ui.CalendarClassUi
+import com.shikkhokplus.app.feature.classcalendar.ClassTapRouter
 import com.shikkhokplus.app.core.designsystem.TAG_SCAFFOLD_BACK
 import com.shikkhokplus.app.core.designsystem.ShikkhokTheme
 import com.shikkhokplus.app.core.network.ApiClient
@@ -49,9 +53,9 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * The calendar and the class screens it opens, hosted together: tapping an
- * upcoming class shows the plan screen and leaves it there, and both the
- * back arrow and system Back return to the calendar.
+ * The calendar and the class destination it opens: tapping an upcoming
+ * class shows the plan screen and leaves it there, and both the back
+ * arrow and system Back return to the calendar.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -126,12 +130,24 @@ class ClassScreensHostTest {
         val client = ApiClient.build("https://staging.example", engine, TokenStore.InMemory())
         val calendar = ClassCalendarViewModel(calendarRepo, currentMonth = { YearMonth(2026, 11) })
         calendar.load("b-1")
+        // The class screen is a destination now (audit P13): the host hands
+        // the tapped class on, and the destination opens it. A NavHost is
+        // stood in for by swapping the two, as navigating would.
+        var opened by mutableStateOf<CalendarClassUi?>(null)
         compose.setContent {
             ShikkhokTheme {
                 val state by calendar.state.collectAsState()
-                Column {
-                    ClassesTab(state, null, calendar::pick, calendar::tapDay, calendar::retry)
-                    ClassScreensHost(client, queue, calendar)
+                val open = opened
+                if (open == null) {
+                    Column {
+                        ClassesTab(state, null, calendar::pick, calendar::tapDay, calendar::retry)
+                        ClassScreensHost(calendar) { opened = it }
+                    }
+                } else {
+                    ClassDestination(client, queue, ClassPlace("b-1", "", null), ClassTapRouter.forClass(open)) {
+                        opened = null
+                        calendar.reload()
+                    }
                 }
             }
         }

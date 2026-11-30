@@ -165,19 +165,6 @@ sealed interface Destination {
         ): String = "batches/$id/roster?name=${java.net.URLEncoder.encode(name, "UTF-8")}"
     }
 
-    /** The add-a-student form, scoped to one class. */
-    data object AddStudent : Destination {
-        override val route: String = "batches/{batchId}/roster/add"
-
-        /**
-         * Build a concrete route for one class.
-         *
-         * @param id The batch to add into
-         * @return The route to navigate to
-         */
-        fun of(id: String): String = "batches/$id/roster/add"
-    }
-
     /**
      * One class's sessions, for attendance and the topic log.
      *
@@ -277,6 +264,44 @@ sealed interface Destination {
          * @return The route to navigate to
          */
         fun of(sessionId: String): String = "sessions/$sessionId/attendance"
+    }
+
+    /**
+     * One class (T-Class-M): record it, plan it, or read it, as the
+     * server's flags say. A real destination rather than an overlay on
+     * the batch screen, so Today, the calendar and a link all open it
+     * and it survives the process being recreated (audit P13).
+     *
+     * The date and the batch's name travel beside the ids because the
+     * class endpoint does not return the flags or the name; the date is
+     * a guess the screen checks.
+     */
+    data object BatchClass : Destination {
+        override val route: String = "batches/{batchId}/classes/{sessionId}?date={date}&name={batchName}"
+
+        /** The batch argument's name. */
+        const val ARG_BATCH: String = "batchId"
+
+        /** The class argument's name. */
+        const val ARG_SESSION: String = "sessionId"
+
+        /** The date argument's name. */
+        const val ARG_DATE: String = "date"
+
+        /** The batch name argument's name. */
+        const val ARG_NAME: String = "batchName"
+
+        /**
+         * Build a concrete route for one class.
+         *
+         * @param batchId The class's batch
+         * @param sessionId The class
+         * @param date Its date, `YYYY-MM-DD`, if known
+         * @param batchName The teacher's name for the batch, for the title
+         * @return The route to navigate to
+         */
+        fun of(batchId: String, sessionId: String, date: String? = null, batchName: String = ""): String =
+            "batches/$batchId/classes/$sessionId?date=${date.orEmpty()}&name=${queryEncode(batchName)}"
     }
 
     /** One class's exams. */
@@ -1031,18 +1056,22 @@ sealed interface Destination {
 
     /** One assigned class: its roster's attendance and its topic. */
     data object MyClass : Destination {
-        override val route: String = "me/classes/{sessionId}"
+        override val route: String = "me/classes/{sessionId}?name={className}"
 
         /** The class argument's name. */
         const val ARG_SESSION: String = "sessionId"
+
+        /** The class name argument's name, for the app bar (CT-Class-M). */
+        const val ARG_NAME: String = "className"
 
         /**
          * Build a concrete route.
          *
          * @param sessionId The class
+         * @param name The class as the list named it, such as "রসায়ন · Batch C"
          * @return The route to navigate to
          */
-        fun of(sessionId: String): String = "me/classes/$sessionId"
+        fun of(sessionId: String, name: String = ""): String = "me/classes/$sessionId?name=${queryEncode(name)}"
     }
 
     /** The exams a centre asked me to mark. */
