@@ -3,6 +3,7 @@ package com.shikkhokplus.app.feature.pay
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shikkhokplus.app.core.format.dhakaTodayIso
+import com.shikkhokplus.app.core.network.ExtraFeeRefDto
 import com.shikkhokplus.app.core.network.FamilyPaymentMethodsDto
 import com.shikkhokplus.app.core.network.OwedTogetherDto
 import com.shikkhokplus.app.core.network.PaymentSubmitDto
@@ -79,12 +80,19 @@ class PayViewModel(
     private var batches: List<PayBatch> = emptyList()
 
     /**
+     * What was typed, kept while the payer steps back to choose another
+     * way of paying, so moving between steps never loses it.
+     */
+    private var draft: Draft? = null
+
+    /**
      * Read the seats and open on the batch holding [preselect].
      *
      * @param preselect A seat to start on, or null
      */
     fun load(preselect: String? = null) {
         _state.value = PayUiState.Loading
+        draft = null
         viewModelScope.launch {
             when (val result = repository.seats()) {
                 is AuthResult.Ok -> {
@@ -122,28 +130,81 @@ class PayViewModel(
             val choice = (previous?.choice as? PayChoice.Method)?.method
             val same = scope.methods.firstOrNull { it.methodId == choice?.methodId }
             when {
-                previous != null && same != null -> {
+                previous != null && same != null ->
                     _state.value = previous.copy(scope = scope, choice = PayChoice.Method(same), owed = null)
-                    refreshOwed()
-                }
-                previous != null && previous.choice is PayChoice.Cash -> {
+                previous != null && previous.choice is PayChoice.Cash ->
                     _state.value = previous.copy(scope = scope, owed = null)
-                    refreshOwed()
+                else -> {
+                    // Another teacher: what was typed was for the last one.
+                    draft = null
+                    _state.value = PayUiState.Methods(scope, owedLoading = true)
                 }
-                else -> _state.value = PayUiState.Methods(scope)
             }
+            refreshOwed()
         }
     }
 
     /**
-     * Choose where the money went and open its form.
+     * Mark a way of paying as chosen on step 1. Continue opens it.
+     *
+     * @param choice A listed method, or cash
+     */
+    fun pick(choice: PayChoice) {
+        _state.update { current -> (current as? PayUiState.Methods)?.copy(picked = choice) ?: current }
+    }
+
+    /** Step 1's Continue: open the way of paying picked. */
+    fun proceed() {
+        val methods = _state.value as? PayUiState.Methods ?: return
+        if (methods.owedLoading) return
+        methods.picked?.let(::choose)
+    }
+
+    /**
+     * Choose where the money went and open its first step.
      *
      * @param choice A listed method, or cash
      */
     fun choose(choice: PayChoice) {
         val methods = _state.value as? PayUiState.Methods ?: return
-        _state.value = PayUiState.Filling(methods.scope, choice, null, PayForm(paidOn = today()))
-        viewModelScope.launch { refreshOwed() }
+        val kept = draft
+        val opened =
+            PayUiState.Filling(
+                scope = methods.scope,
+                choice = choice,
+                owed = null,
+                form = kept?.form ?: PayForm(paidOn = today()),
+                attempt = kept?.attempt,
+                forFee = methods.forFee,
+                feeOptions = methods.feeOptions,
+                suggestedAmount = kept?.suggested,
+                step = PayMapper.firstStep(choice),
+            )
+        val owed = methods.owed
+        _state.value = if (owed != null) withOwed(opened, owed) else opened
+        if (owed == null && !methods.owedLoading) viewModelScope.launch { refreshOwed() }
+    }
+
+    /** Step 2's "I've sent ৳X": on to telling the teacher. */
+    fun sentMoney() {
+        _state.update { current ->
+            if (current is PayUiState.Filling && current.step == PayStep.SEND) {
+                current.copy(step = PayStep.TELL)
+            } else {
+                current
+            }
+        }
+    }
+
+    /** Cash's "Already handed it over? Tell your teacher": the cash form. */
+    fun tellCash() {
+        _state.update { current ->
+            if (current is PayUiState.Filling && current.step == PayStep.CASH) {
+                current.copy(step = PayStep.TELL)
+            } else {
+                current
+            }
+        }
     }
 
     /**
@@ -153,18 +214,71 @@ class PayViewModel(
      * @param extraFeeId The fee, or null for the monthly fee
      */
     fun chooseFee(extraFeeId: String?) {
-        val filling = _state.value as? PayUiState.Filling ?: return
-        if (filling.forFee == extraFeeId) return
-        if (extraFeeId != null && filling.feeOptions.none { it.extraFeeId == extraFeeId }) return
-        val next = filling.copy(forFee = extraFeeId, owed = null)
-        _state.value = next.copy(problem = PayMapper.requestOf(next).second)
+        val next =
+            when (val current = _state.value) {
+                is PayUiState.Methods ->
+                    current
+                        .takeIf { feeChoosable(it.forFee, it.feeOptions, extraFeeId) }
+                        ?.copy(forFee = extraFeeId, owed = null, owedLoading = true, owedFailed = false)
+                is PayUiState.Filling ->
+                    current
+                        .takeIf { feeChoosable(it.forFee, it.feeOptions, extraFeeId) }
+                        ?.copy(forFee = extraFeeId, owed = null)
+                        ?.let { it.copy(problem = PayMapper.requestOf(it).second) }
+                else -> null
+            } ?: return
+        _state.value = next
         viewModelScope.launch { refreshOwed() }
     }
 
-    /** Go back to the list of methods, from a form. */
+    /**
+     * Whether a fee can be chosen: a different one, and either the
+     * monthly fee or one the server offered.
+     */
+    private fun feeChoosable(current: String?, options: List<ExtraFeeRefDto>, wanted: String?): Boolean =
+        current != wanted && (wanted == null || options.any { it.extraFeeId == wanted })
+
+    /**
+     * Back one step: from telling the teacher to sending the money (mobile)
+     * or to the cash steps; otherwise to step 1, keeping what was typed
+     * and the way of paying picked.
+     */
     fun back() {
-        (_state.value as? PayUiState.Filling)?.let { _state.value = PayUiState.Methods(it.scope) }
+        val filling = _state.value as? PayUiState.Filling ?: return
+        if (filling.sending) return
+        val next =
+            when {
+                filling.step == PayStep.TELL && filling.choice is PayChoice.Cash -> filling.copy(step = PayStep.CASH)
+                filling.step == PayStep.TELL && PayMapper.firstStep(filling.choice) == PayStep.SEND ->
+                    filling.copy(step = PayStep.SEND)
+                else -> {
+                    draft = Draft(filling.form, filling.suggestedAmount, filling.attempt)
+                    PayUiState.Methods(
+                        scope = filling.scope,
+                        picked = filling.choice,
+                        owed = filling.owed,
+                        owedLoading = filling.owed == null,
+                        forFee = filling.forFee,
+                        feeOptions = filling.feeOptions,
+                    )
+                }
+            }
+        _state.value = next
+        if (next is PayUiState.Methods && next.owedLoading) viewModelScope.launch { refreshOwed() }
     }
+
+    /**
+     * Whether leaving the flow now would lose what the payer typed; the
+     * screen asks "Discard what you typed?" first when it would.
+     *
+     * @return Whether there is typed input
+     */
+    fun hasTyped(): Boolean =
+        when (val current = _state.value) {
+            is PayUiState.Filling -> PayMapper.hasTyped(current.form, current.suggestedAmount)
+            is PayUiState.Methods -> draft?.let { PayMapper.hasTyped(it.form, it.suggested) } == true
+            else -> false
+        }
 
     /**
      * Add or drop a child from the payment. At least one child stays.
@@ -172,17 +286,29 @@ class PayViewModel(
      * @param enrollmentId The child's seat
      */
     fun toggleChild(enrollmentId: String) {
-        val filling = _state.value as? PayUiState.Filling ?: return
-        val selected = filling.scope.selected
-        val inBatch = filling.scope.batch.seats.map { it.enrollmentId }
+        val scope =
+            when (val current = _state.value) {
+                is PayUiState.Methods -> current.scope
+                is PayUiState.Filling -> current.scope
+                else -> return
+            }
+        val selected = scope.selected
+        val inBatch = scope.batch.seats.map { it.enrollmentId }
         val next =
             if (enrollmentId in selected) {
                 selected - enrollmentId
             } else {
                 inBatch.filter { it in selected || it == enrollmentId }
             }
-        if (next.isEmpty()) return
-        _state.value = filling.copy(scope = filling.scope.copy(selected = next), owed = null)
+        if (next.isEmpty() || next == selected) return
+        _state.update { current ->
+            when (current) {
+                is PayUiState.Methods ->
+                    current.copy(scope = current.scope.copy(selected = next), owed = null, owedLoading = true)
+                is PayUiState.Filling -> current.copy(scope = current.scope.copy(selected = next), owed = null)
+                else -> current
+            }
+        }
         viewModelScope.launch { refreshOwed() }
     }
 
@@ -219,7 +345,8 @@ class PayViewModel(
         viewModelScope.launch {
             _state.value =
                 when (val result = repository.submit(attempt.request)) {
-                    is AuthResult.Ok ->
+                    is AuthResult.Ok -> {
+                        draft = null
                         PayUiState.Sent(
                             filling.scope.batch.name,
                             filling.scope.teacherName,
@@ -228,6 +355,7 @@ class PayViewModel(
                             payment.transactionId ?: payment.fromAccount,
                             PayMapper.outcomeOf(result.value.status),
                         )
+                    }
                     is AuthResult.Refused ->
                         sending.copy(sending = false, failedKey = result.envelope.error.messageKey)
                     AuthResult.TransportFailure -> sending.copy(sending = false, failedKey = PayMapper.OFFLINE_KEY)
@@ -236,7 +364,9 @@ class PayViewModel(
     }
 
     private suspend fun openMethods(batch: PayBatch, selected: List<String>) {
-        _state.value = scopeFor(batch, selected)?.let { PayUiState.Methods(it) } ?: _state.value
+        val scope = scopeFor(batch, selected) ?: return
+        _state.value = PayUiState.Methods(scope, owedLoading = true)
+        refreshOwed()
     }
 
     private suspend fun scopeFor(batch: PayBatch, selected: List<String>): PayScope? =
@@ -253,28 +383,73 @@ class PayViewModel(
             }
         }
 
+    /**
+     * Read what the chosen seats owe and give it to whichever step is
+     * showing, unless the seats or the fee changed while it was read.
+     */
     private suspend fun refreshOwed() {
-        val filling = _state.value as? PayUiState.Filling ?: return
-        val asked = filling.scope.selected
-        val fee = filling.forFee
-        val owed = (repository.owed(asked, fee) as? AuthResult.Ok)?.value ?: return
-        _state.update { current ->
-            if (current !is PayUiState.Filling || current.scope.selected != asked || current.forFee != fee) {
-                return@update current
+        val (asked, fee) =
+            when (val current = _state.value) {
+                is PayUiState.Methods -> current.scope.selected to current.forFee
+                is PayUiState.Filling -> current.scope.selected to current.forFee
+                else -> return
             }
-            val replace = current.form.amount.isBlank() || current.form.amount == current.suggestedAmount
-            val suggested = owed.owedTogether.takeIf { it.amount.signum() > 0 }?.toString().orEmpty()
-            current.copy(
-                owed = owed,
-                form = if (replace) current.form.copy(amount = suggested) else current.form,
-                suggestedAmount = if (replace) suggested else current.suggestedAmount,
-                // The options are the monthly read's: asked for one fee,
-                // the server answers for that fee alone.
-                feeOptions = if (fee == null) owed.extraFeeOptions else current.feeOptions,
-            )
+        val owed = (repository.owed(asked, fee) as? AuthResult.Ok)?.value
+        _state.update { current -> givenOwed(current, asked, fee, owed) }
+    }
+
+    private fun givenOwed(
+        current: PayUiState,
+        asked: List<String>,
+        fee: String?,
+        owed: OwedTogetherDto?,
+    ): PayUiState =
+        when {
+            current is PayUiState.Methods && current.scope.selected == asked && current.forFee == fee ->
+                if (owed == null) {
+                    current.copy(owedLoading = false, owedFailed = true)
+                } else {
+                    current.copy(
+                        owed = owed,
+                        owedLoading = false,
+                        owedFailed = false,
+                        // The options are the monthly read's: asked for one
+                        // fee, the server answers for that fee alone.
+                        feeOptions = if (fee == null) owed.extraFeeOptions else current.feeOptions,
+                    )
+                }
+            current is PayUiState.Filling && current.scope.selected == asked && current.forFee == fee &&
+                owed != null -> withOwed(current, owed)
+            else -> current
         }
+
+    /**
+     * A form given the server's owed figure: the amount is filled in from
+     * it while the field is empty or still shows the last figure the form
+     * filled in; anything the payer typed is kept.
+     */
+    private fun withOwed(current: PayUiState.Filling, owed: OwedTogetherDto): PayUiState.Filling {
+        val replace = current.form.amount.isBlank() || current.form.amount == current.suggestedAmount
+        val suggested = owed.owedTogether.takeIf { it.amount.signum() > 0 }?.toString().orEmpty()
+        return current.copy(
+            owed = owed,
+            form = if (replace) current.form.copy(amount = suggested) else current.form,
+            suggestedAmount = if (replace) suggested else current.suggestedAmount,
+            // The options are the monthly read's: asked for one fee, the
+            // server answers for that fee alone.
+            feeOptions = if (current.forFee == null) owed.extraFeeOptions else current.feeOptions,
+        )
     }
 
     private fun failed(refused: AuthResult.Refused): PayUiState.Failed =
         PayUiState.Failed(refused.envelope.error.messageKey, refused.envelope.error.retryable)
+
+    /**
+     * What was typed, set aside while the payer is back on step 1.
+     *
+     * @property form The form
+     * @property suggested The amount the form last filled in, or null
+     * @property attempt The last attempt sent, or null
+     */
+    private data class Draft(val form: PayForm, val suggested: String?, val attempt: PaymentAttempt?)
 }

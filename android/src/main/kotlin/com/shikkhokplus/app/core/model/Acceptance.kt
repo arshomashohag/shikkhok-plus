@@ -34,10 +34,9 @@ enum class SignupRole(val wire: String) {
         /**
          * Read a role from the wire token the server sent.
          *
-         * Returns null for an unknown token rather than defaulting,
-         * because the already-added path **locks** the form to this
-         * value [BR4.5] -- and a wrong lock is worse than an unlocked
-         * form. The caller surfaces the failure.
+         * Returns null for an unknown token rather than defaulting: a
+         * role the person never chose is worse than none. The caller
+         * surfaces the failure.
          *
          * @param wire The token the server sent
          * @return The matching role, or null

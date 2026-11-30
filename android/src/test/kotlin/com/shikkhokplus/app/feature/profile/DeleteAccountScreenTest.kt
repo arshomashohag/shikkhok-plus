@@ -88,7 +88,9 @@ class DeleteAccountScreenTest {
         }
 
         compose.onNodeWithTag(TAG_DELETE_ERROR).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(TAG_DELETE_NUMBER).assertIsDisplayed()
+        // v2 added a match hint and an "owed stays owed" line, so the
+        // field is one scroll away rather than on the same screen.
+        compose.onNodeWithTag(TAG_DELETE_NUMBER).performScrollTo().assertIsDisplayed()
     }
 
     @Test

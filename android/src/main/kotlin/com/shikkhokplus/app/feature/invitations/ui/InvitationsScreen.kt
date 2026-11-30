@@ -17,6 +17,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.designsystem.DestructiveButton
+import com.shikkhokplus.app.core.designsystem.TextAction
+import androidx.compose.ui.text.font.FontWeight
 import com.shikkhokplus.app.core.designsystem.SkeletonList
 import com.shikkhokplus.app.core.designsystem.ListScreenScaffold
 import com.shikkhokplus.app.core.format.Numerals
@@ -313,14 +316,29 @@ private fun DeclineConfirmation(
             style = MaterialTheme.typography.titleMedium,
         )
         Text(text = stringResource(bodyRes, batchName))
-        Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.decline_confirm))
+        // **A guardian's decline leaves the student's dues standing**
+        // (v2): said in so many words, because "stop following" can read
+        // as cancelling what is owed.
+        if (sheet == DeclineSheet.GUARDIAN) {
+            Text(
+                text = stringResource(R.string.fam_invite_decline_guardian_dues),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            )
         }
-        OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.action_cancel))
-        }
+        // The verb is named, and the dismissal is "Go back", which never
+        // shares a word with the Bangla action.
+        DestructiveButton(
+            text = stringResource(R.string.fam_invite_decline_verb),
+            onClick = onConfirm,
+            filled = true,
+            modifier = Modifier.fillMaxWidth().testTag(TAG_DECLINE_CONFIRM),
+        )
+        TextAction(stringResource(R.string.action_go_back), onDismiss, Modifier.fillMaxWidth())
     }
 }
+
+/** The decline confirmation's verb. Not user-visible text. */
+const val TAG_DECLINE_CONFIRM: String = "decline_confirm"
 
 /**
  * The string resource naming a seat's own decision state.

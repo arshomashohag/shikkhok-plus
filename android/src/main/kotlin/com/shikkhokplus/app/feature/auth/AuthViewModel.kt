@@ -223,6 +223,26 @@ class AuthViewModel(
     // forgotten on Change, Back, sign-out and when this is cleared.
     private var heldCode: String? = null
 
+    // Whether the code under way finishes a brand-new sign-up, so the
+    // optional address step follows it (v2). False for a code sign-in
+    // and for a sign-up whose number already had an account.
+    private var fromSignup: Boolean = false
+
+    private val _addressStepDue = MutableStateFlow(false)
+
+    /**
+     * Whether a brand-new account has just been created and signed in,
+     * so the optional address step (sign-up step 5) is shown before the
+     * home. Memory only: the step is optional, and an app restarted in
+     * between simply opens on the home.
+     */
+    val addressStepDue: StateFlow<Boolean> = _addressStepDue.asStateFlow()
+
+    /** The address step was finished or skipped. */
+    fun addressStepDone() {
+        _addressStepDue.value = false
+    }
+
     /**
      * Try a stored session before showing the sign-in screen.
      *
@@ -332,6 +352,7 @@ class AuthViewModel(
         lastIdentifier = identifier
         pendingPassword = password
         pendingUsername = username
+        fromSignup = password != null || username != null
         _codeDestination.value = identifier.kind
         _state.value = AuthUiState.AwaitingCode
     }
@@ -379,6 +400,16 @@ class AuthViewModel(
         heldCode = null
         setupToken = response.passwordSetupToken
         val next = PasswordStateMapper.afterCodeVerified(response)
+        if (response.existingAccount && next is AuthUiState.ChoosePassword) {
+            // **Already had an account** (v2): the sign-up form was
+            // discarded and the code signed in to that account, so the
+            // password chosen on the form is not this account's to set
+            // unasked. Say so calmly and let the person choose one.
+            pendingPassword = null
+            fromSignup = false
+            _state.value = next.copy(existing = lastIdentifier?.kind ?: IdentifierKind.PHONE)
+            return
+        }
         val chosen = pendingPassword
         if (next is AuthUiState.ChoosePassword && chosen != null && !next.mfaRequired) {
             sendPassword(next, chosen, secondCode = null)
@@ -482,6 +513,10 @@ class AuthViewModel(
         pendingPassword = null
         _state.value = PasswordStateMapper.afterPasswordSetup(result, form)
         if (_state.value !is AuthUiState.ChoosePassword) setupToken = null
+        if (_state.value == AuthUiState.SignedIn && fromSignup && form.existing == null) {
+            fromSignup = false
+            _addressStepDue.value = true
+        }
     }
 
     /**
@@ -574,6 +609,7 @@ class AuthViewModel(
      */
     fun signOut() {
         forgetSecrets()
+        _addressStepDue.value = false
         _state.value = AuthUiState.Idle
     }
 
@@ -593,5 +629,6 @@ class AuthViewModel(
         pendingPassword = null
         pendingUsername = null
         heldCode = null
+        fromSignup = false
     }
 }

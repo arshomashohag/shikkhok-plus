@@ -132,6 +132,9 @@ fun DeleteAccountScreen(
                     enabled = !deleting,
                     keyboardOptions =
                         KeyboardOptions(keyboardType = if (byEmail) KeyboardType.Email else KeyboardType.Phone),
+                    // **Says whether it matches yet** (v2), so a disabled
+                    // Delete is never a silent one.
+                    supportingText = { Text(stringResource(matchHint(typed, phone, email, byEmail))) },
                     modifier = Modifier.fillMaxWidth().testTag(TAG_DELETE_NUMBER),
                 )
             }
@@ -148,7 +151,12 @@ fun DeleteAccountScreen(
             )
             ListCard(
                 heading = stringResource(R.string.delete_kept_heading),
-                lines = listOf(stringResource(R.string.delete_kept_records)),
+                // Fees owed stay owed (v2): deleting clears no debt.
+                lines =
+                    listOf(
+                        stringResource(R.string.delete_kept_records),
+                        stringResource(R.string.fam_delete_owed_stays),
+                    ),
                 note = stringResource(R.string.delete_kept_note),
             )
         } else {
@@ -296,3 +304,22 @@ private fun DeletedBody(onDone: () -> Unit) {
         }
     }
 }
+
+/**
+ * What the confirmation field says under itself: how to confirm, that
+ * the typed value does not match yet, or that it matches.
+ *
+ * @param typed What was typed
+ * @param phone The account's number, or null
+ * @param email The account's email, or null
+ * @param byEmail Whether the account confirms with its email
+ * @return The string resource
+ */
+private fun matchHint(typed: String, phone: String?, email: String?, byEmail: Boolean): Int =
+    when {
+        identityMatches(typed, phone, email) -> R.string.fam_delete_matches
+        typed.isBlank() && byEmail -> R.string.fam_delete_hint_email
+        typed.isBlank() -> R.string.fam_delete_hint
+        byEmail -> R.string.fam_delete_nomatch_email
+        else -> R.string.fam_delete_nomatch
+    }

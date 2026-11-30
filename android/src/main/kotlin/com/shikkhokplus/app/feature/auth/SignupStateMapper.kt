@@ -5,7 +5,6 @@ import com.shikkhokplus.app.core.model.IdentifierKind
 import com.shikkhokplus.app.core.model.PostalAddress
 import com.shikkhokplus.app.core.model.emailIsWellFormed
 import com.shikkhokplus.app.core.model.SignupRole
-import com.shikkhokplus.app.core.network.AlreadyAddedDto
 import com.shikkhokplus.app.core.network.ErrorEnvelope
 import com.shikkhokplus.app.core.network.SignupResponseDto
 
@@ -33,30 +32,6 @@ object SignupStateMapper {
 
     /** The key shown beside an email field that is not an address. Client-side only. */
     const val EMAIL_KEY: String = "signup.email.invalid"
-
-    /**
-     * Map the already-added lookup.
-     *
-     * **Three outcomes and no fourth.** A number with no seat gives
-     * the empty form; a number with one gives a role-locked form; and a
-     * response claiming a seat without a role this app knows is a
-     * failure rather than a half-locked form, because locking the role
-     * to a guess is worse than not locking it [BR4.5]. No name is read:
-     * the lookup no longer returns one [C-06].
-     *
-     * @param dto The lookup's answer
-     * @return The state the screen renders
-     */
-    fun afterLookup(dto: AlreadyAddedDto): SignupUiState {
-        if (!dto.alreadyAdded) {
-            return SignupUiState.Empty
-        }
-
-        val role =
-            SignupRole.fromWire(dto.role)
-                ?: return SignupUiState.Failed(UNEXPECTED_KEY, retryable = false)
-        return SignupUiState.AlreadyAdded(lockedRole = role)
-    }
 
     /**
      * Check the form's shape before submitting it.
@@ -90,7 +65,9 @@ object SignupStateMapper {
         if (selfName.isBlank()) {
             problems.add(NAME_KEY)
         }
-        if (!address.isComplete) {
+        // **Optional, in every part** (v2, owner decision 2026-11-29): only
+        // a postcode that was typed must have a postcode's shape.
+        if (address.postcode.isNotBlank() && !PostalAddress.postcodeIsValid(address.postcode)) {
             problems.add(ADDRESS_KEY)
         }
         return if (problems.isEmpty()) null else SignupUiState.Invalid(problems)

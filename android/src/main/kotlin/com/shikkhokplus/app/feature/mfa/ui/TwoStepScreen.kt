@@ -11,6 +11,11 @@ import android.net.Uri
 import android.os.PersistableBundle
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -177,8 +182,26 @@ fun TwoStepScreen(
     modifier: Modifier = Modifier,
 ) {
     val flow = state.flow
-    val leaveStep = if (flow is MfaFlow.Codes) actions.onFinishCodes else actions.onCancel
+    // **Back from the recovery codes asks first** (v2): they are shown
+    // once, and leaving drops them for good. "I've saved them" leaves
+    // without asking.
+    var confirmLeave by remember { mutableStateOf(false) }
+    val leaveStep = if (flow is MfaFlow.Codes) ({ confirmLeave = true }) else actions.onCancel
     BackHandler(enabled = flow != MfaFlow.None, onBack = leaveStep)
+    if (confirmLeave && flow is MfaFlow.Codes) {
+        ConfirmationSheet(
+            title = stringResource(R.string.fam_mfa_leave_title),
+            consequence = stringResource(R.string.fam_mfa_leave_body),
+            confirmLabel = stringResource(R.string.fam_mfa_leave_confirm),
+            onConfirm = {
+                confirmLeave = false
+                actions.onFinishCodes()
+            },
+            onDismiss = { confirmLeave = false },
+            destructive = true,
+            dismissLabel = stringResource(R.string.fam_mfa_leave_stay),
+        )
+    }
 
     ScreenScaffold(
         title = stringResource(titleOf(flow)),

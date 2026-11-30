@@ -5,32 +5,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * What the already-added lookup may say about a number.
- *
- * **Three fields, and the absences are the requirement** [BR2.3,
- * AC1.12.2]. There is no teacher name, no teacher id, no batch name and
- * no batch subject here, because with any of those the lookup becomes
- * an oracle for who teaches whom, readable by anyone who can type a
- * phone number. The DTO mirrors that bound rather than trusting the
- * server to keep it: a field declared here is a field somebody will
- * eventually ask the server to fill.
- *
- * **No name.** The server's `display_name` is deprecated and never a
- * name [C-06]: it is an empty string when [alreadyAdded] is true. It is
- * not declared here, so nothing in this app can pre-fill from it -- the
- * empty string once overwrote a name the person had already typed.
- * `ignoreUnknownKeys` lets the field arrive and be dropped.
- *
- * @property alreadyAdded Whether a teacher recorded this number
- * @property role The role to lock the form to, or null
- */
-@Serializable
-data class AlreadyAddedDto(
-    @SerialName("already_added") val alreadyAdded: Boolean,
-    val role: String? = null,
-)
-
-/**
  * Create an account for a phone number or an email address nobody has
  * registered.
  *
@@ -63,10 +37,10 @@ data class SignupRequestDto(
     val email: String? = null,
     val role: String,
     @SerialName("self_name") val selfName: String,
-    @SerialName("address_house") val addressHouse: String,
-    @SerialName("address_road") val addressRoad: String,
-    @SerialName("address_city") val addressCity: String,
-    @SerialName("address_postcode") val addressPostcode: String,
+    @SerialName("address_house") val addressHouse: String? = null,
+    @SerialName("address_road") val addressRoad: String? = null,
+    @SerialName("address_city") val addressCity: String? = null,
+    @SerialName("address_postcode") val addressPostcode: String? = null,
     @SerialName("centre_name") val centreName: String? = null,
     @SerialName("username") val username: String,
 ) {

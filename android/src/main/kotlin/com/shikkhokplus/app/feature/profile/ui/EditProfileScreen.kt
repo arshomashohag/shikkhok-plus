@@ -17,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.shikkhokplus.app.R
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.shikkhokplus.app.core.designsystem.LogoLoader
 import com.shikkhokplus.app.core.designsystem.MenuIcons
 import com.shikkhokplus.app.core.designsystem.PrimaryButton
@@ -125,12 +128,24 @@ private fun ProfileForm(
 ) {
     var name by remember(initialName) { mutableStateOf(initialName) }
     var address by remember(initialAddress) { mutableStateOf(initialAddress) }
+    // **Save is never silently disabled** (v2): pressed with something
+    // to fix, it says what, under the field and over the button.
+    var tried by remember { mutableStateOf(false) }
+    val nameMissing = tried && name.isBlank()
+    val postcodeBad = address.postcode.isNotBlank() && !PostalAddress.postcodeIsValid(address.postcode)
 
     OutlinedTextField(
         value = name,
         onValueChange = { name = it },
         label = { Text(stringResource(R.string.profile_name_label)) },
         singleLine = true,
+        isError = nameMissing,
+        supportingText =
+            if (nameMissing) {
+                { Text(stringResource(R.string.fam_profile_need_name)) }
+            } else {
+                null
+            },
         modifier = Modifier.fillMaxWidth().testTag(TAG_PROFILE_NAME),
     )
     Text(
@@ -138,11 +153,18 @@ private fun ProfileForm(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    // **Optional, in every part** (v2): a part emptied here is sent as
+    // "", which the profile route reads as removing it.
     Text(
-        text = stringResource(R.string.profile_address_label),
+        text = stringResource(R.string.fam_profile_address_optional),
         style = MaterialTheme.typography.labelLarge,
     )
-    AddressFields(address = address, onChange = { address = it }, showMissing = true)
+    Text(
+        text = stringResource(R.string.fam_profile_address_why),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    AddressFields(address = address, onChange = { address = it })
 
     // **Read-only, and said so** (O5). The number is the login; changing
     // it would go through the OTP path, never a profile edit, and that
@@ -162,11 +184,25 @@ private fun ProfileForm(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
+    if (tried && (name.isBlank() || postcodeBad)) {
+        Text(
+            text =
+                stringResource(R.string.fam_profile_problems) + " " +
+                    listOfNotNull(
+                        stringResource(R.string.fam_profile_need_name).takeIf { name.isBlank() },
+                        stringResource(R.string.fam_auth_postcode_invalid).takeIf { postcodeBad },
+                    ).joinToString(" "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
     PrimaryButton(
         text = stringResource(R.string.profile_save),
-        onClick = { onSave(name, address) },
-        // The address is required, so Save waits for all four parts.
-        enabled = address.isComplete,
+        onClick = {
+            tried = true
+            if (name.isNotBlank() && !postcodeBad) onSave(name, address)
+        },
         modifier = Modifier.fillMaxWidth().testTag(TAG_PROFILE_SAVE),
     )
 }

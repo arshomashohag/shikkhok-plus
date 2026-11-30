@@ -35,11 +35,15 @@ import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.student.FeeLine
 import com.shikkhokplus.app.feature.student.MyBatchesUiState
 import com.shikkhokplus.app.feature.student.StudentBatchRow
+import com.shikkhokplus.app.feature.familyfees.SeatDuesUiState
+import com.shikkhokplus.app.core.designsystem.TextAction
+import com.shikkhokplus.app.core.designsystem.asHeading
+import androidx.compose.ui.Alignment
 
 /** The loading placeholder. */
 const val TAG_MY_BATCHES_LOADING: String = "my_batches_loading"
 
-/** The "Pay a fee" button. */
+/** A payable seat's "Pay ৳X". */
 const val TAG_MY_BATCHES_PAY: String = "my_batches_pay"
 
 /** The empty state, shown before any teacher has added the student. */
@@ -65,8 +69,10 @@ const val TAG_MY_BATCHES_RETRY: String = "my_batches_retry"
  * @param onRetry Called when the student asks to try again
  * @param modifier The layout modifier
  * @param barActions Icons at the bar's end, such as the inbox bell
- * @param onPay Called to pay a fee (S3)
+ * @param onPay Called with a seat to pay that seat's fee (S3)
  * @param bottomBar The lens's tab bar
+ * @param dues What the server lists as payable, for the "Fees due" card
+ * @param onSeeFees Called to open the Fees tab
  */
 @Composable
 fun MyBatchesScreen(
@@ -76,27 +82,15 @@ fun MyBatchesScreen(
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
     barActions: @Composable RowScope.() -> Unit = {},
-    onPay: () -> Unit = {},
+    onPay: (String) -> Unit = {},
+    dues: SeatDuesUiState = SeatDuesUiState.Loading,
+    onSeeFees: () -> Unit = {},
 ) {
     ListScreenScaffold(
         title = stringResource(R.string.my_batches_title),
         subtitle = subtitleOf(state),
         modifier = modifier,
-        bottomBar = {
-            Column {
-                if (state is MyBatchesUiState.Loaded) {
-                    // Offline (S1), paying waits for a connection.
-                    PrimaryButton(
-                        text =
-                            stringResource(if (state.offline) R.string.pay_needs_connection else R.string.pay_open),
-                        onClick = onPay,
-                        enabled = !state.offline,
-                        modifier = Modifier.fillMaxWidth().padding(16.dp).testTag(TAG_MY_BATCHES_PAY),
-                    )
-                }
-                bottomBar()
-            }
-        },
+        bottomBar = bottomBar,
         actions = barActions,
     ) {
         when (state) {
@@ -139,6 +133,7 @@ fun MyBatchesScreen(
                             }
                         }
                     }
+                    item(key = "fees") { DuesCard(dues, offline = state.offline, onPay = onPay, onSeeFees = onSeeFees) }
                     items(state.rows, key = { it.enrollmentId }) { row ->
                         StudentBatchCard(row, onOpen = { onOpen(row.enrollmentId) })
                     }
@@ -226,6 +221,77 @@ private fun StudentBatchCard(row: StudentBatchRow, onOpen: () -> Unit) {
         }
     }
 }
+
+/**
+ * "Fees due": each seat the server lists as payable with its own "Pay
+ * ৳X" (v2), or "Nothing due now". Whether anything is due is the
+ * server's payables list, never read off the chips [TC-9]; a failed read
+ * says payments cannot be shown rather than that nothing is due.
+ *
+ * @param dues The server's payables, as read
+ * @param offline Whether the screen shows a kept copy; paying waits
+ * @param onPay Called with the seat to pay
+ * @param onSeeFees Called to open the Fees tab
+ */
+@Composable
+private fun DuesCard(dues: SeatDuesUiState, offline: Boolean, onPay: (String) -> Unit, onSeeFees: () -> Unit) {
+    val seats = (dues as? SeatDuesUiState.Loaded)?.seats.orEmpty()
+    ShikkhokCard(modifier = Modifier.testTag(TAG_MY_BATCHES_DUES)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(
+                    when {
+                        dues !is SeatDuesUiState.Loaded -> R.string.nav_fees
+                        seats.isNotEmpty() -> R.string.fam_fees_due_title
+                        else -> R.string.payments_nothing_due
+                    },
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).asHeading(),
+            )
+            TextAction(stringResource(R.string.fam_see_fees), onSeeFees)
+        }
+        if (dues is SeatDuesUiState.Failed) {
+            Text(
+                stringResource(R.string.guardian_payments_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        seats.forEach { seat ->
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+            Text(
+                Numerals.freeText(seat.batchName),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                listOfNotNull(
+                    monthName(seat.period, short = false),
+                    seat.laterPeriods.takeIf { it > 0 }?.let {
+                        stringResource(R.string.guardian_more_owed, Numerals.count(it), Numerals.money(seat.totalDue))
+                    },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            PrimaryButton(
+                text =
+                    if (offline) {
+                        stringResource(R.string.pay_needs_connection)
+                    } else {
+                        stringResource(R.string.guardian_pay_amount, Numerals.money(seat.totalDue))
+                    },
+                onClick = { onPay(seat.enrollmentId) },
+                enabled = !offline,
+                modifier = Modifier.fillMaxWidth().testTag(TAG_MY_BATCHES_PAY),
+            )
+        }
+    }
+}
+
+/** The home's "Fees due" card. */
+const val TAG_MY_BATCHES_DUES: String = "my_batches_dues"
 
 /**
  * A small grey label over a value.

@@ -39,7 +39,7 @@ class LogOutSheetTest {
         var logOuts = 0
         compose.setContent { LogOutSheetContent(unsent = 2, onConfirm = { logOuts++ }, onDismiss = { stays++ }) }
 
-        compose.onNodeWithText("Log out of ShikkhokPlus?").assertIsDisplayed()
+        compose.onNodeWithText("Sign out of ShikkhokPlus?").assertIsDisplayed()
         compose.onNodeWithText("2 records haven't been sent yet.").assertIsDisplayed()
         compose.onNodeWithText("Stay and send them first").assertIsDisplayed()
 
@@ -53,7 +53,7 @@ class LogOutSheetTest {
         var logOuts = 0
         compose.setContent { LogOutSheetContent(unsent = 2, onConfirm = { logOuts++ }, onDismiss = {}) }
 
-        compose.onNodeWithText("Log out anyway").assertIsDisplayed()
+        compose.onNodeWithText("Sign out anyway").assertIsDisplayed()
         compose.onNodeWithTag(TAG_LOG_OUT_CONFIRM).performClick()
 
         assertEquals(1, logOuts)

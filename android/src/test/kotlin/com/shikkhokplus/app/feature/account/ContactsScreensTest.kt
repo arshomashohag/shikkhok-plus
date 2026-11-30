@@ -70,11 +70,13 @@ class ContactsScreensTest {
         }
 
         compose.onNodeWithTag(contactActionTag(IdentifierKind.PHONE, "replace")).performScrollTo().performClick()
-        compose.onNodeWithTag(contactActionTag(IdentifierKind.PHONE, "remove")).performScrollTo().performClick()
         compose.onNodeWithTag(contactActionTag(IdentifierKind.EMAIL, "add")).performScrollTo().performClick()
 
-        assertEquals(listOf("replace-PHONE", "remove-PHONE", "add-EMAIL"), calls)
+        assertEquals(listOf("replace-PHONE", "add-EMAIL"), calls)
         compose.onNodeWithTag(contactActionTag(IdentifierKind.EMAIL, "remove")).assertDoesNotExist()
+        // v2: the only way to sign in has no Remove, and says why.
+        compose.onNodeWithTag(contactActionTag(IdentifierKind.PHONE, "remove")).assertDoesNotExist()
+        compose.onNodeWithText("This is your only way to sign in", substring = true).assertExists()
     }
 
     @Test

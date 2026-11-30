@@ -90,6 +90,43 @@ data class PayForm(
     val note: String = "",
 )
 
+/**
+ * Where in the three steps a way of paying stands [v2].
+ *
+ * Mobile money has all three: choose, send the money in the app, tell
+ * the teacher. A bank transfer shows its details and the form together
+ * (steps 2 and 3). Cash is "hand it to the teacher", with a way to say
+ * it was already handed over.
+ */
+enum class PayStep {
+    /** Step 2, mobile money: the number and amount to send, with Copy. */
+    SEND,
+
+    /** Step 3: the reference, amount and date for the teacher to check. */
+    TELL,
+
+    /** Cash: what to do at the centre; nothing to send from here. */
+    CASH,
+}
+
+/** What still stops "Send for checking", listed under the button. */
+enum class Missing {
+    /** Who the payment is for. */
+    SEATS,
+
+    /** The mobile transaction ID. */
+    TRANSACTION_ID,
+
+    /** The bank account it came from. */
+    FROM_ACCOUNT,
+
+    /** The amount sent. */
+    AMOUNT,
+
+    /** The day it was paid. */
+    PAID_ON,
+}
+
 /** Why the form will not send yet, as the form can tell. Format only. */
 enum class FormProblem {
     /** The transaction ID is too short to be one. */
@@ -147,11 +184,29 @@ sealed interface PayUiState {
     data object NoSeats : PayUiState
 
     /**
-     * F2: choosing how to pay.
+     * Step 1: who and what the payment is for, what the server says is
+     * owed, and the way of paying.
      *
      * @property scope The batch, children and methods
+     * @property picked The way of paying chosen so far, or null; Continue
+     *   opens it
+     * @property owed The server's owed line for the chosen seats, or null
+     *   while it is read or when it could not be
+     * @property owedLoading Whether that read is in flight; Continue waits
+     *   for it, so an old figure is never carried into the amount
+     * @property owedFailed Whether that read failed; the amount is then typed
+     * @property forFee The exam or other fee the payment is for, or null
+     * @property feeOptions The fees the server says it could be for
      */
-    data class Methods(val scope: PayScope) : PayUiState
+    data class Methods(
+        val scope: PayScope,
+        val picked: PayChoice? = null,
+        val owed: OwedTogetherDto? = null,
+        val owedLoading: Boolean = false,
+        val owedFailed: Boolean = false,
+        val forFee: String? = null,
+        val feeOptions: List<ExtraFeeRefDto> = emptyList(),
+    ) : PayUiState
 
     /**
      * F3 and F4: the form for one way of paying.
@@ -175,6 +230,7 @@ sealed interface PayUiState {
      *   the server's owed figure, or null. An amount still equal to it is
      *   the form's, not the payer's, and is replaced when the owed figure
      *   is read again; anything else the payer typed is kept
+     * @property step Which step of the way of paying is shown
      */
     data class Filling(
         val scope: PayScope,
@@ -188,6 +244,7 @@ sealed interface PayUiState {
         val forFee: String? = null,
         val feeOptions: List<ExtraFeeRefDto> = emptyList(),
         val suggestedAmount: String? = null,
+        val step: PayStep = PayStep.TELL,
     ) : PayUiState
 
     /**

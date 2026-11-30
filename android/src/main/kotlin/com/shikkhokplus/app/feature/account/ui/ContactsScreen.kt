@@ -97,8 +97,12 @@ fun ContactsScreen(state: ContactsUiState, actions: ContactsActions) {
                         modifier = Modifier.testTag(TAG_CONTACTS_PASSWORD_NOTE),
                     )
                 }
-                Card(state.phone, state.removedKind == IdentifierKind.PHONE, actions)
-                Card(state.email, state.removedKind == IdentifierKind.EMAIL, actions)
+                // **No Remove on the only way to sign in** (v2): the
+                // server would refuse it, so it is not offered, and the
+                // card says why and what to add first.
+                val both = state.phone.present && state.email.present
+                Card(state.phone, state.removedKind == IdentifierKind.PHONE, actions, only = !both)
+                Card(state.email, state.removedKind == IdentifierKind.EMAIL, actions, only = !both)
             }
         }
     }
@@ -112,7 +116,7 @@ fun ContactsScreen(state: ContactsUiState, actions: ContactsActions) {
  * @param actions What the controls call
  */
 @Composable
-private fun Card(card: ContactCard, removed: Boolean, actions: ContactsActions) {
+private fun Card(card: ContactCard, removed: Boolean, actions: ContactsActions, only: Boolean = false) {
     val phone = card.kind == IdentifierKind.PHONE
     ShikkhokCard(modifier = Modifier.testTag(contactCardTag(card.kind))) {
         Text(
@@ -128,10 +132,22 @@ private fun Card(card: ContactCard, removed: Boolean, actions: ContactsActions) 
                     onClick = { actions.onReplace(card.kind) },
                     modifier = Modifier.testTag(contactActionTag(card.kind, "replace")),
                 )
-                TextAction(
-                    text = stringResource(R.string.contacts_remove),
-                    onClick = { actions.onRemove(card) },
-                    modifier = Modifier.testTag(contactActionTag(card.kind, "remove")),
+                if (!only) {
+                    TextAction(
+                        text = stringResource(R.string.contacts_remove),
+                        onClick = { actions.onRemove(card) },
+                        modifier = Modifier.testTag(contactActionTag(card.kind, "remove")),
+                    )
+                }
+            }
+            if (only) {
+                Text(
+                    text =
+                        stringResource(
+                            if (phone) R.string.fam_contacts_only_phone else R.string.fam_contacts_only_email,
+                        ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {

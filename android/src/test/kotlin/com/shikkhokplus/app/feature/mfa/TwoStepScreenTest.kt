@@ -43,6 +43,7 @@ import com.shikkhokplus.app.feature.mfa.ui.TwoStepActions
 import com.shikkhokplus.app.feature.mfa.ui.TwoStepScreen
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -199,6 +200,24 @@ class TwoStepScreenTest {
 
         compose.onNodeWithTag(TAG_TWO_STEP_RETRY).performScrollTo().performClick()
         assertEquals(1, confirmed)
+    }
+
+    @Test
+    fun `leaving the recovery codes by Back asks first`() {
+        // v2: the codes are shown once, so Back asks before dropping them.
+        var saved = 0
+        render(
+            loaded(status(enabled = true, left = 10), MfaFlow.Codes(List(10) { "CODE$it-XXXXX" }, false)),
+            TwoStepActions(onFinishCodes = { saved++ }),
+        )
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(0, saved)
+        compose
+            .onNodeWithTag(com.shikkhokplus.app.core.designsystem.TAG_CONFIRM)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        assertEquals(1, saved)
     }
 
     @Test

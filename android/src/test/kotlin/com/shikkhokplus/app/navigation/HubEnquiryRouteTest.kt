@@ -234,7 +234,7 @@ class HubEnquiryRouteTest : HubEnquiryRouteHarness() {
         }
         compose.runOnIdle { nav.navigate(Destination.Profile.route) }
 
-        waitForText("Log out")
+        waitForText("Sign out")
         compose.waitUntil(timeoutMillis = 5_000) { asked.get() >= 1 }
         compose.waitForIdle()
         assertTrue(compose.onAllNodesWithTag(TAG_PROFILE_MY_ENQUIRIES).fetchSemanticsNodes().isEmpty())

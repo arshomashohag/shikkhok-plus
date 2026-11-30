@@ -26,9 +26,7 @@ import com.shikkhokplus.app.core.ui.TAG_CONFIRM_PASSWORD
 import com.shikkhokplus.app.core.ui.TAG_NEW_PASSWORD
 import com.shikkhokplus.app.feature.auth.ui.TAG_CODE_REQUEST
 import com.shikkhokplus.app.feature.auth.ui.TAG_CODE_REQUEST_BACK
-import com.shikkhokplus.app.feature.auth.ui.TAG_FIRST_PASSWORD
-import com.shikkhokplus.app.feature.auth.ui.TAG_FORGOT_PASSWORD
-import com.shikkhokplus.app.feature.auth.ui.TAG_HINT_GET_CODE
+import com.shikkhokplus.app.feature.auth.ui.TAG_CODE_INSTEAD
 import com.shikkhokplus.app.feature.auth.ui.TAG_IDENTIFIER_FIELD
 import com.shikkhokplus.app.feature.auth.ui.TAG_PASSWORD_FIELD
 import com.shikkhokplus.app.feature.auth.ui.TAG_SIGNING_IN
@@ -208,25 +206,30 @@ class AuthScreenTest {
         compose
             .onNodeWithText("First time signing in with a password, or forgot it? Get a code.")
             .assertExists()
-        compose.onNodeWithTag(TAG_HINT_GET_CODE).performScrollTo().performClick()
+        // v2: the hint points at the one "Get a code instead" below it.
+        compose.onNodeWithTag(TAG_CODE_INSTEAD).performScrollTo().performClick()
         assertEquals(1, opened)
     }
 
     @Test
     fun `a failure the mapper did not mark shows no code-flow hint`() {
         render(AuthUiState.Failed("error.network.unreachable", retryable = true))
-        compose.onNodeWithTag(TAG_HINT_GET_CODE).assertDoesNotExist()
+        compose
+            .onNodeWithText("First time signing in with a password, or forgot it? Get a code.")
+            .assertDoesNotExist()
     }
 
     @Test
-    fun `forgot password and first password both open the code flow`() {
+    fun `get a code instead is the one way to the code flow`() {
+        // v2 replaced "Forgot password?" and "First time? Get a code" with
+        // one path, for both cases.
         var opened = 0
         render(AuthUiState.Idle, AuthActions(onStartCodeFlow = { opened++ }))
 
-        compose.onNodeWithTag(TAG_FORGOT_PASSWORD).performScrollTo().performClick()
-        compose.onNodeWithTag(TAG_FIRST_PASSWORD).performScrollTo().performClick()
+        compose.onNodeWithTag(TAG_CODE_INSTEAD).performScrollTo().performClick()
 
-        assertEquals(2, opened)
+        assertEquals(1, opened)
+        compose.onNodeWithText("Forgot password?").assertDoesNotExist()
     }
 
     // --- The code flow ---------------------------------------------------------

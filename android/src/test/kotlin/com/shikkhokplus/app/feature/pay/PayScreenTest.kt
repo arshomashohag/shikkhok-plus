@@ -33,6 +33,16 @@ import com.shikkhokplus.app.feature.pay.ui.TAG_PAY_METHOD
 import com.shikkhokplus.app.feature.pay.ui.TAG_PAY_OWED
 import com.shikkhokplus.app.feature.pay.ui.TAG_PAY_SEND
 import com.shikkhokplus.app.feature.pay.ui.TAG_PAY_SENT
+import com.shikkhokplus.app.feature.pay.ui.TAG_PAY_CASH_TELL
+import com.shikkhokplus.app.feature.pay.ui.TAG_PAY_CONTINUE
+import com.shikkhokplus.app.feature.pay.ui.TAG_PAY_COPY
+import com.shikkhokplus.app.feature.pay.ui.TAG_PAY_MISSING
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,16 +81,114 @@ class PayScreenTest {
         )
 
     @Test
-    fun `choosing lists the methods and cash`() {
-        val chosen = mutableListOf<PayChoice>()
+    fun `step 1 picks a way of paying and Continue opens it`() {
+        // v2: a tap marks the way of paying; the docked Continue opens it
+        // (previously a tap opened the form at once).
+        val picked = mutableListOf<PayChoice>()
+        var continued = 0
         compose.setContent {
-            ShikkhokTheme { PayScreen(PayUiState.Methods(scope), PayActions(onChoose = { chosen += it })) }
+            ShikkhokTheme {
+                PayScreen(
+                    PayUiState.Methods(scope, picked = PayChoice.Cash),
+                    PayActions(onPick = { picked += it }, onContinue = { continued++ }),
+                )
+            }
         }
 
         compose.onAllNodesWithTag(TAG_PAY_METHOD)[1].performScrollTo().performClick()
-        compose.onNodeWithTag(TAG_PAY_CASH).performScrollTo().performClick()
+        compose.onNodeWithTag(TAG_PAY_CASH).performScrollTo().assertIsSelected().performClick()
+        compose.onNodeWithTag(TAG_PAY_CONTINUE).assertIsEnabled().performClick()
 
-        assertEquals(listOf(PayChoice.Method(bank), PayChoice.Cash), chosen)
+        assertEquals(listOf(PayChoice.Method(bank), PayChoice.Cash), picked)
+        assertEquals(1, continued)
+    }
+
+    @Test
+    fun `Continue waits for a way of paying and for what is owed, and says why`() {
+        var state by mutableStateOf<PayUiState>(PayUiState.Methods(scope))
+        compose.setContent { ShikkhokTheme { PayScreen(state, PayActions()) } }
+
+        compose.onNodeWithTag(TAG_PAY_CONTINUE).assertIsNotEnabled()
+        compose.onNodeWithText("Choose how you will pay to continue.").assertExists()
+
+        state = PayUiState.Methods(scope, picked = PayChoice.Cash, owedLoading = true)
+        compose.waitForIdle()
+        compose.onNodeWithTag(TAG_PAY_CONTINUE).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `mobile money step 2 shows the number and amount with Copy, then I've sent`() {
+        var sent = 0
+        compose.setContent {
+            ShikkhokTheme {
+                PayScreen(
+                    filling(PayChoice.Method(bkash), PayForm("2026-11-02", amount = "2000.00"))
+                        .copy(step = PayStep.SEND),
+                    PayActions(onSentMoney = { sent++ }),
+                    todayIso = "2026-11-02",
+                )
+            }
+        }
+
+        assertEquals(2, compose.onAllNodesWithTag(TAG_PAY_COPY).fetchSemanticsNodes().size)
+        compose.onNodeWithTag(TAG_PAY_ID).assertDoesNotExist()
+        compose.onNodeWithTag(TAG_PAY_SEND).performClick()
+        assertEquals(1, sent)
+    }
+
+    @Test
+    fun `cash says to hand it over and keeps the way to tell the teacher`() {
+        var told = 0
+        var done = 0
+        compose.setContent {
+            ShikkhokTheme {
+                PayScreen(
+                    filling(PayChoice.Cash, PayForm("2026-11-02", amount = "2000.00")).copy(step = PayStep.CASH),
+                    PayActions(onTellCash = { told++ }, onDone = { done++ }),
+                    todayIso = "2026-11-02",
+                )
+            }
+        }
+
+        compose.onNodeWithTag(TAG_PAY_CASH_TELL).performScrollTo().performClick()
+        compose.onNodeWithTag(TAG_PAY_SEND).performClick()
+        assertEquals(1, told)
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun `send for checking lists what is still missing`() {
+        compose.setContent {
+            ShikkhokTheme {
+                PayScreen(
+                    filling(PayChoice.Method(bkash), PayForm("2026-11-02")),
+                    PayActions(),
+                    todayIso = "2026-11-02",
+                )
+            }
+        }
+
+        compose.onNodeWithTag(TAG_PAY_SEND).assertIsNotEnabled()
+        compose.onNodeWithTag(TAG_PAY_MISSING).assertExists()
+        compose.onNodeWithText("• The transaction ID from the bKash SMS", substring = true).assertExists()
+        compose.onNodeWithText("• The amount you sent", substring = true).assertExists()
+    }
+
+    @Test
+    fun `leaving with typed input asks first`() {
+        var closed = 0
+        compose.setContent {
+            ShikkhokTheme {
+                PayScreen(PayUiState.Methods(scope), PayActions(onClose = { closed++ }), typed = true)
+            }
+        }
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(0, closed)
+        // The sheet's window takes the semantics action, as PatternsTest does.
+        compose.onNodeWithTag(TAG_CONFIRM).assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(1, closed)
     }
 
     @Test
@@ -142,17 +250,15 @@ class PayScreenTest {
         val toggled = mutableListOf<String>()
         compose.setContent {
             ShikkhokTheme {
-                PayScreen(
-                    filling(PayChoice.Cash, PayForm("2026-11-02")),
-                    PayActions(onToggleChild = { toggled += it }),
-                    todayIso = "2026-11-02",
-                )
+                // v2: who the payment is for is asked on step 1.
+                PayScreen(PayUiState.Methods(scope), PayActions(onToggleChild = { toggled += it }))
             }
         }
 
         compose.onAllNodesWithTag(TAG_PAY_CHILD)[1].performScrollTo().performClick()
 
         assertEquals(2, compose.onAllNodesWithTag(TAG_PAY_CHILD).fetchSemanticsNodes().size)
+        assertEquals(listOf("e-2"), toggled)
     }
 
     @Test
@@ -218,11 +324,10 @@ class PayScreenTest {
         val fee = ExtraFeeRefDto("f-1", "Half-yearly exam", "exam", "2026-11-20")
         compose.setContent {
             ShikkhokTheme {
+                // v2: what the payment is for is asked on step 1.
                 PayScreen(
-                    filling(PayChoice.Cash, PayForm("2026-11-02", amount = "2000.00"))
-                        .copy(feeOptions = listOf(fee)),
+                    PayUiState.Methods(scope, feeOptions = listOf(fee)),
                     PayActions(onChooseFee = { chosen += it }),
-                    todayIso = "2026-11-02",
                 )
             }
         }
@@ -238,11 +343,7 @@ class PayScreenTest {
     fun `with no fee to choose the payment-for question is not asked`() {
         compose.setContent {
             ShikkhokTheme {
-                PayScreen(
-                    filling(PayChoice.Cash, PayForm("2026-11-02", amount = "2000.00")),
-                    PayActions(),
-                    todayIso = "2026-11-02",
-                )
+                PayScreen(PayUiState.Methods(scope), PayActions())
             }
         }
 
