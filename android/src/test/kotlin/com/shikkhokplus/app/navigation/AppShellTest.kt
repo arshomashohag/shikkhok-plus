@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -158,6 +159,41 @@ class AppShellTest {
         compose.waitForIdle()
         compose.onNodeWithTag("nav_tab_money").assertIsSelected()
         compose.onNodeWithTag(TAG_BOTTOM_NAV).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the Money segments switch between Verify, Dues and This month with the count`() {
+        compose.setContent {
+            ShikkhokTheme {
+                Box(Modifier.size(390.dp, 800.dp)) {
+                    nav = rememberNavController()
+                    AppShell(client, Lens.TEACHER, signedIn = true, navController = nav) {
+                        NavHost(nav, startDestination = Destination.Today.route) {
+                            topLevelRoutesFor(Lens.TEACHER).forEach { route ->
+                                composable(route) {
+                                    androidx.compose.foundation.layout.Column {
+                                        if (route in MONEY_ROUTES) MoneySegments(nav, route) else Text("screen $route")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("nav_tab_money").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("To verify (4)").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(MONEY_SEGMENT_TAGS[1]).performClick()
+        compose.waitForIdle()
+        assertEquals(Destination.Dues.route, nav.currentDestination?.route)
+        compose.onNodeWithTag(MONEY_SEGMENT_TAGS[2]).performClick()
+        compose.waitForIdle()
+        assertEquals(Destination.Collections.route, nav.currentDestination?.route)
+        compose.runOnIdle { nav.popBackStack() }
+        compose.waitForIdle()
+        assertEquals(Destination.Today.route, nav.currentDestination?.route)
     }
 
     @Test

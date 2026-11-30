@@ -78,9 +78,7 @@ internal fun AppShell(
     // re-asks on every route change: approving a payment on Verify drops
     // it from the badge when the teacher moves on.
     LaunchedEffect(route, lens, signedIn) {
-        if (signedIn && lens == Lens.TEACHER && route != null && route in topLevelRoutesFor(lens)) {
-            counter.refresh()
-        }
+        if (signedIn && countsFor(lens, route)) counter.refresh()
     }
 
     val chrome = signedIn && route != null && route !in signedOutRoutes
@@ -91,26 +89,65 @@ internal fun AppShell(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = navLayoutFor(DpSize(maxWidth, maxHeight))
         CompositionLocalProvider(LocalNavLayout provides layout, LocalVerifyCount provides verifyCount) {
-            when {
-                layout == NavLayout.BOTTOM_BAR ->
-                    Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f)) { content() }
-                        if (chrome && route in topLevelRoutesFor(lens)) {
-                            BottomNav(destinations = tabs, selectedIndex = selected, onSelect = onSelect)
-                        }
+            val barShown = chrome && route in topLevelRoutesFor(lens)
+            ShellFrame(
+                layout = layout,
+                chrome = chrome,
+                bar = { if (barShown) BottomNav(destinations = tabs, selectedIndex = selected, onSelect = onSelect) },
+                rail = {
+                    if (layout == NavLayout.LABELLED_RAIL) {
+                        ShikkhokLabelledRail(tabs, selected, onSelect)
+                    } else {
+                        ShikkhokNavRail(tabs, selected, onSelect)
                     }
-                !chrome -> Box(Modifier.fillMaxSize()) { content() }
-                else ->
-                    Row(Modifier.fillMaxSize()) {
-                        if (layout == NavLayout.LABELLED_RAIL) {
-                            ShikkhokLabelledRail(tabs, selected, onSelect)
-                        } else {
-                            ShikkhokNavRail(tabs, selected, onSelect)
-                        }
-                        Box(Modifier.weight(1f)) { content() }
-                    }
-            }
+                },
+                content = content,
+            )
         }
+    }
+}
+
+/**
+ * Whether the to-verify count is worth asking for on this route: a
+ * teacher, on one of their top-level screens.
+ *
+ * @param lens The lens in use
+ * @param route The current route
+ * @return Whether to ask
+ */
+private fun countsFor(lens: Lens?, route: String?): Boolean =
+    lens == Lens.TEACHER && route != null && route in topLevelRoutesFor(lens)
+
+/**
+ * The frame itself: the content with the bar under it, or the rail
+ * beside it.
+ *
+ * @param layout Which navigation the width calls for
+ * @param chrome Whether tabs belong here at all (signed in)
+ * @param bar The phone's bar, drawn under the content
+ * @param rail The tablet's rail, drawn before the content
+ * @param content The graph
+ */
+@Composable
+private fun ShellFrame(
+    layout: NavLayout,
+    chrome: Boolean,
+    bar: @Composable () -> Unit,
+    rail: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    when {
+        layout == NavLayout.BOTTOM_BAR ->
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) { content() }
+                bar()
+            }
+        !chrome -> Box(Modifier.fillMaxSize()) { content() }
+        else ->
+            Row(Modifier.fillMaxSize()) {
+                rail()
+                Box(Modifier.weight(1f)) { content() }
+            }
     }
 }
 

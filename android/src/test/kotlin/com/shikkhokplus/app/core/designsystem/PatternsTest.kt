@@ -4,7 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -14,7 +17,9 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import kotlinx.coroutines.launch
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.platform.testTag
@@ -59,8 +64,10 @@ class PatternsTest {
         }
         compose.onNodeWithText("Remove from Batch A?").assertIsDisplayed()
         compose.onNodeWithText("Future fees stop. Dues already owed stay on record.").assertIsDisplayed()
-        compose.onNodeWithTag(TAG_CONFIRM).assertIsDisplayed().performClick()
-        compose.onNodeWithText("Go back").performClick()
+        compose.onNodeWithTag(TAG_CONFIRM).assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+        // The sheet's own wording, from the string bundle.
+        compose.onNodeWithTag(TAG_CONFIRM_DISMISS).assertTextEquals("Go back")
+        compose.onNodeWithTag(TAG_CONFIRM_DISMISS).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, confirmed)
         assertEquals(1, dismissed)
     }
@@ -125,7 +132,12 @@ class PatternsTest {
             ShikkhokTheme {
                 Column {
                     ShikkhokFilterChip("Late only", selected = true, onClick = {}, modifier = Modifier.testTag("on"))
-                    ShikkhokFilterChip("Not reminded", selected = false, onClick = {}, modifier = Modifier.testTag("off"))
+                    ShikkhokFilterChip(
+                        "Not reminded",
+                        selected = false,
+                        onClick = {},
+                        modifier = Modifier.testTag("off"),
+                    )
                 }
             }
         }
@@ -184,12 +196,69 @@ class PatternsTest {
     }
 
     @Test
+    fun `a status badge shows its word in every tone`() {
+        compose.setContent {
+            ShikkhokTheme {
+                Column {
+                    BadgeTone.entries.forEach { tone -> StatusBadge(label = "word ${tone.name}", tone = tone) }
+                }
+            }
+        }
+        BadgeTone.entries.forEach { compose.onNodeWithText("word ${it.name}").assertIsDisplayed() }
+    }
+
+    @Test
+    fun `a result message appears in the snackbar host and is announced`() {
+        val host = androidx.compose.material3.SnackbarHostState()
+        compose.setContent {
+            ShikkhokTheme {
+                ScreenScaffold(title = "Verify payments", snackbarHostState = host) { Text("body") }
+            }
+        }
+        compose.runOnIdle { kotlinx.coroutines.MainScope().launchShow(host, "Payment approved") }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("Payment approved").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Payment approved").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an empty state can carry its icon`() {
+        compose.setContent {
+            ShikkhokTheme {
+                EmptyState(
+                    title = "No batches yet",
+                    body = "Create your first batch.",
+                    icon = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.Black),
+                ) { PrimaryButton("Create batch", onClick = {}) }
+            }
+        }
+        compose.onNodeWithText("No batches yet").assertIsDisplayed()
+        compose.onNodeWithText("Create batch").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a list fills a wide window and a form keeps a readable width`() {
+        assertEquals(480.dp, ContentWidth.Readable.max)
+        assertEquals(1280.dp, ContentWidth.Fill.max)
+    }
+
+    private fun kotlinx.coroutines.CoroutineScope.launchShow(
+        host: androidx.compose.material3.SnackbarHostState,
+        text: String,
+    ) {
+        launch { host.showSnackbar(text) }
+    }
+
+    @Test
     fun `an urgent count speaks its words, not the bare number`() {
         compose.setContent {
             ShikkhokTheme { UrgentCountBadge(count = 120, description = "120 payments to verify") }
         }
         compose
             .onNodeWithTag(TAG_URGENT_COUNT)
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("120 payments to verify")))
+            .assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("120 payments to verify")),
+            )
     }
 }

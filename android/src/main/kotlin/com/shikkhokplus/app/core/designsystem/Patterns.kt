@@ -26,7 +26,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -257,10 +257,10 @@ fun ConfirmationSheet(
  * Announced by TalkBack as it appears (a polite live region), so a
  * person who cannot see the banner still hears that the write failed.
  *
- * @param title What failed, such as "Attendance not saved."
+ * @param title What failed, such as that the attendance was not saved
  * @param modifier The layout modifier
- * @param body What it means, such as "No connection. Nothing was
- *   queued — your marks are still on screen."; null for none
+ * @param body What it means and what was kept, such as that nothing was
+ *   queued and the marks are still on screen; null for none
  * @param onRetry Called by Retry; null when a retry cannot help (the
  *   server said so)
  * @param retryLabel The retry's text
@@ -324,8 +324,8 @@ fun ShikkhokSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier
 }
 
 /**
- * A filter chip (DS-Components, "Selection chips"): a 36dp pill with a
- * 48dp touch target, which fixes the 32dp filter pills of audit P8.
+ * A filter chip (DS-Components, "Selection chips"): a 36dp pill inside a
+ * 48dp-tall control, which fixes the 32dp filter pills of audit P8.
  *
  * **A real control for TalkBack**: a checkbox that states whether it is
  * on, or — inside a [FilterChipRow] with `singleChoice` — a radio button
@@ -354,22 +354,29 @@ fun ShikkhokFilterChip(
         } else {
             Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
         }
-    Row(
+    // The control itself is 48dp tall (the tappable, announced node); the
+    // pill drawn inside it is the design's 36dp.
+    Box(
         modifier
-            .minimumInteractiveComponentSize()
-            .heightIn(min = 36.dp)
             .then(interaction)
-            .background(if (selected) colors.primaryContainer else colors.surface, shape)
-            .border(1.dp, if (selected) colors.primaryContainer else colors.outlineVariant, shape)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .heightIn(min = Reach.touch),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-            maxLines = 1,
-        )
+        Row(
+            Modifier
+                .heightIn(min = 36.dp)
+                .background(if (selected) colors.primaryContainer else colors.surface, shape)
+                .border(1.dp, if (selected) colors.primaryContainer else colors.outlineVariant, shape)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }
 

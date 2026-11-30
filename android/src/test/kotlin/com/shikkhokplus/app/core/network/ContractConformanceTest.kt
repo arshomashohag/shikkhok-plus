@@ -120,6 +120,8 @@ class ContractConformanceTest {
             ),
             Contract("/v1/me/enrollments", ListSerializer(StudentBatchDto.serializer())),
             Contract("/v1/claims/queue", VerificationQueueDto.serializer()),
+            // The Money tab's to-verify badge (v2 shell).
+            Contract("/v1/claims/queue/count", VerificationQueueCountDto.serializer()),
             Contract("/v1/payments/{submission_id}", PaymentReviewDto.serializer()),
             Contract("/v1/batches/{batch_id}/fees", BatchFeesDto.serializer()),
             Contract("/v1/analytics/collections", CollectionsDto.serializer()),

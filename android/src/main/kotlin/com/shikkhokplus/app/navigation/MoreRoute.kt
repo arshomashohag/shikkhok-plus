@@ -99,7 +99,8 @@ internal fun NavGraphBuilder.moreRoute(
                     navigate = { route -> navController.openRoute(route, session.lens) },
                 ).copy(
                     // Any lens: whoever sent a join request can withdraw it [H5].
-                    onMyEnquiries = myEnquiriesOpener(client) { navController.navigate(Destination.HubMyEnquiries.route) },
+                    onMyEnquiries =
+                        myEnquiriesOpener(client) { navController.navigate(Destination.HubMyEnquiries.route) },
                 ),
             )
         }
