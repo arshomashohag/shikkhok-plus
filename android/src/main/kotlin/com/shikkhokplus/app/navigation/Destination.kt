@@ -605,11 +605,9 @@ sealed interface Destination {
      * The family's Fees tab (v2: student "My batches · Fees · More",
      * guardian "Children · Fees · More"): what is owed, one tap from home.
      *
-     * **An interim destination.** Until the family module builds the
-     * proper Fees screen, this route opens the existing pay flow on the
-     * lens's own seats, which lists what each seat owes before any money
-     * is sent. The route name is the web's (`/fees`) and stays when the
-     * screen behind it is replaced.
+     * Per seat: what is owed, payments waiting and not accepted, and
+     * "Pay ৳X" where the server lists the seat as payable. The route
+     * name is the web's (`/fees`).
      */
     data object FamilyFees : Destination {
         override val route: String = "fees"

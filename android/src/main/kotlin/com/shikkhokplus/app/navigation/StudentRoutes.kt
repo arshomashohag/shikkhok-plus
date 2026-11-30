@@ -2,10 +2,6 @@ package com.shikkhokplus.app.navigation
 
 import com.shikkhokplus.app.core.offline.OfflineStudentRepository
 import com.shikkhokplus.app.core.offline.LocalOfflineCopies
-import com.shikkhokplus.app.feature.pay.ui.PayScreen
-import com.shikkhokplus.app.feature.pay.ui.PayActions
-import com.shikkhokplus.app.feature.pay.PayViewModel
-import com.shikkhokplus.app.core.network.HttpPayRepository
 import com.shikkhokplus.app.core.network.HttpInboxRepository
 import com.shikkhokplus.app.feature.inbox.InboxDetailViewModel
 import com.shikkhokplus.app.feature.inbox.InboxTarget
@@ -25,6 +21,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.shikkhokplus.app.core.network.HttpStudentRepository
+import com.shikkhokplus.app.core.network.HttpSeatDuesRepository
+import com.shikkhokplus.app.feature.familyfees.SeatDuesViewModel
 import com.shikkhokplus.app.feature.fees.FeeReader
 import com.shikkhokplus.app.feature.marks.MarksheetReader
 import com.shikkhokplus.app.feature.student.MyBatchesViewModel
@@ -58,8 +56,13 @@ internal fun NavGraphBuilder.studentRoutes(
                 MyBatchesViewModel(copies?.let { OfflineStudentRepository(network, it, reader) } ?: network)
             }
         val state by model.state.collectAsState()
+        val dues: SeatDuesViewModel = viewModel { SeatDuesViewModel(HttpSeatDuesRepository(client)) }
+        val duesState by dues.state.collectAsState()
 
-        LaunchedEffect(Unit) { model.load() }
+        LaunchedEffect(Unit) {
+            model.load()
+            dues.load()
+        }
 
         // v2: the student has a bar (My batches · Fees · More), so More is
         // a tab, and the bell comes from TopLevel as on every home.
@@ -69,8 +72,10 @@ internal fun NavGraphBuilder.studentRoutes(
                 onOpen = { seat -> navController.navigate(Destination.StudentBatch.of(seat)) },
                 onRetry = model::retry,
                 bottomBar = bottomBar,
-                // The student's own pay flow, at `me/fee-pay` (audit P1).
-                onPay = { navController.navigate(Destination.Pay.of()) },
+                // THAT seat's pay flow, at `me/fee-pay?seat=` (audit P1).
+                onPay = { seat -> navController.navigate(Destination.Pay.of(seat)) },
+                dues = duesState,
+                onSeeFees = { navController.openTopLevel(Destination.FamilyFees.route) },
             )
         }
     }
@@ -87,26 +92,7 @@ internal fun NavGraphBuilder.studentRoutes(
             ),
     ) { entry ->
         val seat = entry.arguments?.getString(Destination.Pay.ARG_SEAT)
-        val model: PayViewModel = viewModel { PayViewModel(HttpPayRepository(client)) }
-        val state by model.state.collectAsState()
-
-        LaunchedEffect(seat) { model.load(seat) }
-
-        PayScreen(
-            state = state,
-            actions =
-                PayActions(
-                    onClose = { navController.popBackStack() },
-                    onChoose = model::choose,
-                    onBack = model::back,
-                    onBatch = model::chooseBatch,
-                    onToggleChild = model::toggleChild,
-                    onChooseFee = model::chooseFee,
-                    onType = model::type,
-                    onSend = model::send,
-                    onRetry = { model.load(seat) },
-                ),
-        )
+        PayFlowRoute(client, navController, FamilyReader.SELF, seat, key = "pay-${seat.orEmpty()}")
     }
 
     composable(Destination.Inbox.route) {

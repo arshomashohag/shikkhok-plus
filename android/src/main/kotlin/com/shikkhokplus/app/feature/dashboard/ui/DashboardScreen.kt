@@ -19,6 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import com.shikkhokplus.app.core.designsystem.asHeading
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -104,6 +110,8 @@ const val TAG_DASHBOARD_SEND_MONEY: String = "dashboard_send_money"
  * @property onSendMoney Send money, for a student or guardian
  * @property onRetry Ask again after a failure
  * @property onBack The back arrow
+ * @property onExam Open one exam's marksheet, by its id; null where the
+ *   reader has no marksheet to open (a teacher)
  */
 data class DashboardActions(
     val onRange: (DashboardRange) -> Unit = {},
@@ -113,6 +121,7 @@ data class DashboardActions(
     val onSendMoney: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onBack: (() -> Unit)? = null,
+    val onExam: ((String) -> Unit)? = null,
 )
 
 /**
@@ -207,7 +216,7 @@ private fun Dashboard(
         RangeChips(state.range, actions.onRange)
         Tiles(state)
         AttendanceSection(state)
-        ExamsSection(state)
+        ExamsSection(state, actions.onExam)
         FeesSection(state, actions)
     }
 }
@@ -354,9 +363,13 @@ private fun AttendanceSection(state: DashboardUiState.Loaded) {
 }
 
 @Composable
-private fun ExamsSection(state: DashboardUiState.Loaded) {
+private fun ExamsSection(state: DashboardUiState.Loaded, onExam: ((String) -> Unit)?) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.dashboard_exams_title), style = MaterialTheme.typography.titleSmall)
+        Text(
+            stringResource(R.string.dashboard_exams_title),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.asHeading(),
+        )
         if (state.exams.isEmpty()) {
             EmptyState(
                 title = stringResource(R.string.dashboard_exams_empty_title),
@@ -365,30 +378,134 @@ private fun ExamsSection(state: DashboardUiState.Loaded) {
             )
             return
         }
+        // The chart's alternative (v2): the same figures as a table, for
+        // a screen reader or anyone who reads numbers better than lines.
+        var table by rememberSaveable { mutableStateOf(false) }
         val series = marksSeries(state.exams)
         val ink = MaterialTheme.colorScheme.primary
-        val description = stringResource(R.string.dashboard_exam_chart_desc, Numerals.count(state.exams.size))
-        Box(Modifier.semantics { contentDescription = description }) { MarksLine(series, ink) }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Legend(stringResource(R.string.dashboard_legend_marks), ink, Modifier)
-            if (series.hasAverage) {
-                Legend(
-                    stringResource(R.string.dashboard_legend_average),
-                    MaterialTheme.colorScheme.outline,
-                    Modifier.testTag(TAG_DASHBOARD_AVERAGE_LEGEND),
-                )
-            }
-            if (series.hasHighest) {
-                Legend(
-                    stringResource(R.string.dashboard_legend_highest),
-                    MaterialTheme.colorScheme.secondary,
-                    Modifier.testTag(TAG_DASHBOARD_HIGHEST_LEGEND),
-                )
+        if (table) {
+            MarksTable(state.exams)
+        } else {
+            val description = stringResource(R.string.fam_progress_chart_label, Numerals.count(state.exams.size))
+            Box(Modifier.semantics { contentDescription = description }) { MarksLine(series, ink) }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Legend(stringResource(R.string.dashboard_legend_marks), ink, Modifier)
+                if (series.hasAverage) {
+                    Legend(
+                        stringResource(R.string.dashboard_legend_average),
+                        MaterialTheme.colorScheme.outline,
+                        Modifier.testTag(TAG_DASHBOARD_AVERAGE_LEGEND),
+                    )
+                }
+                if (series.hasHighest) {
+                    Legend(
+                        stringResource(R.string.dashboard_legend_highest),
+                        MaterialTheme.colorScheme.secondary,
+                        Modifier.testTag(TAG_DASHBOARD_HIGHEST_LEGEND),
+                    )
+                }
             }
         }
+        TextAction(
+            stringResource(if (table) R.string.fam_progress_show_chart else R.string.fam_progress_show_table),
+            { table = !table },
+            Modifier.testTag(TAG_DASHBOARD_TABLE_TOGGLE),
+        )
         LatestExam(state.exams.last())
+        // Each exam opens its marksheet, newest first, where the reader
+        // has one (a student or a guardian).
+        if (onExam != null) {
+            state.exams.asReversed().forEach { exam -> ExamRow(exam) { onExam(exam.examId) } }
+        }
     }
 }
+
+/**
+ * The chart's figures as rows: each exam, the seat's mark out of the
+ * total, and the batch average and highest where the server sent them.
+ *
+ * @param exams The exams, oldest first, as the chart draws them
+ */
+@Composable
+private fun MarksTable(exams: List<DashboardExamDto>) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .testTag(TAG_DASHBOARD_TABLE)
+            .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        exams.forEach { exam ->
+            val line =
+                listOfNotNull(
+                    Numerals.freeText(exam.title) + " · " + shortDate(exam.date),
+                    stringResource(
+                        R.string.fam_progress_row_marks,
+                        exam.marks?.let(Numerals::mark) ?: "–",
+                        Numerals.count(exam.total),
+                    ),
+                    exam.batchAverage?.let {
+                        stringResource(R.string.fam_progress_row_average, Numerals.mark(it))
+                    },
+                    exam.batchHighest?.let {
+                        stringResource(R.string.fam_progress_row_highest, Numerals.mark(it))
+                    },
+                )
+            Text(
+                line.joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+            )
+        }
+    }
+}
+
+/**
+ * One exam, opening its marksheet.
+ *
+ * @param exam The exam
+ * @param onOpen Called when tapped
+ */
+@Composable
+private fun ExamRow(exam: DashboardExamDto, onOpen: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .testTag(TAG_DASHBOARD_EXAM_ROW)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(Numerals.freeText(exam.title), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                listOfNotNull(exam.subject?.let(Numerals::freeText), shortDate(exam.date)).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            stringResource(
+                R.string.fam_progress_row_marks,
+                exam.marks?.let(Numerals::mark) ?: "–",
+                Numerals.count(exam.total),
+            ),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text("›", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+/** The chart-or-table switch. Not user-visible text. */
+const val TAG_DASHBOARD_TABLE_TOGGLE: String = "dashboard_table_toggle"
+
+/** The chart's table alternative. Not user-visible text. */
+const val TAG_DASHBOARD_TABLE: String = "dashboard_table"
+
+/** One exam row, opening its marksheet. Not user-visible text. */
+const val TAG_DASHBOARD_EXAM_ROW: String = "dashboard_exam_row"
 
 @Composable
 private fun Legend(

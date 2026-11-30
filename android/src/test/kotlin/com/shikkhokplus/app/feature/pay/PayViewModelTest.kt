@@ -694,5 +694,4 @@ class PayViewModelTest {
         advanceUntilIdle()
         assertEquals("700", assertIs<PayUiState.Filling>(model.state.value).form.amount)
     }
-
 }

@@ -66,7 +66,6 @@ import com.shikkhokplus.app.feature.marks.MarksViewModel
 import com.shikkhokplus.app.feature.marks.MarksheetReader
 import com.shikkhokplus.app.feature.marks.ui.MarksheetScreen
 import com.shikkhokplus.app.feature.dashboard.DashboardReader
-import com.shikkhokplus.app.feature.marks.ui.ProgressScreen
 import com.shikkhokplus.app.feature.profile.ProfileViewModel
 import com.shikkhokplus.app.feature.profile.ui.MoreActions
 import io.ktor.client.HttpClient
@@ -472,22 +471,18 @@ private fun ShikkhokGraph(
             val child = args?.getString(Destination.Progress.ARG_CHILD).orEmpty()
             val batch = args?.getString(Destination.Progress.ARG_BATCH).orEmpty()
 
-            val model: MarksViewModel =
-                viewModel(key = seat) { MarksViewModel(HttpMarksRepository(client)) }
-            val state by model.state.collectAsState()
-
-            LaunchedEffect(seat) { model.loadProgress(seat, reader, child, batch) }
-
-            ProgressScreen(
-                state = state,
-                onRetry = model::retry,
-                onBack = { navController.popBackStack() },
-                onOpenExam = { examId ->
-                    navController.navigate(
-                        Destination.Marksheet.of(examId, seat, reader.name),
-                    )
-                },
-            )
+            // **A redirect, not a second progress screen** (v2). Nothing in
+            // the app opened this route (audit P15); the family's progress is
+            // the dashboard, which now carries the chart, its table and the
+            // exam rows to the marksheet. The route stays so an old link
+            // still lands somewhere true.
+            LaunchedEffect(seat) {
+                val dashboardReader =
+                    if (reader == MarksheetReader.CHILD) DashboardReader.GUARDIAN else DashboardReader.STUDENT
+                navController.navigate(Destination.Dashboard.of(seat, dashboardReader.name, child, batch)) {
+                    popUpTo(Destination.Progress.route) { inclusive = true }
+                }
+            }
         }
 
         composable(

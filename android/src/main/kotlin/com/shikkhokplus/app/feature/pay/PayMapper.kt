@@ -86,6 +86,74 @@ object PayMapper {
     }
 
     /**
+     * What still stops "Send for checking", in the form's order, so the
+     * button never sits disabled without saying why [v2].
+     *
+     * @param filling The form as it stands
+     * @return Each missing piece; empty when nothing is missing
+     */
+    fun missing(filling: PayUiState.Filling): List<Missing> {
+        val form = filling.form
+        val kind = (filling.choice as? PayChoice.Method)?.method?.kind
+        return buildList {
+            if (filling.scope.selected.isEmpty()) add(Missing.SEATS)
+            if (kind == "mobile" && form.transactionId.isBlank()) add(Missing.TRANSACTION_ID)
+            if (kind == "bank" && form.fromAccount.isBlank()) add(Missing.FROM_ACCOUNT)
+            if (Money.fromTyped(form.amount) == null) add(Missing.AMOUNT)
+            if (form.paidOn.isBlank()) add(Missing.PAID_ON)
+        }
+    }
+
+    /**
+     * The step a way of paying opens on: mobile money on "send the money",
+     * a bank on its details and form together, cash on "hand it over".
+     *
+     * @param choice The way of paying
+     * @return The first step after choosing
+     */
+    fun firstStep(choice: PayChoice): PayStep =
+        when {
+            choice is PayChoice.Cash -> PayStep.CASH
+            (choice as PayChoice.Method).method.kind == "mobile" -> PayStep.SEND
+            else -> PayStep.TELL
+        }
+
+    /**
+     * Whether leaving now would lose something the payer typed, which
+     * asks "Discard what you typed?" first. An amount the form filled in
+     * from the server's figure is the form's, not the payer's.
+     *
+     * @param form What has been typed
+     * @param suggested The amount the form last filled in, or null
+     * @return Whether there is typed input to lose
+     */
+    fun hasTyped(form: PayForm, suggested: String?): Boolean =
+        form.transactionId.isNotBlank() || form.fromAccount.isNotBlank() || form.note.isNotBlank() ||
+            (form.amount.isNotBlank() && form.amount != suggested.orEmpty())
+
+    /**
+     * The figure a step names ("Pay ৳3,000 by bKash"): what was typed
+     * when it reads as an amount above zero, else the server's owed
+     * figure when above zero, else none. A choice between two figures,
+     * never a sum.
+     *
+     * @param typed The amount as typed
+     * @param owed The server's owed figure, or null
+     * @return The figure to show, or null
+     */
+    fun shownAmount(typed: String, owed: Money?): Money? =
+        Money.fromTyped(typed)?.takeIf { it.amount.signum() > 0 } ?: owed?.takeIf { it.amount.signum() > 0 }
+
+    /**
+     * The amount as a payer pastes it into a mobile-money app: the digits
+     * and point with no symbol, and no ".00" for a whole figure.
+     *
+     * @param amount The amount
+     * @return The text to copy
+     */
+    fun copyText(amount: Money): String = amount.toString().removeSuffix(".00")
+
+    /**
      * Read the server's status for a sent payment.
      *
      * **Not always `pending`.** A resend carrying a replay key the server
