@@ -7,7 +7,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.shikkhokplus.app.feature.auth.ui.HELP_LINE_DISPLAY
 import com.shikkhokplus.app.feature.auth.ui.SignedOutBar
 import com.shikkhokplus.app.feature.auth.ui.TAG_HELP_CALL
@@ -24,7 +26,7 @@ import kotlin.test.assertEquals
  * row shows the help line and hands the dialler exactly that number.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w400dp-h1600dp")
 class HelpLineTest {
     @get:Rule
     val compose = createComposeRule()
@@ -53,7 +55,9 @@ class HelpLineTest {
         compose.onNodeWithText(HELP_LINE_DISPLAY).assertIsDisplayed()
         assertEquals("+880 1995-835189", HELP_LINE_DISPLAY)
 
-        compose.onNodeWithTag(TAG_HELP_CALL).performClick()
+        // The row's own click action, as TalkBack invokes it: under
+        // Robolectric the sheet's full-screen scrim takes injected touches.
+        compose.onNodeWithTag(TAG_HELP_CALL).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("tel:+8801995835189"), opened)
     }
 
@@ -65,7 +69,7 @@ class HelpLineTest {
             },
         )
 
-        compose.onNodeWithTag(TAG_HELP_CALL).performClick()
+        compose.onNodeWithTag(TAG_HELP_CALL).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText(HELP_LINE_DISPLAY).assertIsDisplayed()
     }
 }

@@ -111,8 +111,16 @@ fun SignedOutBar(
             Modifier.testTag(TAG_SIGNED_OUT_HELP),
         )
     }
+    // Read here, not inside the sheet: the sheet is its own window, which
+    // supplies its own platform handler and would hide this one. A tel:
+    // link opens the dialler with the number filled in -- no call
+    // permission, and nothing is dialled until the person presses call. A
+    // tablet with no dialler has nothing to open; the number stays on
+    // screen to read.
+    val uriHandler = LocalUriHandler.current
     if (helping) {
         HelpSheet(
+            onCall = { runCatching { uriHandler.openUri("tel:$HELP_LINE_TEL") } },
             onNoCode = {
                 helping = false
                 onNoCode()
@@ -161,7 +169,7 @@ private fun LanguageSwitch(bangla: Boolean, onChoose: (LanguageChoice) -> Unit) 
 }
 
 @Composable
-private fun HelpSheet(onNoCode: () -> Unit, onNumberChanged: () -> Unit, onClose: () -> Unit) {
+private fun HelpSheet(onCall: () -> Unit, onNoCode: () -> Unit, onNumberChanged: () -> Unit, onClose: () -> Unit) {
     ShikkhokBottomSheet(onDismissRequest = onClose) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(bottom = Spacing.section),
@@ -173,18 +181,8 @@ private fun HelpSheet(onNoCode: () -> Unit, onNumberChanged: () -> Unit, onClose
                 modifier = Modifier.asHeading(),
             )
             // A person to call first. The hours are not settled, so the row
-            // shows the number. ACTION_VIEW on a tel: link opens the
-            // dialler with the number filled in: no call permission, and
-            // nothing is dialled until the person presses call. A tablet
-            // with no dialler has nothing to open, and the number stays on
-            // screen to read.
-            val uriHandler = LocalUriHandler.current
-            HelpRow(
-                stringResource(R.string.fam_auth_help_call),
-                HELP_LINE_DISPLAY,
-                { runCatching { uriHandler.openUri("tel:$HELP_LINE_TEL") } },
-                TAG_HELP_CALL,
-            )
+            // shows the number.
+            HelpRow(stringResource(R.string.fam_auth_help_call), HELP_LINE_DISPLAY, onCall, TAG_HELP_CALL)
             HelpRow(
                 stringResource(R.string.fam_auth_help_no_code),
                 stringResource(R.string.fam_auth_help_no_code_sub),
