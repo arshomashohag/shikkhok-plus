@@ -219,14 +219,22 @@ describe('the steps', () => {
     expect(screen.queryByLabelText('6-digit code')).toBeNull()
   })
 
-  it('never asks, before the code, whether a number already has an account', async () => {
+  // Owner decision: sign-up never says, before the code is verified,
+  // whether a teacher already added a number. The server's already-added
+  // lookup is gone too; this keeps the client from growing anything like it.
+  it.each([
+    ['a number', {}],
+    ['an address', { email: 'rina@example.com' }],
+  ])('never asks, before the code, whether %s already has an account', async (_, options) => {
     serve()
     renderScreen(<SignUp />)
-    await fillForm()
+    await fillForm(options)
     await screen.findByLabelText('6-digit code')
-    expect(
-      fetchMock.mock.calls.filter(([u]) => (u as string).includes('/already-added')),
-    ).toHaveLength(0)
+    const urls = fetchMock.mock.calls.map(([u]) => new URL(u as string, 'http://x'))
+    expect(urls.filter((u) => u.pathname.includes('already-added'))).toHaveLength(0)
+    // Nothing lookup-shaped under another name either: no request before
+    // the code carries the typed contact in its URL.
+    for (const url of urls) expect(url.search).not.toMatch(/phone|email|0171|rina/i)
     expect(document.body).not.toHaveTextContent(/already/i)
   })
 })

@@ -119,21 +119,6 @@ export const finishSignIn = (
 export const signUp = (body: SignupRequest) =>
   request<Schemas['SignupResponse']>('POST', '/v1/accounts', { body, anonymous: true })
 
-/**
- * Whether a teacher already recorded this number or address [BR2.3,
- * BR4.5] [FR6.7]. Public and counted against sign-up's own ceilings, so
- * the form asks once per complete value and never while it is still
- * being typed.
- *
- * The one route here that carries a typed contact in its URL: C2 defines
- * it with a query parameter, and the route is U2's [NFR3.1 exception].
- */
-export const lookupAlreadyAdded = (identifier: Identifier) =>
-  request<Schemas['AlreadyAddedResponse']>('GET', '/v1/accounts/already-added', {
-    query: 'phone' in identifier ? { phone: identifier.phone } : { email: identifier.email },
-    anonymous: true,
-  })
-
 // ------------------------------------------------------------------- me
 
 export const readMe = (signal?: AbortSignal) => request<Me>('GET', '/v1/me', { signal })

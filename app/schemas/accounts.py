@@ -1,14 +1,9 @@
-"""Request and response bodies for signup, lookup and invitations.
+"""Request and response bodies for signup and invitations.
 
-Three disclosure obligations live in these schemas rather than in the
+Two disclosure obligations live in these schemas rather than in the
 handlers that fill them, because a schema is what the privacy gate and
 the committed contract can both read:
 
-* **The lookup names neither a teacher nor a batch** [BR2.3]. There is
-  no field for either, so there is nothing a later handler edit could
-  accidentally populate. What the lookup *does* disclose -- that a seat
-  exists -- is its purpose, and the bound here is on the WIDTH of the
-  disclosure, not its existence.
 * **An invitation carries exactly three fields** [BR1.4]: batch name,
   subject and fee amount. A response-schema obligation and not a
   filter, so the unaccepted read has nothing to leak. All three are
@@ -36,7 +31,6 @@ from app.schemas.identifier import IdentifierFields
 from app.schemas.money import MoneyField
 
 __all__ = [
-    "AlreadyAddedResponse",
     "DecisionResponse",
     "InvitationResponse",
     "SignupRequest",
@@ -44,16 +38,12 @@ __all__ = [
 ]
 
 #: The role a person may claim at signup. A CLAIM and never a stored
-#: value [BR4.2]: ``teacher`` creates an ``Owner`` row and the three
-#: have no other consequence. Spelled as a literal union rather than
-#: reusing the service enum, so the wire vocabulary is fixed by the
-#: contract and a later rename inside the service is a visible schema
-#: diff rather than a silent one.
-RoleName = Literal["teacher", "student", "guardian"]
-
-#: What sign-up accepts: the three roles, and ``coaching`` [0022], which
-#: creates a centre and makes the person its first manager. Kept apart
-#: from :data:`RoleName` because the lookup never locks a form to it.
+#: value [BR4.2]: ``teacher`` creates an ``Owner`` row, ``coaching``
+#: [0022] creates a centre and makes the person its first manager, and
+#: the student and guardian claims have no other consequence. Spelled as
+#: a literal union rather than reusing the service enum, so the wire
+#: vocabulary is fixed by the contract and a later rename inside the
+#: service is a visible schema diff rather than a silent one.
 SignupRoleName = Literal["teacher", "student", "guardian", "coaching"]
 
 
@@ -137,39 +127,6 @@ class SignupResponse(BaseModel):
 
     account_id: uuid.UUID
     code_sent_to: str
-
-
-class AlreadyAddedResponse(BaseModel):
-    """What the lookup may say about a number [BR2.3, BR4.5].
-
-    **The absences are the requirement.** No teacher name, no teacher
-    id, no batch name, no batch subject, no fee, no enrollment id, and
-    no name for the person [C-06]. With any of those this becomes an
-    oracle readable by anyone who can type a phone number [AC1.12.2].
-
-    :ivar already_added: Whether a teacher recorded this number
-    :ivar display_name: **Deprecated, and never a name.** Kept so
-        clients already installed still parse the response: an empty
-        string when ``already_added`` is true, None otherwise. A
-        guardian reads the child's name after sign-in, from
-        ``InvitationResponse.child_name``
-    :ivar role: The role to lock the form to, or None
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    already_added: bool
-    display_name: str | None = Field(
-        default=None,
-        deprecated=True,
-        max_length=0,
-        description=(
-            "Deprecated and never a name: an empty string when "
-            "already_added is true, null otherwise. Kept only so clients "
-            "already installed still parse the response."
-        ),
-    )
-    role: RoleName | None = None
 
 
 class InvitationResponse(BaseModel):

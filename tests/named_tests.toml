@@ -290,7 +290,7 @@ rule = "BR7.1"
 
 [[test]]
 id = "test_signing_up_leaves_an_existing_seat_pending"
-file = "tests/accounts/test_lookup.py"
+file = "tests/accounts/test_signup_leaves_seats.py"
 criterion = "After signup links the account to an existing seat, BOTH decision columns are still pending and the guardian link names the new account; the single most important ABSENCE in this unit, which no diff shows"
 rule = "BR5.1"
 

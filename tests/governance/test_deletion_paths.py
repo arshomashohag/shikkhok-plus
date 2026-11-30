@@ -153,11 +153,12 @@ def test_the_public_route_count_is_unchanged_by_this_unit() -> None:
     public username lookup to fifteen [U1: BR3.5], and the public hub's
     four pages to nineteen [H2], and its page-view counting image to
     twenty [0050], and reporting a hub page without an account to
-    twenty-three [0055], with no deletion route among them.
+    twenty-three [0055], with no deletion route among them. Removing the
+    already-added lookup (2026-11-30) brought it to twenty-two.
 
     :return: None
     """
-    assert len(PUBLIC_ROUTES) == 23
+    assert len(PUBLIC_ROUTES) == 22
     assert ("GET", "/account-deletion") in PUBLIC_ROUTES
     assert ("POST", "/account-deletion") in PUBLIC_ROUTES
 
@@ -862,11 +863,6 @@ def test_erasure_blocks_every_link_the_account_held_from_relinking(
     )
     owner_session.commit()
     assert seat_links(owner_session, case["as_guardian"]).guardian is None
-
-    looked_up = client.get(
-        "/v1/accounts/already-added", params={"email": case["email"]}
-    )
-    assert looked_up.json()["already_added"] is False
 
 
 def test_the_deletion_records_how_many_links_it_blocked(
