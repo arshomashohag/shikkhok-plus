@@ -34,21 +34,26 @@ internal fun NavGraphBuilder.collectionsRoutes(
         val model: CollectionsViewModel = viewModel { CollectionsViewModel(HttpAnalyticsRepository(client)) }
         val state by model.state.collectAsState()
         LaunchedEffect(Unit) { model.load() }
-        CollectionsScreen(
-            state = state,
-            actions =
-                CollectionsActions(
-                    onRetry = model::retry,
-                    onToggleBatch = model::toggle,
-                    onShowAll = model::showAll,
-                    onRetryBatch = model::retryBatch,
-                    onSelectMonth = model::selectMonth,
-                    onOpenBatch = { row ->
-                        navController.navigate(Destination.BatchMonth.of(row.batchId, row.name, row.period))
-                    },
-                    onBack = { navController.popBackStack() },
-                ),
-        )
+        // **The Money tab's "This month" segment** (v2): a top-level
+        // screen, so no back arrow, the bell in the bar and the segments.
+        TopLevel(client, navController) {
+            CollectionsScreen(
+                state = state,
+                actions =
+                    CollectionsActions(
+                        onRetry = model::retry,
+                        onToggleBatch = model::toggle,
+                        onShowAll = model::showAll,
+                        onRetryBatch = model::retryBatch,
+                        onSelectMonth = model::selectMonth,
+                        onOpenBatch = { row ->
+                            navController.navigate(Destination.BatchMonth.of(row.batchId, row.name, row.period))
+                        },
+                        onBack = null,
+                    ),
+                header = { MoneySegments(navController, Destination.Collections.route) },
+            )
+        }
     }
 
     composable(

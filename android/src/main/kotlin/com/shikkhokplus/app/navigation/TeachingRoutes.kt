@@ -85,16 +85,21 @@ internal fun NavGraphBuilder.teachingRoutes(
 
         LaunchedEffect(Unit) { model.load() }
 
-        VerifyScreen(
-            state = state,
-            onBack = { navController.popBackStack() },
-            onOpen = { navController.navigate(Destination.PaymentReview.of(it)) },
-            onRetry = model::retry,
-            refreshing = refreshing,
-            onRefresh = model::refresh,
-            decisions =
-                QueueDecisions(onApprove = model::approveAsReported, deciding = deciding, errorKey = decisionError),
-        )
+        // **The Money tab's first segment** (v2): a top-level screen, so
+        // no back arrow, the bell in the bar and the segments above.
+        TopLevel(client, navController) {
+            VerifyScreen(
+                state = state,
+                onBack = null,
+                onOpen = { navController.navigate(Destination.PaymentReview.of(it)) },
+                onRetry = model::retry,
+                refreshing = refreshing,
+                onRefresh = model::refresh,
+                decisions =
+                    QueueDecisions(onApprove = model::approveAsReported, deciding = deciding, errorKey = decisionError),
+                header = { MoneySegments(navController, Destination.Verify.route) },
+            )
+        }
     }
 
     composable(

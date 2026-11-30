@@ -57,49 +57,53 @@ internal fun NavGraphBuilder.moreRoute(
             if (model.state.value !is ProfileUiState.Saved) model.load()
         }
 
-        ProfileScreen(
-            state = state,
-            lens = session.lens,
-            summary = summary,
-            version = BuildConfig.VERSION_NAME,
-            actions = moreActionsFor(
+        // **More is a tab for every lens** (v2), families included, so it
+        // has no back arrow and carries the bell like every top-level
+        // screen.
+        TopLevel(client, navController) {
+            ProfileScreen(
+                state = state,
                 lens = session.lens,
-                base =
-                    withWorkspaces(
-                        navController,
-                        MoreActions(
-                        onEdit = {
-                            model.edit()
-                            navController.navigate(Destination.EditProfile.route)
-                        },
-                        onSignOut = { confirmingSignOut = true },
-                        onDeleteAccount = {
-                            model.startDeletion()
-                            navController.navigate(Destination.DeleteAccount.route)
-                        },
-                        onRetry = model::retry,
-                        onSwitchLens = session.onSwitch,
-                        onSettings = settingsOpener(session, navController),
-                        unsent = remember { session.unsentWrites() },
-                        // The status the session already read: More
-                        // makes no request of its own for the mark.
-                        twoStepRecommended =
-                            session.mfaStatus?.state?.collectAsState()?.value?.showRecommended == true,
-                    ).withAccountRows(
-                        accountRowsFor(summary) { route -> navController.navigate(route) }
-                            .takeIf { session.tokens != null },
-                    ),
-                    ),
-                navigate = { route -> navController.navigate(route) },
-            ).copy(
-                // Any lens: whoever sent a join request can withdraw it [H5].
-                onMyEnquiries = myEnquiriesOpener(client) { navController.navigate(Destination.HubMyEnquiries.route) },
-            ),
-            bottomBar = { LensBar(session.lens, Destination.Profile.route, navController) },
-            // Pushed from a family home's profile button, so it has
-            // a way back; a teacher reaches it as a tab and needs none.
-            onBack = { navController.popBackStack(); Unit }.takeIf { isFamily(session.lens) },
-        )
+                summary = summary,
+                version = BuildConfig.VERSION_NAME,
+                actions = moreActionsFor(
+                    lens = session.lens,
+                    base =
+                        withWorkspaces(
+                            navController,
+                            MoreActions(
+                            onEdit = {
+                                model.edit()
+                                navController.navigate(Destination.EditProfile.route)
+                            },
+                            onSignOut = { confirmingSignOut = true },
+                            onDeleteAccount = {
+                                model.startDeletion()
+                                navController.navigate(Destination.DeleteAccount.route)
+                            },
+                            onRetry = model::retry,
+                            onSwitchLens = session.onSwitch,
+                            onSettings = settingsOpener(session, navController),
+                            unsent = remember { session.unsentWrites() },
+                            // The status the session already read: More
+                            // makes no request of its own for the mark.
+                            twoStepRecommended =
+                                session.mfaStatus?.state?.collectAsState()?.value?.showRecommended == true,
+                        ).withAccountRows(
+                            accountRowsFor(summary) { route -> navController.navigate(route) }
+                                .takeIf { session.tokens != null },
+                        ),
+                        ),
+                    // A row that opens a tab (Collections is the Money tab's "This month")
+                    // switches to it rather than pushing a second copy.
+                    navigate = { route -> navController.openRoute(route, session.lens) },
+                ).copy(
+                    // Any lens: whoever sent a join request can withdraw it [H5].
+                    onMyEnquiries =
+                        myEnquiriesOpener(client) { navController.navigate(Destination.HubMyEnquiries.route) },
+                ),
+            )
+        }
 
         if (confirmingSignOut) {
             LogOutSheet(

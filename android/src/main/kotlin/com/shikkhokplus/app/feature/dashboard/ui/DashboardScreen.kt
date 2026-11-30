@@ -471,8 +471,7 @@ private fun FeeMonthCell(month: DashboardFeeMonth) {
             Modifier
                 .widthIn(min = 40.dp)
                 .heightIn(min = 40.dp)
-                .background(style.container, RoundedCornerShape(8.dp))
-                .let { base -> style.border?.let { base.border(1.5.dp, it, RoundedCornerShape(8.dp)) } ?: base },
+                .background(style.container, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Text(glyph(month.kind), color = style.content, style = MaterialTheme.typography.titleMedium)

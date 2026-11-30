@@ -21,9 +21,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,11 +50,11 @@ import com.shikkhokplus.app.R
  * anywhere for a snackbar to appear. A page of stacked default
  * controls reads as old whatever its palette is.
  *
- * **One title, one margin, one max width.** The width bound matters
- * more than it looks: a form at full width on a tablet or a large
- * phone gives lines nobody wants to read and buttons stretched to the
- * edges. 480dp holds a form at a comfortable measure and does nothing
- * at all on a small phone, where the screen is narrower anyway.
+ * **One title, one margin, a width that suits the content.** A form at
+ * full width on a tablet gives lines nobody wants to read and buttons
+ * stretched to the edges, so this scaffold holds its column to a
+ * readable measure by default ([ContentWidth.Readable]); a list fills
+ * the window ([ListScreenScaffold]). On a phone both are the screen.
  *
  * @param title What this screen is, shown in the bar
  * @param modifier The layout modifier
@@ -73,6 +76,11 @@ import com.shikkhokplus.app.R
  * @param pinned Content fixed under the bar, on the surface tone, which
  *   the page scrolls beneath — G1's child switcher and header; null for
  *   none
+ * @param contentWidth How wide the column may grow on a wide window:
+ *   [ContentWidth.Readable] (the default, for forms and reading) or
+ *   [ContentWidth.Fill] (for an overview that should use the space)
+ * @param snackbarHostState Where this screen's result messages appear
+ *   ([ShikkhokSnackbarHost]); null for a screen that shows none
  * @param content The screen's own contents, in a column
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +97,8 @@ fun ScreenScaffold(
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     pinned: (@Composable ColumnScope.() -> Unit)? = null,
+    contentWidth: ContentWidth = ContentWidth.Readable,
+    snackbarHostState: SnackbarHostState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
@@ -96,6 +106,7 @@ fun ScreenScaffold(
         // A tab destination can be a form-shaped screen: the overview
         // scrolls as one column and is still a tab.
         bottomBar = bottomBar,
+        snackbarHost = { snackbarHostState?.let { ShikkhokSnackbarHost(it) } },
         topBar = {
             if (pinned == null) {
                 ShikkhokTopBar(title, subtitle, onBack, leading, actions)
@@ -122,10 +133,42 @@ fun ScreenScaffold(
             scrollable = scrollable,
             refreshing = refreshing,
             onRefresh = onRefresh,
+            contentWidth = contentWidth,
             content = content,
         )
     }
 }
+
+/**
+ * How wide a screen's content column may grow on a wide window.
+ *
+ * **Width-aware, not one global cap.** v1 held every screen to a 480dp
+ * centred column, which left a tablet a narrow strip with wide empty
+ * margins (audit P5). A form still wants a readable measure — lines
+ * nobody reads and buttons stretched edge to edge are worse — but a
+ * list should use the space. On a phone both are simply the screen.
+ *
+ * @property max The widest the column grows
+ */
+enum class ContentWidth(val max: Dp) {
+    /** Forms and reading: a readable measure, centred. */
+    Readable(480.dp),
+
+    /** Lists and overviews: the window, up to the desktop content width. */
+    Fill(1280.dp),
+}
+
+/**
+ * Actions every top-level screen carries at the end of its app bar, after
+ * its own: the notifications bell (v2: "consistent in the top app bar on
+ * every top-level screen").
+ *
+ * **Provided by the navigation for a top-level route, not by each
+ * screen**, so a tab whose screen has no actions slot still gets the bell
+ * and no screen can forget it. A pushed screen is outside the provider and
+ * shows nothing extra.
+ */
+val LocalTopBarActions = staticCompositionLocalOf<@Composable RowScope.() -> Unit> { {} }
 
 /**
  * The frame for a screen whose content is a list.
@@ -158,6 +201,10 @@ fun ScreenScaffold(
  * @param refreshing Whether a pull-to-refresh is in flight
  * @param onRefresh What pulling down does; null, the default, means the
  *   screen offers no pull-to-refresh
+ * @param contentWidth How wide the list may grow on a wide window; a
+ *   list fills it by default
+ * @param snackbarHostState Where this screen's result messages appear
+ *   ([ShikkhokSnackbarHost]); null for a screen that shows none
  * @param content The list, and anything else that scrolls with it
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -172,6 +219,8 @@ fun ListScreenScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
+    contentWidth: ContentWidth = ContentWidth.Fill,
+    snackbarHostState: SnackbarHostState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
@@ -180,6 +229,7 @@ fun ListScreenScaffold(
         // Placed inside the column it would scroll away with the list,
         // and the list's own bottom inset would be wrong.
         bottomBar = bottomBar,
+        snackbarHost = { snackbarHostState?.let { ShikkhokSnackbarHost(it) } },
         // **The count sits INSIDE the bar, under the title.** The
         // design draws `.ab` as one 64dp block holding `.h1` and `.sub`
         // together; as a separate band below the bar it read as a
@@ -203,7 +253,7 @@ fun ListScreenScaffold(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .widthIn(max = 480.dp)
+                            .widthIn(max = contentWidth.max)
                             .padding(horizontal = Spacing.screen),
                     verticalArrangement = Arrangement.spacedBy(Spacing.tight),
                 ) {
@@ -268,7 +318,11 @@ private fun ShikkhokTopBar(
                 }
             }
         },
-        actions = actions,
+        actions = {
+            actions()
+            // The bell, on a top-level screen (LocalTopBarActions).
+            LocalTopBarActions.current(this)
+        },
         colors =
             TopAppBarDefaults.topAppBarColors(
                 // The page tone, not a raised surface: this design
@@ -289,6 +343,7 @@ private fun ShikkhokTopBar(
  * @param scrollable Whether to wrap in a scroller
  * @param refreshing Whether a pull-to-refresh is in flight
  * @param onRefresh What pulling down does, or null for none
+ * @param contentWidth How wide the column may grow
  * @param content The screen's contents
  */
 @Composable
@@ -297,6 +352,7 @@ private fun ScreenBody(
     scrollable: Boolean,
     refreshing: Boolean,
     onRefresh: (() -> Unit)?,
+    contentWidth: ContentWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val outer =
@@ -308,7 +364,7 @@ private fun ScreenBody(
             .fillMaxWidth()
             // Holds a form at a readable measure on a tablet and does
             // nothing on a phone.
-            .widthIn(max = 480.dp)
+            .widthIn(max = contentWidth.max)
             .padding(horizontal = Spacing.screen)
             // With pull-to-refresh, the scroller fills the height so a
             // pull that starts below short content still reaches it.

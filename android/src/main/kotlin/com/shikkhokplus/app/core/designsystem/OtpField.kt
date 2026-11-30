@@ -29,6 +29,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.ui.AutofillHint
+import com.shikkhokplus.app.core.ui.autofill
 
 /** How many digits an OTP carries. */
 const val OTP_LENGTH: Int = 6
@@ -96,28 +100,20 @@ fun OtpField(
         keyboard?.show()
     }
 
+    val accept: (String) -> Unit = { raw ->
+        if (enabled) {
+            val digits = otpDigits(raw)
+            if (digits != code) {
+                onCodeChange(digits)
+                if (digits.length == OTP_LENGTH) onComplete()
+            }
+        }
+    }
+
     Box(modifier) {
         BasicTextField(
             value = code,
-            onValueChange = { raw ->
-                if (!enabled) return@BasicTextField
-                // Accepts Bengali digits, because a teacher reading the
-                // code off an SMS may be on a Bangla keyboard.
-                val digits = raw
-                    .mapNotNull { c ->
-                        when {
-                            c.isDigit() -> c
-                            c in '০'..'৯' -> '0' + (c - '০')
-                            else -> null
-                        }
-                    }
-                    .take(OTP_LENGTH)
-                    .joinToString("")
-                if (digits != code) {
-                    onCodeChange(digits)
-                    if (digits.length == OTP_LENGTH) onComplete()
-                }
-            },
+            onValueChange = accept,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.NumberPassword,
             ),
@@ -130,6 +126,12 @@ fun OtpField(
                 // the real input rather than a decoration.
                 .testTag(TAG_OTP_FIELD)
                 .focusRequester(focus)
+                // **The one-time-code autofill hint** (audit P6): the
+                // autofill service and the keyboard may offer the code
+                // from the SMS the person received, and a pick fills all
+                // six boxes at once. No SMS permission and no Play
+                // Services SDK: the app reads nothing [TC-5].
+                .autofill(AutofillHint.ONE_TIME_CODE, accept)
                 .size(1.dp),
             decorationBox = { _ ->
                 // Drawn by the boxes below, not by the field itself.
@@ -151,6 +153,7 @@ fun OtpField(
         ) {
             repeat(OTP_LENGTH) { index ->
                 OtpBox(
+                    position = index + 1,
                     digit = code.getOrNull(index)?.toString() ?: "",
                     focused = state == OtpFieldState.EDITING && index == code.length,
                     state = state,
@@ -169,6 +172,7 @@ fun OtpField(
 /**
  * One box.
  *
+ * @param position Which box, from 1
  * @param digit The digit shown, or empty
  * @param focused Whether the caret is conceptually here
  * @param state How the field as a whole reads
@@ -176,6 +180,7 @@ fun OtpField(
  */
 @Composable
 private fun OtpBox(
+    position: Int,
     digit: String,
     focused: Boolean,
     state: OtpFieldState,
@@ -202,13 +207,20 @@ private fun OtpBox(
         OtpFieldState.EDITING -> scheme.surface
     }
     val width = if (state == OtpFieldState.EDITING && !focused) 1.5.dp else 2.dp
+    // In the app's language (audit P7): this said "empty" in English.
+    val spoken =
+        if (digit.isEmpty()) {
+            stringResource(R.string.otp_box_empty, position, OTP_LENGTH)
+        } else {
+            stringResource(R.string.otp_box_filled, position, OTP_LENGTH, digit)
+        }
 
     Box(
         modifier
             .height(60.dp)
             .background(fill, shape)
             .border(width, border, shape)
-            .semantics { contentDescription = digit.ifEmpty { "empty" } },
+            .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -220,6 +232,29 @@ private fun OtpBox(
         )
     }
 }
+
+/**
+ * The code as typed, pasted or autofilled, reduced to at most six ASCII
+ * digits.
+ *
+ * Accepts Bengali digits, because a teacher reading the code off an SMS
+ * may be on a Bangla keyboard; an autofilled message body keeps only its
+ * digits.
+ *
+ * @param raw What arrived
+ * @return Up to [OTP_LENGTH] digits
+ */
+internal fun otpDigits(raw: String): String =
+    raw
+        .mapNotNull { c ->
+            when {
+                c in '0'..'9' -> c
+                c in '০'..'৯' -> '0' + (c - '০')
+                else -> null
+            }
+        }
+        .take(OTP_LENGTH)
+        .joinToString("")
 
 /** Stable test identifier for the code input. Not user-visible text. */
 const val TAG_OTP_FIELD: String = "auth_code_field"

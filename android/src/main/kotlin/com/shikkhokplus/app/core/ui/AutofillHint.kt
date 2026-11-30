@@ -34,6 +34,15 @@ enum class AutofillHint {
 
     /** A username being created, to save: sign-up, the replacement and rename [TSD-4]. */
     NEW_USERNAME,
+
+    /**
+     * A one-time code that arrived by SMS (audit P6). Tells the autofill
+     * service and the keyboard what the field holds, so either can offer
+     * the code from the message the person received. **No SMS permission
+     * is involved**: the app reads nothing; the platform offers, the
+     * person picks [TC-5].
+     */
+    ONE_TIME_CODE,
 }
 
 /**
@@ -52,6 +61,7 @@ internal fun autofillTypeOf(hint: AutofillHint): AutofillType =
         AutofillHint.NEW_PASSWORD -> AutofillType.NewPassword
         AutofillHint.USERNAME -> AutofillType.Username
         AutofillHint.NEW_USERNAME -> AutofillType.NewUsername
+        AutofillHint.ONE_TIME_CODE -> AutofillType.SmsOtpCode
     }
 
 /**

@@ -127,7 +127,11 @@ fun ShikkhokNavHost(
     // **The guardian's larger type and reach, for every screen a
     // guardian can reach** (G1–G4), set once here rather than per screen.
     GuardianScale(enabled = session.lens == Lens.GUARDIAN) {
-        ShikkhokGraph(client, queue, session, signedIn, navController, authModel, modifier)
+        // **The shell draws the tabs** (bottom bar or rail), around the
+        // graph rather than inside each screen.
+        AppShell(client, session.lens, signedIn, navController) {
+            ShikkhokGraph(client, queue, session, signedIn, navController, authModel, modifier)
+        }
     }
 }
 
@@ -281,36 +285,18 @@ private fun ShikkhokGraph(
             )
         }
 
-        batchesRoute(client, navController) {
-            BottomNav(
-                destinations = tabsFor(session.lens),
-                selectedIndex = tabIndexOf(session.lens, Destination.Batches.route),
-                onSelect = { navController.switchTab(it, session.lens) },
-            )
-        }
+        batchesRoute(client, navController)
 
-        teacherStudentsRoutes(client, navController) {
-            BottomNav(
-                destinations = tabsFor(session.lens),
-                selectedIndex = tabIndexOf(session.lens, Destination.Students.route),
-                onSelect = { navController.switchTab(it, session.lens) },
-            )
-        }
+        teacherStudentsRoutes(client, navController)
 
         todayRoute(
             client = client,
             queue = queue,
             navController = navController,
-            onOpenDues = {
-                navController.switchTab(routesFor(session.lens).indexOf(Destination.Dues.route), session.lens)
-            },
-        ) {
-            BottomNav(
-                destinations = tabsFor(session.lens),
-                selectedIndex = tabIndexOf(session.lens, Destination.Today.route),
-                onSelect = { navController.switchTab(it, session.lens) },
-            )
-        }
+            // Dues is the Money tab's second segment: a tab switch, so
+            // Back returns to Today rather than through Dues.
+            onOpenDues = { navController.openTopLevel(Destination.Dues.route) },
+        )
 
         composable(Destination.Dues.route) {
             val copies = LocalOfflineCopies.current
@@ -324,36 +310,38 @@ private fun ShikkhokGraph(
 
             LaunchedEffect(Unit) { model.load() }
 
-            DuesScreen(
-                state = state,
-                actions =
-                    DuesActions(
-                        onRetry = model::retry,
-                        onFilter = model::filter,
-                        onNarrow = model::narrow,
-                        onAskRemind = model::askToRemind,
-                        onRemind = model::remind,
-                        onDismissRemind = model::dismissRemind,
-                        onRefresh = model::refresh,
-                    ),
-                refreshing = refreshing,
-                bottomBar = {
-                    BottomNav(
-                        destinations = tabsFor(session.lens),
-                        selectedIndex = tabIndexOf(session.lens, Destination.Dues.route),
-                        onSelect = { navController.switchTab(it, session.lens) },
-                    )
-                },
-            )
+            TopLevel(client, navController) {
+                DuesScreen(
+                    state = state,
+                    actions =
+                        DuesActions(
+                            onRetry = model::retry,
+                            onFilter = model::filter,
+                            onNarrow = model::narrow,
+                            onAskRemind = model::askToRemind,
+                            onRemind = model::remind,
+                            onDismissRemind = model::dismissRemind,
+                            onRefresh = model::refresh,
+                        ),
+                    refreshing = refreshing,
+                    header = { MoneySegments(navController, Destination.Dues.route) },
+                )
+            }
         }
 
         composable(Destination.CreateBatch.route) { entry ->
             // The ViewModel is scoped to the LIST entry, not to this
             // form, so a created class appears in the list the form
             // returns to rather than needing a reload.
+            //
+            // **The list may not be on the stack.** Batches was the
+            // teacher's start destination and so always beneath this
+            // form; Today is now (v2), and Today's first-run card opens
+            // the form directly. Then the form owns its ViewModel, and
+            // Today re-reads when it returns.
             val parent =
                 remember(entry) {
-                    navController.getBackStackEntry(Destination.Batches.route)
+                    runCatching { navController.getBackStackEntry(Destination.Batches.route) }.getOrDefault(entry)
                 }
             val model: BatchesViewModel =
                 viewModel(parent) { BatchesViewModel(HttpBatchesRepository(client)) }
@@ -406,23 +394,16 @@ private fun ShikkhokGraph(
         centresRoutes(client, navController, session.onLensesChanged)
         staffRoutes(client, navController)
         timetableRoutes(client, navController)
-        myClassesRoutes(client, navController) {
-            LensBar(session.lens, Destination.MyClasses.route, navController)
-        }
-        myExamsRoutes(client, navController) {
-            LensBar(session.lens, Destination.MyExams.route, navController)
-        }
-        payrollRoutes(client, navController) {
-            LensBar(session.lens, Destination.MyPay.route, navController)
-        }
+        myClassesRoutes(client, navController)
+        myExamsRoutes(client, navController)
+        payrollRoutes(client, navController)
 
         addStudentRoute(client, navController)
 
         teachingRoutes(client, queue, navController)
 
-        // **No bottom bar for a student** (S1, S4): More opens from the
-        // profile button in the bar, as the artboards draw it.
-        studentRoutes(client, navController) {}
+        studentRoutes(client, navController)
+        familyFeesRoute(client, navController, session.lens)
 
         composable(
             route = Destination.Marksheet.route,
@@ -615,25 +596,32 @@ private fun ShikkhokGraph(
             }
 
             // Pushed from More for a student or guardian (S4, G4), so it
-            // has a way back; the lens-free person's home has none.
+            // has a way back. For a person with no role it is the home tab
+            // (v2: "Invitations · More"), with the shell's bar under it
+            // and the bell above, so More — log out, settings, help and
+            // account deletion — is one tap away (audit P2).
             val pushed = remember { navController.previousBackStackEntry != null }
+            val home = session.lens == null || !pushed
             val back: (() -> Unit)? = { navController.popBackStack(); Unit }.takeIf { pushed }
 
             // A coaching centre's offers sit above the seats.
             val offers = centreOffersSlot(client, session.onLensesChanged)
 
-            InvitationsScreen(
-                state = state,
-                offers = offers,
-                onBack = back,
-                onOpen = model::open,
-                onAccept = model::accept,
-                onDeclineRequested = model::confirmDecline,
-                onDeclineConfirmed = model::decline,
-                onBackToList = model::load,
-                onDismissSheet = model::dismissSheet,
-                onRetry = model::retry,
-            )
+            val screen: @Composable () -> Unit = {
+                InvitationsScreen(
+                    state = state,
+                    offers = offers,
+                    onBack = back,
+                    onOpen = model::open,
+                    onAccept = model::accept,
+                    onDeclineRequested = model::confirmDecline,
+                    onDeclineConfirmed = model::decline,
+                    onBackToList = model::load,
+                    onDismissSheet = model::dismissSheet,
+                    onRetry = model::retry,
+                )
+            }
+            if (home) TopLevel(client, navController, screen) else screen()
         }
 
         moreRoute(client, navController, session)
@@ -818,8 +806,9 @@ internal fun moreActionsFor(
 /**
  * Whether this lens is a student's or a guardian's.
  *
- * **The two lenses with no bottom bar** (S1, S4, G1, G4). Their home is
- * the one place they return to, and More opens from its profile button.
+ * v2 gives both a bar of their own (My batches or Children · Fees ·
+ * More), so this no longer decides whether a bar is drawn; it remains
+ * the one test of "a family lens" for the rows and screens that differ.
  *
  * @param lens The lens in use, or null
  * @return True for a student or a guardian
@@ -827,67 +816,49 @@ internal fun moreActionsFor(
 internal fun isFamily(lens: Lens?): Boolean = lens == Lens.STUDENT || lens == Lens.GUARDIAN
 
 /**
- * The bottom bar for a tab route, or nothing for a family lens.
+ * Which tab in this lens's bar the given route belongs to.
  *
- * @param lens The lens in use, or null
- * @param route The route the bar is drawn on
- * @param navController The app's controller
- */
-@Composable
-internal fun LensBar(lens: Lens?, route: String, navController: NavHostController) {
-    if (isFamily(lens)) return
-    BottomNav(
-        destinations = tabsFor(lens),
-        selectedIndex = tabIndexOf(lens, route),
-        onSelect = { navController.switchTab(it, lens) },
-    )
-}
-
-/**
- * Which tab in this lens's bar is the given route.
- *
- * **Looked up rather than hardcoded.** The position of a route
- * differs per lens — Profile is index 3 for a teacher and index 1 for
- * a student — so a fixed constant would highlight the wrong tab for
- * two of the three bars.
+ * **Looked up rather than hardcoded.** The position of a route differs
+ * per lens, so a fixed constant would highlight the wrong tab for most
+ * bars. The Money tab owns its three segments (Verify, Dues and
+ * Collections), so it stays lit on each, as the web's does.
  *
  * A route not in this lens's bar highlights nothing, which is correct
- * for a pushed screen that happens to render a bar.
+ * for a pushed screen beside the rail.
  *
- * Internal rather than private so a test can hold the bar and its
- * routes to their positional pairing, which is the contract that
- * breaks silently.
+ * Internal rather than private so a test can hold the bar and its routes
+ * to their positional pairing, which is the contract that breaks
+ * silently.
  *
  * @param lens The lens whose bar is shown
  * @param route The route currently rendered
- * @return Its index, or -1 when the bar does not hold it
+ * @return Its tab's index, or -1 when the bar does not hold it
  */
-internal fun tabIndexOf(lens: Lens?, route: String): Int =
-    routesFor(lens).indexOf(route)
+internal fun tabIndexOf(lens: Lens?, route: String): Int {
+    val owner = if (lens == Lens.TEACHER && route in MONEY_ROUTES) Destination.Verify.route else route
+    return routesFor(lens).indexOf(owner)
+}
 
 /**
  * The home screen for one lens.
  *
- * **Every lens has a real home**, and none of them is another lens's.
- * A guardian sent to Batches is sent to an endpoint that requires a
- * `TeacherLens`; a person with no lens yet is sent to invitations,
- * which is lens-exempt on the server precisely so a fresh signup has
- * somewhere to land [BR1.3].
+ * **Every lens has a real home**, and none of them is another lens's. A
+ * guardian sent to Batches is sent to an endpoint that requires a
+ * `TeacherLens`; a person with no lens yet is sent to invitations, which
+ * is lens-exempt on the server precisely so a fresh signup has somewhere
+ * to land [BR1.3].
  *
- * **This settles an open question the mockups left to navigation**:
- * whether `O4 · Invitations` is reached from the lens switcher or
- * sits above the batch list. It is neither — it is the student's and
- * the lens-free person's HOME, and a tab on both their bars. The
- * artboard already draws it as its own screen, and the one place a
- * person with no seat can act is the list of seats they have been
- * offered.
+ * **A teacher lands on Today** (v2, as the web does): the next class,
+ * the payments to verify and what is owed are one glance. It is also the
+ * first tab, so the start destination and tab 1 agree and Back from any
+ * tab returns to Today rather than to Batches (audit P12).
  *
  * @param lens The chosen lens, or null when none is held
  * @return The route to start at
  */
 internal fun homeFor(lens: Lens?): String =
     when (lens) {
-        Lens.TEACHER -> Destination.Batches.route
+        Lens.TEACHER -> Destination.Today.route
         Lens.CLASS_TEACHER -> Destination.MyClasses.route
         Lens.GUARDIAN -> Destination.GuardianHome.route
         // A student's own seats are what they came for (S1).
@@ -896,39 +867,32 @@ internal fun homeFor(lens: Lens?): String =
     }
 
 /**
- * Switch to a tab, as a tab rather than a push.
+ * Switch to a tab, as a tab rather than a push ([openTopLevel]).
  *
- * **`popUpTo` the start destination, `saveState`, `launchSingleTop`.**
- * Without these, tapping between tabs grows the back stack forever and
- * Back walks a person through every tab they have ever visited rather
- * than leaving the app. `restoreState` brings each tab back where they
- * left it, so a half-scrolled list is not reset by a trip to another
- * tab.
- *
- * The destination comes from the same per-lens list the bar renders,
- * so a tab cannot navigate somewhere the bar does not show.
+ * The destination comes from the same per-lens list the bar renders, so
+ * a tab cannot navigate somewhere the bar does not show.
  *
  * @param index Which tab was chosen
  * @param lens The lens whose bar was tapped
  */
 internal fun NavHostController.switchTab(index: Int, lens: Lens?) {
     val route = routesFor(lens).getOrNull(index) ?: return
-    if (currentDestination?.route == route) return
-
-    navigate(route) {
-        popUpTo(graph.startDestinationId) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
+    openTopLevel(route)
 }
 
 /**
- * The routes behind one lens's bar, positionally.
+ * The routes behind one lens's bar, positionally (v2, as the web's
+ * `shell/nav.ts`):
  *
- * **Paired with [tabsFor] by position, and that pairing is the whole
- * contract**: index 2 in the bar must be index 2 here, or a tap opens
- * the wrong screen. Kept adjacent for that reason, and asserted by a
- * test that walks both.
+ * - teacher: Today · Batches · Students · **Money** · More — Money
+ *   replaces Dues and opens on To verify;
+ * - class teacher: My classes · My exams · My pay · More;
+ * - student: My batches · Fees · More; guardian: Children · Fees · More;
+ * - no role yet: Invitations · More (audit P2: More was unreachable).
+ *
+ * **Paired with [navDestinationsFor] by position, and that pairing is the
+ * whole contract**: index 2 in the bar must be index 2 here, or a tap
+ * opens the wrong screen. Asserted by a test that walks both.
  *
  * @param lens The lens whose bar is shown
  * @return One route per tab, in bar order
@@ -940,7 +904,7 @@ internal fun routesFor(lens: Lens?): List<String> =
                 Destination.Today.route,
                 Destination.Batches.route,
                 Destination.Students.route,
-                Destination.Dues.route,
+                Destination.Verify.route,
                 Destination.Profile.route,
             )
         Lens.CLASS_TEACHER ->
@@ -950,17 +914,18 @@ internal fun routesFor(lens: Lens?): List<String> =
                 Destination.MyPay.route,
                 Destination.Profile.route,
             )
-        // **Invitations is a row in More, not a tab** (S4, G4): the
-        // artboards put it inside More, highlighted, because it is a
-        // thing that happens a few times, not a place a person returns to.
+        // **Invitations is a row in More, not a tab** (S4, G4): a thing
+        // that happens a few times, not a place a person returns to.
         Lens.GUARDIAN ->
             listOf(
                 Destination.GuardianHome.route,
+                Destination.FamilyFees.route,
                 Destination.Profile.route,
             )
         Lens.STUDENT ->
             listOf(
                 Destination.MyBatches.route,
+                Destination.FamilyFees.route,
                 Destination.Profile.route,
             )
         null ->
@@ -969,131 +934,6 @@ internal fun routesFor(lens: Lens?): List<String> =
                 Destination.Profile.route,
             )
     }
-
-/**
- * The bar for one lens.
- *
- * **Three different bars, because three lenses hold different
- * things.** A teacher's Dues tab has no meaning for a student, and a
- * guardian's Children tab has none for a teacher. The earlier single
- * bar was the teacher's, shown to everyone.
- *
- * Icons are reused across bars rather than drawn per lens: the label
- * carries the meaning, and inventing four more drawables would add a
- * review surface without adding information.
- *
- * @param lens The lens whose bar to build
- * @return The tabs, paired by position with [routesFor]
- */
-@Composable
-private fun tabsFor(lens: Lens?): List<NavDestination> =
-    when (lens) {
-        Lens.TEACHER -> teacherTabs()
-        Lens.CLASS_TEACHER ->
-            listOf(
-                NavDestination(
-                    label = stringResource(R.string.nav_my_classes),
-                    icon = painterResource(R.drawable.ic_nav_batches),
-                    tag = "nav_tab_my_classes",
-                ),
-                NavDestination(
-                    label = stringResource(R.string.nav_my_exams),
-                    icon = painterResource(R.drawable.ic_nav_today),
-                    tag = "nav_tab_my_exams",
-                ),
-                NavDestination(
-                    label = stringResource(R.string.nav_my_pay),
-                    icon = painterResource(R.drawable.ic_nav_dues),
-                    tag = "nav_tab_my_pay",
-                ),
-                NavDestination(
-                    label = stringResource(R.string.nav_more),
-                    icon = painterResource(R.drawable.ic_nav_more),
-                    tag = "nav_tab_more",
-                ),
-            )
-        Lens.GUARDIAN ->
-            listOf(
-                NavDestination(
-                    label = stringResource(R.string.nav_children),
-                    icon = painterResource(R.drawable.ic_nav_today),
-                    tag = "nav_tab_children",
-                ),
-                NavDestination(
-                    label = stringResource(R.string.nav_more),
-                    icon = painterResource(R.drawable.ic_nav_more),
-                    tag = "nav_tab_more",
-                ),
-            )
-        Lens.STUDENT ->
-            listOf(
-                NavDestination(
-                    label = stringResource(R.string.nav_my_batches),
-                    icon = painterResource(R.drawable.ic_nav_today),
-                    tag = "nav_tab_my_batches",
-                ),
-                NavDestination(
-                    label = stringResource(R.string.nav_more),
-                    icon = painterResource(R.drawable.ic_nav_more),
-                    tag = "nav_tab_more",
-                ),
-            )
-        null ->
-            listOf(
-                NavDestination(
-                    label = stringResource(R.string.nav_invitations),
-                    icon = painterResource(R.drawable.ic_nav_batches),
-                    tag = "nav_tab_invitations",
-                ),
-                NavDestination(
-                    label = stringResource(R.string.nav_more),
-                    icon = painterResource(R.drawable.ic_nav_more),
-                    tag = "nav_tab_more",
-                ),
-            )
-    }
-
-/**
- * The teacher's five destinations: the design's four, with Students
- * between Batches and Dues since students live apart from any batch
- * (decided by the owner 2026-11-05).
- *
- * Kept as its own function because it is the only bar with more than
- * two tabs; the other bars are built inline in [tabsFor].
- *
- * @return The tabs, in the design's order
- */
-@Composable
-private fun teacherTabs(): List<NavDestination> =
-    listOf(
-        NavDestination(
-            label = stringResource(R.string.nav_today),
-            icon = painterResource(R.drawable.ic_nav_today),
-            tag = "nav_tab_today",
-        ),
-        NavDestination(
-            label = stringResource(R.string.nav_batches),
-            icon = painterResource(R.drawable.ic_nav_batches),
-            tag = "nav_tab_batches",
-        ),
-        // Students live apart from any batch [0018], so they get their
-        // own tab rather than living inside each batch.
-        NavDestination(
-            label = stringResource(R.string.nav_students),
-            icon = painterResource(R.drawable.ic_person),
-            tag = "nav_tab_students",
-        ),
-        NavDestination(
-            label = stringResource(R.string.nav_dues),
-            icon = painterResource(R.drawable.ic_nav_dues),
-            tag = "nav_tab_dues",
-        ),
-        NavDestination(
-            label = stringResource(R.string.nav_more),
-            icon = painterResource(R.drawable.ic_nav_more),
-            tag = "nav_tab_more",
-        ),
-    )
 
 /**
  * What the Settings row does, or null where the session keeps no

@@ -24,6 +24,13 @@ class AutofillHintTest {
     }
 
     @Test
+    fun `a one-time code is the SMS code type, which needs no SMS permission`() {
+        // Audit P6: the code field told the platform nothing, so neither
+        // the autofill service nor the keyboard could offer the code.
+        assertEquals(AutofillType.SmsOtpCode, autofillTypeOf(AutofillHint.ONE_TIME_CODE))
+    }
+
+    @Test
     fun `the existing three are unchanged`() {
         assertEquals(AutofillType.EmailAddress, autofillTypeOf(AutofillHint.EMAIL))
         assertEquals(AutofillType.Password, autofillTypeOf(AutofillHint.PASSWORD))

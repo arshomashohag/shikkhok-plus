@@ -577,9 +577,16 @@ sealed interface Destination {
         fun of(seat: String): String = "children/$seat/pay"
     }
 
-    /** Pay a fee (S3), optionally opened on one seat's fee. */
+    /**
+     * Pay a fee (S3), optionally opened on one seat's fee.
+     *
+     * **`me/fee-pay`, not `me/pay`** (audit P1). The concrete route this
+     * built with no seat was `me/pay`, exactly [MyPay]'s route, and
+     * Navigation prefers the exact match: a student's Pay opened the
+     * centre teacher's salary screen, whose endpoint refuses a student.
+     */
     data object Pay : Destination {
-        override val route: String = "me/pay?seat={seat}"
+        override val route: String = "me/fee-pay?seat={seat}"
 
         /** The optional seat argument's name. */
         const val ARG_SEAT: String = "seat"
@@ -591,7 +598,21 @@ sealed interface Destination {
          * @return The route to navigate to
          */
         fun of(enrollmentId: String? = null): String =
-            if (enrollmentId == null) "me/pay" else "me/pay?seat=$enrollmentId"
+            if (enrollmentId == null) "me/fee-pay" else "me/fee-pay?seat=$enrollmentId"
+    }
+
+    /**
+     * The family's Fees tab (v2: student "My batches · Fees · More",
+     * guardian "Children · Fees · More"): what is owed, one tap from home.
+     *
+     * **An interim destination.** Until the family module builds the
+     * proper Fees screen, this route opens the existing pay flow on the
+     * lens's own seats, which lists what each seat owes before any money
+     * is sent. The route name is the web's (`/fees`) and stays when the
+     * screen behind it is replaced.
+     */
+    data object FamilyFees : Destination {
+        override val route: String = "fees"
     }
 
     /** One of the student's batches (S2). */

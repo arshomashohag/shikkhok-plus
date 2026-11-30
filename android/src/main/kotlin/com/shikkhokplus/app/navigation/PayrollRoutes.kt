@@ -21,12 +21,13 @@ import io.ktor.client.HttpClient
  *
  * @param client The authenticated HTTP client
  * @param navController The controller to navigate with
- * @param bottomBar The centre teacher's tab bar, shown on My pay
+ * @param bottomBar A screen-level bar on My pay; none by default, because
+ *   the shell draws the tabs (AppShell)
  */
 internal fun NavGraphBuilder.payrollRoutes(
     client: HttpClient,
     navController: NavHostController,
-    bottomBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     composable(Destination.CentrePayroll.route) {
         val model: PayrollViewModel = viewModel { PayrollViewModel(HttpPayrollRepository(client)) }
@@ -60,6 +61,6 @@ internal fun NavGraphBuilder.payrollRoutes(
         val model: MyPayViewModel = viewModel { MyPayViewModel(HttpPayrollRepository(client)) }
         val state by model.state.collectAsState()
         LaunchedEffect(Unit) { model.load() }
-        MyPayScreen(state = state, onRetry = model::retry, bottomBar = bottomBar)
+        TopLevel(client, navController) { MyPayScreen(state = state, onRetry = model::retry, bottomBar = bottomBar) }
     }
 }

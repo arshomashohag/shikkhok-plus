@@ -38,14 +38,15 @@ import io.ktor.client.HttpClient
  * @param queue The device's queue of unsent writes
  * @param navController The controller to navigate with
  * @param onOpenDues Called to switch to the Dues tab
- * @param bottomBar The teacher's tab bar
+ * @param bottomBar A screen-level bar; none by default, because the shell
+ *   draws the tabs (AppShell)
  */
 internal fun NavGraphBuilder.todayRoute(
     client: HttpClient,
     queue: QueueStore,
     navController: NavHostController,
     onOpenDues: () -> Unit,
-    bottomBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     composable(Destination.Today.route) {
         val copies = LocalOfflineCopies.current
@@ -67,48 +68,50 @@ internal fun NavGraphBuilder.todayRoute(
         LaunchedEffect(Unit) { model.load() }
         LaunchedEffect(saved) { if (saved == SaveResult.SENT) model.load() }
 
-        TodayScreen(
-            state = state,
-            onRetry = model::retry,
-            refreshing = refreshing,
-            onRefresh = model::refresh,
-            onOpenDues = onOpenDues,
-            onRecord = { row ->
-                recorder.open(
-                    RecordTarget(
-                        sessionId = row.sessionId,
-                        batchId = row.batchId,
-                        title = listOfNotNull(row.subjectName, row.batchName).joinToString(" · "),
-                        startTime = row.startTime,
-                        topicVersion = row.topicVersion,
-                        subjectName = row.subjectName,
-                    ),
-                )
-            },
-            onMarks = { examId -> navController.navigate(Destination.MarkEntry.of(examId)) },
-            onVerifyAll = { navController.navigate(Destination.Verify.route) },
-            onOpenPayment = { navController.navigate(Destination.PaymentReview.of(it)) },
-            onCreateBatch = { navController.navigate(Destination.CreateBatch.route) },
-            bottomBar = bottomBar,
-            pending = pending,
-            barActions = { InboxBellFor(client) { navController.navigate(Destination.Inbox.route) } },
-            notice = {
-                saved?.let { result ->
-                    Banner(
-                        title =
-                            stringResource(
-                                when (result) {
-                                    SaveResult.SENT -> R.string.record_saved
-                                    SaveResult.QUEUED -> R.string.record_queued
-                                    SaveResult.CONFLICTED -> R.string.record_conflicted
-                                },
-                            ),
-                        tone = if (result == SaveResult.CONFLICTED) BannerTone.ERROR else BannerTone.NEUTRAL,
-                        action = { TextAction(stringResource(R.string.record_ok), recorder::acknowledge) },
+        TopLevel(client, navController) {
+            TodayScreen(
+                state = state,
+                onRetry = model::retry,
+                refreshing = refreshing,
+                onRefresh = model::refresh,
+                onOpenDues = onOpenDues,
+                onRecord = { row ->
+                    recorder.open(
+                        RecordTarget(
+                            sessionId = row.sessionId,
+                            batchId = row.batchId,
+                            title = listOfNotNull(row.subjectName, row.batchName).joinToString(" · "),
+                            startTime = row.startTime,
+                            topicVersion = row.topicVersion,
+                            subjectName = row.subjectName,
+                        ),
                     )
-                }
-            },
-        )
+                },
+                onMarks = { examId -> navController.navigate(Destination.MarkEntry.of(examId)) },
+                // To verify is the Money tab's first segment: a tab switch.
+                onVerifyAll = { navController.openTopLevel(Destination.Verify.route) },
+                onOpenPayment = { navController.navigate(Destination.PaymentReview.of(it)) },
+                onCreateBatch = { navController.navigate(Destination.CreateBatch.route) },
+                bottomBar = bottomBar,
+                pending = pending,
+                notice = {
+                    saved?.let { result ->
+                        Banner(
+                            title =
+                                stringResource(
+                                    when (result) {
+                                        SaveResult.SENT -> R.string.record_saved
+                                        SaveResult.QUEUED -> R.string.record_queued
+                                        SaveResult.CONFLICTED -> R.string.record_conflicted
+                                    },
+                                ),
+                            tone = if (result == SaveResult.CONFLICTED) BannerTone.ERROR else BannerTone.NEUTRAL,
+                            action = { TextAction(stringResource(R.string.record_ok), recorder::acknowledge) },
+                        )
+                    }
+                },
+            )
+        }
 
         sheet?.let { open ->
             RecordClassSheet(

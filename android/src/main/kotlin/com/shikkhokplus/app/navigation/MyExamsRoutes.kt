@@ -27,24 +27,27 @@ import io.ktor.client.HttpClient
  *
  * @param client The authenticated HTTP client
  * @param navController The controller to navigate with
- * @param bottomBar The centre teacher's tab bar, shown on My exams
+ * @param bottomBar A screen-level bar on My exams; none by default, because
+ *   the shell draws the tabs (AppShell)
  */
 internal fun NavGraphBuilder.myExamsRoutes(
     client: HttpClient,
     navController: NavHostController,
-    bottomBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     composable(Destination.MyExams.route) {
         val model: MyExamsViewModel = viewModel { MyExamsViewModel(HttpMyExamsRepository(client)) }
         val state by model.state.collectAsState()
         // Re-read on every return, so a publish shows on the list.
         LaunchedEffect(Unit) { model.load() }
-        MyExamsScreen(
-            state = state,
-            onOpen = { navController.navigate(Destination.MyExamMarks.of(it)) },
-            onRetry = model::retry,
-            bottomBar = bottomBar,
-        )
+        TopLevel(client, navController) {
+            MyExamsScreen(
+                state = state,
+                onOpen = { navController.navigate(Destination.MyExamMarks.of(it)) },
+                onRetry = model::retry,
+                bottomBar = bottomBar,
+            )
+        }
     }
 
     composable(

@@ -2328,4 +2328,27 @@
     <string name="inbox_hub_review_outcome_rejected">Your review was not published. Open it to see why.</string>
     <string name="inbox_hub_review_outcome_removed">Your review was removed. Open it to see why.</string>
     <string name="inbox_hub_reviews_published_body">New reviews published: %1$s</string>
+
+    <!-- Foundation (redesign v2): design system and navigation shell. -->
+    <string name="action_go_back">Go back</string>
+    <string name="action_retry">Retry</string>
+    <!-- TalkBack, a payment badge: the state, then the server's words. -->
+    <string name="payment_state_spoken">%1$s: %2$s</string>
+    <string name="payment_state_paid">Paid</string>
+    <string name="payment_state_partial">Partly paid</string>
+    <string name="payment_state_due">Due</string>
+    <string name="payment_state_overdue">Overdue</string>
+    <string name="payment_state_verifying">Waiting to be verified</string>
+    <string name="nav_money">Money</string>
+    <plurals name="nav_verify_count">
+        <item quantity="one">%1$d payment to verify</item>
+        <item quantity="other">%1$d payments to verify</item>
+    </plurals>
+    <string name="money_tab_verify">To verify</string>
+    <string name="money_tab_verify_count">To verify (%1$s)</string>
+    <string name="money_tab_dues">Dues</string>
+    <string name="money_tab_month">This month</string>
+    <!-- TalkBack, one box of the six-digit code: which box, and that it is empty. -->
+    <string name="otp_box_empty">Digit %1$d of %2$d, empty</string>
+    <string name="otp_box_filled">Digit %1$d of %2$d: %3$s</string>
 </resources>

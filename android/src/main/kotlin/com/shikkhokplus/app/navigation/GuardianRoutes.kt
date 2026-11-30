@@ -63,37 +63,38 @@ internal fun NavGraphBuilder.guardianHomeRoute(
             reviews.load()
         }
 
-        GuardianHomeScreen(
-            state = state,
-            // **Selection, not navigation** [BR4.2]: switching child
-            // replaces the shown child, so Back cannot reach the
-            // previous one's data. Results and payments are pushes
-            // the guardian asks for explicitly.
-            actions =
-                GuardianActions(
-                    onSelect = model::select,
-                    // **Pay opens the child's payments first** (G1 → G3):
-                    // what was already paid sits above Send money, so a
-                    // guardian does not pay twice for want of seeing it.
-                    onPay = { option -> navController.navigate(Destination.ChildPayments.of(option.enrollmentId)) },
-                    onPayments = { seat -> navController.navigate(Destination.ChildPayments.of(seat)) },
-                    onResult = { result, _ ->
-                        navController.navigate(
-                            Destination.Dashboard.of(result.enrollmentId, DashboardReader.GUARDIAN.name),
-                        )
-                    },
-                    onBatch = { seat -> navController.navigate(Destination.ChildBatch.of(seat)) },
-                    onRetry = model::retry,
-                    onRefresh = model::refresh,
-                    onReviews =
-                        { navController.navigate(Destination.HubMyReviews.route) }
-                            .takeIf { reviewsState.showsEntry },
-                ),
-            refreshing = refreshing,
-            // **No bottom bar for a guardian** (G1, G4): More opens
-            // from the profile button beside the bell.
-            barActions = { FamilyBarActions(client, navController) },
-        )
+        // v2: the guardian has a bar (Children · Fees · More), so More is
+        // a tab, and the bell comes from TopLevel as on every home.
+        TopLevel(client, navController) {
+            GuardianHomeScreen(
+                state = state,
+                // **Selection, not navigation** [BR4.2]: switching child
+                // replaces the shown child, so Back cannot reach the
+                // previous one's data. Results and payments are pushes
+                // the guardian asks for explicitly.
+                actions =
+                    GuardianActions(
+                        onSelect = model::select,
+                        // **Pay opens the child's payments first** (G1 → G3):
+                        // what was already paid sits above Send money, so a
+                        // guardian does not pay twice for want of seeing it.
+                        onPay = { option -> navController.navigate(Destination.ChildPayments.of(option.enrollmentId)) },
+                        onPayments = { seat -> navController.navigate(Destination.ChildPayments.of(seat)) },
+                        onResult = { result, _ ->
+                            navController.navigate(
+                                Destination.Dashboard.of(result.enrollmentId, DashboardReader.GUARDIAN.name),
+                            )
+                        },
+                        onBatch = { seat -> navController.navigate(Destination.ChildBatch.of(seat)) },
+                        onRetry = model::retry,
+                        onRefresh = model::refresh,
+                        onReviews =
+                            { navController.navigate(Destination.HubMyReviews.route) }
+                                .takeIf { reviewsState.showsEntry },
+                    ),
+                refreshing = refreshing,
+            )
+        }
     }
 }
 

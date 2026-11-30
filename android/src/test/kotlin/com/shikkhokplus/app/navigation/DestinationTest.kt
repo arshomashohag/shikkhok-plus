@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.navigation
 
+import com.shikkhokplus.app.core.session.Lens
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -212,6 +213,40 @@ class DestinationTest {
             Destination.ReplaceContact.of(com.shikkhokplus.app.core.model.IdentifierKind.EMAIL),
         )
         assertTrue(Destination.ReplaceContact.route.contains("{${Destination.ReplaceContact.ARG_KIND}}"))
+    }
+
+    @Test
+    fun `no route's bare path is another destination's whole route`() {
+        // **Audit P1.** `Pay` was `me/pay?seat={seat}`, so `Pay.of()`
+        // with no seat built the concrete `me/pay` — exactly `MyPay`'s
+        // route, which Navigation preferred as the exact match: a
+        // student's Pay opened the centre teacher's salary screen. The
+        // patterns were distinct, so "every route is distinct" passed.
+        // This checks the concrete form an optional query collapses to.
+        val all = allDestinations()
+        val plain = all.associateBy { it.route }
+        all.filter { "?" in it.route }.forEach { destination ->
+            val bare = destination.route.substringBefore("?")
+            val clash = plain[bare]
+            assertTrue(clash == null, "${destination.route} without its query is ${clash?.route}")
+        }
+    }
+
+    @Test
+    fun `a student's Pay with no seat does not open My pay`() {
+        assertTrue(Destination.Pay.of() != Destination.MyPay.route)
+        assertTrue(Destination.Pay.of("s1").startsWith(Destination.Pay.route.substringBefore("?")))
+    }
+
+    @Test
+    fun `every lens's top-level routes are plain`() {
+        // The same rule as below, for every tab of every lens (v2 added
+        // Money's segments and the family Fees tab).
+        listOf(Lens.TEACHER, Lens.CLASS_TEACHER, Lens.STUDENT, Lens.GUARDIAN, null).forEach { lens ->
+            topLevelRoutesFor(lens).forEach {
+                assertTrue("{" !in it && "?" !in it, "a tab route takes no argument: $it")
+            }
+        }
     }
 
     @Test
