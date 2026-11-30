@@ -196,7 +196,10 @@ class PayrollViewModel(
                         _state.update { state ->
                             val current = (state.lines as? Loadable.Loaded)?.value.orEmpty()
                             state.copy(
-                                lines = Loadable.Loaded(current.map { if (it.lineId == draft.lineId) result.value else it }),
+                                lines =
+                                    Loadable.Loaded(
+                                        current.map { if (it.lineId == draft.lineId) result.value else it },
+                                    ),
                             )
                         }
                     }

@@ -490,7 +490,9 @@ private fun Filters(state: DuesUiState.Loaded, actions: DuesActions) {
     FilterChipRow(Modifier.horizontalScroll(rememberScrollState())) {
         Box {
             ShikkhokFilterChip(
-                label = (state.batch?.name?.let(Numerals::freeText) ?: stringResource(R.string.dues_filter_all_batches)) + "  ▾",
+                label =
+                    (state.batch?.name?.let(Numerals::freeText) ?: stringResource(R.string.dues_filter_all_batches)) +
+                        "  ▾",
                 selected = state.batch != null,
                 onClick = { picking = true },
                 modifier = Modifier.testTag(TAG_DUES_FILTER),

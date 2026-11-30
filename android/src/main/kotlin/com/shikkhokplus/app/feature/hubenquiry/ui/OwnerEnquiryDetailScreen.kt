@@ -219,7 +219,11 @@ private fun familySees(outcome: EnquiryOutcome): Int =
  * @return Its string resource
  */
 private fun confirmTitle(outcome: EnquiryOutcome): Int =
-    if (outcome == EnquiryOutcome.NOT_NOW) R.string.hub_enquiry_confirm_not_now else R.string.hub_enquiry_confirm_call_us
+    if (outcome == EnquiryOutcome.NOT_NOW) {
+        R.string.hub_enquiry_confirm_not_now
+    } else {
+        R.string.hub_enquiry_confirm_call_us
+    }
 
 /**
  * The guardian's contact: a call, an email, or "Not shared".

@@ -308,7 +308,9 @@ fun RejectSheet(
     val sentences = QUICK_REASONS.indices.filter { it in picked }.map { stringResource(QUICK_REASONS[it].second) }
     val note = rejectionNote(sentences, typed)
     val title =
-        stringResource(if (card.duplicate != null) R.string.verify_reject_dup_title else R.string.verify_reject_sheet_title)
+        stringResource(
+            if (card.duplicate != null) R.string.verify_reject_dup_title else R.string.verify_reject_sheet_title,
+        )
     ShikkhokBottomSheet(onDismissRequest = { if (!busy) onDismiss() }) {
         Column(
             Modifier

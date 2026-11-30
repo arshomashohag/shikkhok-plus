@@ -188,72 +188,112 @@ fun PayrollScreen(
     )
     val month = monthYear(state.month)
     val lines = (state.lines as? Loadable.Loaded)?.value
-    val drafts = lines.orEmpty().count { it.draft }
     ScreenScaffold(
         title = stringResource(R.string.payroll_title),
         subtitle = stringResource(R.string.payroll_sub),
         modifier = modifier,
         onBack = actions.onBack,
-        bottomBar = {
-            if (lines != null) {
-                DockedActionBar {
-                    if (drafts > 0) {
-                        PrimaryButton(
-                            text = stringResource(R.string.payroll_approve_all, Numerals.count(drafts)),
-                            onClick = { asking = PayrollAsk.ApproveAll },
-                            enabled = !state.saving,
-                            modifier = Modifier.weight(1f).testTag(TAG_PAYROLL_APPROVE_ALL),
-                        )
-                    } else {
-                        val draw =
-                            if (lines.isEmpty()) R.string.payroll_draw_named else R.string.payroll_draw_again
-                        PrimaryButton(
-                            text = stringResource(draw, month),
-                            onClick = { asking = PayrollAsk.Draw },
-                            enabled = !state.saving,
-                            modifier = Modifier.weight(1f).testTag(TAG_PAYROLL_DRAW),
-                        )
-                    }
-                }
-            }
-        },
+        bottomBar = { lines?.let { PayrollDock(it, month, state.saving) { ask -> asking = ask } } },
     ) {
         MonthBar(state.month, state.canGoForward, actions.onShift)
-        if (state.sheet == null) {
-            state.failureKey?.let {
-                InlineErrorBanner(
-                    title = stringResource(MessageKeys.resolve(it)),
-                    modifier = Modifier.testTag(TAG_PAYROLL_FAILURE),
-                )
-            }
-        }
-        state.bulk?.let { BulkResult(it, month, actions) }
-        if (state.saved && state.bulk == null) Banner(title = stringResource(R.string.staff_saved))
+        PayrollNotices(state, month, actions)
         when (val loaded = state.lines) {
             Loadable.Loading -> SkeletonList(rows = 3)
             is Loadable.Failed -> Failure(loaded, actions.onRetry)
-            is Loadable.Loaded -> {
-                if (loaded.value.isEmpty()) {
-                    EmptyState(
-                        title = stringResource(R.string.payroll_not_drawn, month),
-                        body = stringResource(R.string.payroll_not_drawn_body),
-                    )
-                }
-                loaded.value.forEach { line -> SalaryCard(line, state.saving, asks) }
-                if (drafts > 0) {
-                    // Drawing again only adds people who have no salary yet.
-                    TextAction(
-                        stringResource(R.string.payroll_draw_again, month),
-                        { asking = PayrollAsk.Draw },
-                        Modifier.fillMaxWidth(),
-                        enabled = !state.saving,
-                    )
-                }
-            }
+            is Loadable.Loaded -> Lines(loaded.value, state.saving, month, asks) { asking = PayrollAsk.Draw }
         }
     }
     state.sheet?.let { Sheet(state, it, actions) }
     asking?.let { ask -> Ask(ask, state, month, actions) { asking = null } }
+}
+
+/**
+ * What the last write did: a refusal, "Approve all"'s result, or saved.
+ *
+ * @param state The payroll
+ * @param month The month in words
+ * @param actions What the controls call
+ */
+@Composable
+private fun PayrollNotices(state: PayrollUiState, month: String, actions: PayrollActions) {
+    if (state.sheet == null) {
+        state.failureKey?.let {
+            InlineErrorBanner(
+                title = stringResource(MessageKeys.resolve(it)),
+                modifier = Modifier.testTag(TAG_PAYROLL_FAILURE),
+            )
+        }
+    }
+    state.bulk?.let { BulkResult(it, month, actions) }
+    if (state.saved && state.bulk == null) Banner(title = stringResource(R.string.staff_saved))
+}
+
+/**
+ * The month's salaries, or that none is drawn yet; while any is in
+ * draft, "Draw for anyone new" under them.
+ *
+ * @param lines The month's lines
+ * @param saving Whether a write is in flight
+ * @param month The month in words
+ * @param actions What each line's controls call
+ * @param onDraw Asks to draw again
+ */
+@Composable
+private fun Lines(
+    lines: List<SalaryLineDto>,
+    saving: Boolean,
+    month: String,
+    actions: PayrollActions,
+    onDraw: () -> Unit,
+) {
+    if (lines.isEmpty()) {
+        EmptyState(
+            title = stringResource(R.string.payroll_not_drawn, month),
+            body = stringResource(R.string.payroll_not_drawn_body),
+        )
+    }
+    lines.forEach { line -> SalaryCard(line, saving, actions) }
+    if (lines.any { it.draft }) {
+        // Drawing again only adds people who have no salary yet.
+        TextAction(
+            stringResource(R.string.payroll_draw_again, month),
+            onDraw,
+            Modifier.fillMaxWidth(),
+            enabled = !saving,
+        )
+    }
+}
+
+/**
+ * The payroll's docked step: "Approve all drafts (n)" while any line is
+ * in draft, else "Draw Nov 2026 payroll" (or "… for anyone new").
+ *
+ * @param lines The month's lines
+ * @param month The month in words, with its year
+ * @param saving Whether a write is in flight
+ * @param onAsk Asks for the step's confirmation
+ */
+@Composable
+private fun PayrollDock(lines: List<SalaryLineDto>, month: String, saving: Boolean, onAsk: (PayrollAsk) -> Unit) {
+    val drafts = lines.count { it.draft }
+    DockedActionBar {
+        if (drafts > 0) {
+            PrimaryButton(
+                text = stringResource(R.string.payroll_approve_all, Numerals.count(drafts)),
+                onClick = { onAsk(PayrollAsk.ApproveAll) },
+                enabled = !saving,
+                modifier = Modifier.weight(1f).testTag(TAG_PAYROLL_APPROVE_ALL),
+            )
+        } else {
+            val draw = if (lines.isEmpty()) R.string.payroll_draw_named else R.string.payroll_draw_again
+            PrimaryButton(
+                text = stringResource(draw, month),
+                onClick = { onAsk(PayrollAsk.Draw) },
+                enabled = !saving,
+                modifier = Modifier.weight(1f).testTag(TAG_PAYROLL_DRAW),
+            )
+        }
+    }
 }
 
 /**
@@ -511,7 +551,11 @@ private fun Sheet(state: PayrollUiState, sheet: PayrollSheet, actions: PayrollAc
                         is PayrollSheet.Pay -> stringResource(R.string.payroll_record_payment)
                         is PayrollSheet.Adjust ->
                             stringResource(
-                                if (sheet.kind == DEDUCTION) R.string.payroll_add_deduction else R.string.payroll_add_bonus,
+                                if (sheet.kind == DEDUCTION) {
+                                    R.string.payroll_add_deduction
+                                } else {
+                                    R.string.payroll_add_bonus
+                                },
                             )
                     },
                 onClick = actions.onSubmit,

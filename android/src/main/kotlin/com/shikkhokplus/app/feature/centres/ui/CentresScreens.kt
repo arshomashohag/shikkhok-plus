@@ -156,7 +156,10 @@ fun OpenCentreScreen(
             label = stringResource(R.string.centre_manager_name_label),
         )
         state.failureKey?.let {
-            InlineErrorBanner(title = stringResource(MessageKeys.resolve(it)), onRetry = onOpen.takeIf { state.canOpen })
+            InlineErrorBanner(
+                title = stringResource(MessageKeys.resolve(it)),
+                onRetry = onOpen.takeIf { state.canOpen },
+            )
         }
         OpenCentreChanges()
     }
@@ -263,79 +266,7 @@ fun MembersScreen(
                     onRetry = if (body.retryable) actions.onRetry else null,
                 )
         }
-        Text(
-            stringResource(R.string.centre_invite_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.asHeading(),
-        )
-        Text(
-            stringResource(R.string.centre_invite_help),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ShikkhokTextField(
-            value = state.inviteName,
-            onValueChange = actions.onInviteName,
-            label = stringResource(R.string.centre_invite_name_label),
-            fieldModifier = Modifier.testTag(TAG_INVITE_NAME),
-        )
-        Text(
-            stringResource(R.string.centre_invite_by_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ShikkhokTextField(
-            value = state.invitePhone,
-            onValueChange = actions.onInvitePhone,
-            label = stringResource(R.string.centre_invite_phone_label),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            fieldModifier = Modifier.testTag(TAG_INVITE_PHONE),
-        )
-        // Someone else's address: no autofill, so the device's own
-        // accounts are not offered [NFR3.6].
-        ShikkhokTextField(
-            value = state.inviteEmail,
-            onValueChange = actions.onInviteEmail,
-            label = stringResource(R.string.centre_invite_email_label),
-            error = stringResource(R.string.signup_email_invalid).takeIf { state.inviteEmailRejected },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
-            fieldModifier = Modifier.testTag(TAG_INVITE_EMAIL),
-        )
-        Text(stringResource(R.string.centre_invite_role_label), style = MaterialTheme.typography.labelLarge)
-        FilterChipRow {
-            MemberRole.entries.forEach { role ->
-                ShikkhokFilterChip(
-                    label = stringResource(roleLabel(role)),
-                    selected = state.inviteRole == role,
-                    onClick = { actions.onInviteRole(role) },
-                    singleChoice = true,
-                )
-            }
-        }
-        Text(
-            stringResource(
-                if (state.inviteRole == MemberRole.MANAGER) {
-                    R.string.centre_role_manager_help
-                } else {
-                    R.string.centre_role_teacher_help
-                },
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (state.inviteRole == MemberRole.TEACHER && state.invitePhone.isBlank() && state.inviteEmail.isNotBlank()) {
-            Text(
-                stringResource(R.string.centre_invite_no_record),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        PrimaryButton(
-            text = stringResource(R.string.centre_invite_submit),
-            onClick = actions.onInvite,
-            enabled = state.canInvite,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_INVITE_SUBMIT),
-        )
+        InviteForm(state, actions)
     }
     removing?.let { member ->
         ConfirmationSheet(
@@ -350,6 +281,91 @@ fun MembersScreen(
             destructive = true,
         )
     }
+}
+
+/**
+ * Invite someone (v2): Members is the only place to. Name, a phone or an
+ * email, and the role, with what the role can see.
+ *
+ * @param state What to render
+ * @param actions What the controls call
+ */
+@Composable
+private fun InviteForm(state: MembersUiState, actions: MembersActions) {
+    Text(
+        stringResource(R.string.centre_invite_title),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.asHeading(),
+    )
+    Text(
+        stringResource(R.string.centre_invite_help),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    ShikkhokTextField(
+        value = state.inviteName,
+        onValueChange = actions.onInviteName,
+        label = stringResource(R.string.centre_invite_name_label),
+        fieldModifier = Modifier.testTag(TAG_INVITE_NAME),
+    )
+    Text(
+        stringResource(R.string.centre_invite_by_help),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    ShikkhokTextField(
+        value = state.invitePhone,
+        onValueChange = actions.onInvitePhone,
+        label = stringResource(R.string.centre_invite_phone_label),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        fieldModifier = Modifier.testTag(TAG_INVITE_PHONE),
+    )
+    // Someone else's address: no autofill, so the device's own
+    // accounts are not offered [NFR3.6].
+    ShikkhokTextField(
+        value = state.inviteEmail,
+        onValueChange = actions.onInviteEmail,
+        label = stringResource(R.string.centre_invite_email_label),
+        error = stringResource(R.string.signup_email_invalid).takeIf { state.inviteEmailRejected },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
+        fieldModifier = Modifier.testTag(TAG_INVITE_EMAIL),
+    )
+    Text(stringResource(R.string.centre_invite_role_label), style = MaterialTheme.typography.labelLarge)
+    FilterChipRow {
+        MemberRole.entries.forEach { role ->
+            ShikkhokFilterChip(
+                label = stringResource(roleLabel(role)),
+                selected = state.inviteRole == role,
+                onClick = { actions.onInviteRole(role) },
+                singleChoice = true,
+            )
+        }
+    }
+    Text(
+        stringResource(
+            if (state.inviteRole == MemberRole.MANAGER) {
+                R.string.centre_role_manager_help
+            } else {
+                R.string.centre_role_teacher_help
+            },
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (state.inviteRole == MemberRole.TEACHER && state.invitePhone.isBlank() && state.inviteEmail.isNotBlank()) {
+        Text(
+            stringResource(R.string.centre_invite_no_record),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    PrimaryButton(
+        text = stringResource(R.string.centre_invite_submit),
+        onClick = actions.onInvite,
+        enabled = state.canInvite,
+        modifier = Modifier.fillMaxWidth().testTag(TAG_INVITE_SUBMIT),
+    )
+
 }
 
 @Composable

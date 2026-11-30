@@ -292,7 +292,11 @@ fun RaiseFeeScreen(
             fieldModifier = Modifier.testTag(TAG_RAISE_AMOUNT),
         )
         Text(stringResource(R.string.extra_fees_form_due), style = MaterialTheme.typography.labelLarge)
-        SecondaryButton(text = dayMonthYear(state.dueOn), onClick = { picking = true }, modifier = Modifier.fillMaxWidth())
+        SecondaryButton(
+            text = dayMonthYear(state.dueOn),
+            onClick = { picking = true },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Text(stringResource(R.string.extra_fees_form_students), style = MaterialTheme.typography.labelLarge)
         state.students.forEach { student ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -208,7 +208,7 @@ fun PaymentReviewScreen(
         snackbarHostState = snackbar,
         contentWidth = ContentWidth.Readable,
         bottomBar = {
-            loaded?.let { DockedDecision(it, actions, onAsk = { ask -> asking = ask }, onReject = { rejecting = true }) }
+            loaded?.let { DockedDecision(it, actions, onAsk = { ask -> asking = ask }) { rejecting = true } }
         },
     ) {
         when (state) {
@@ -237,32 +237,52 @@ fun PaymentReviewScreen(
             onDismiss = { rejecting = false },
         )
     }
-    when (asking) {
-        Ask.ANYWAY ->
+    asking?.let { ask ->
+        Confirm(ask, loaded, actions, onDone = { asking = null }) { rejecting = true }
+    }
+}
+
+/**
+ * The confirmation being asked: "Approve a reused TrxID?" or “Change
+ * this decision?”. Re-deciding an approval opens the reject sheet;
+ * re-deciding a rejection opens the approval sheet.
+ *
+ * @param ask What is asked
+ * @param loaded The payment
+ * @param actions What the screen can do
+ * @param onDone Closes the confirmation
+ * @param onReject Opens the reject sheet
+ */
+@Composable
+private fun Confirm(
+    ask: Ask,
+    loaded: ReviewUiState.Loaded,
+    actions: ReviewActions,
+    onDone: () -> Unit,
+    onReject: () -> Unit,
+) {
+    val status = loaded.card.status
+    when {
+        ask == Ask.ANYWAY ->
             AnywayConfirm(
                 card = loaded.card,
                 onConfirm = {
-                    asking = null
+                    onDone()
                     actions.onApprove("")
                 },
-                onDismiss = { asking = null },
+                onDismiss = onDone,
             )
-        Ask.REDECIDE ->
-            if (decided) {
-                RedecideConfirm(
-                    status = loaded.card.status,
-                    onConfirm = {
-                        asking = null
-                        val wasApproved = loaded.card.status == ReviewStatus.APPROVED
-                        actions.onChangeDecision()
-                        if (wasApproved) rejecting = true else actions.onApproveOther("")
-                    },
-                    onDismiss = { asking = null },
-                )
-            } else {
-                asking = null
-            }
-        null -> Unit
+        status == ReviewStatus.PENDING -> LaunchedEffect(Unit) { onDone() }
+        else ->
+            RedecideConfirm(
+                status = status,
+                onConfirm = {
+                    onDone()
+                    actions.onChangeDecision()
+                    if (status == ReviewStatus.APPROVED) onReject() else actions.onApproveOther("")
+                },
+                onDismiss = onDone,
+            )
     }
 }
 
@@ -356,7 +376,11 @@ private fun DockedDecision(
                 PrimaryButton(
                     text = primaryLabel(card),
                     onClick = {
-                        if (card.primaryAction == PrimaryAction.APPROVE) actions.onApprove("") else actions.onApproveOther("")
+                        if (card.primaryAction == PrimaryAction.APPROVE) {
+                            actions.onApprove("")
+                        } else {
+                            actions.onApproveOther("")
+                        }
                     },
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth().testTag(TAG_VERIFY_APPROVE),

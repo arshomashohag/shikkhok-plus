@@ -217,7 +217,12 @@ private fun PaymentReviewRoute(
                 onOpenSeat = { child ->
                     val batch = (state as? ReviewUiState.Loaded)?.card?.batchName
                     navController.navigate(
-                        Destination.FeeHistory.of(child.enrollmentId, TEACHER_READER, child.displayName, batch.orEmpty()),
+                        Destination.FeeHistory.of(
+                            child.enrollmentId,
+                            TEACHER_READER,
+                            child.displayName,
+                            batch.orEmpty(),
+                        ),
                     )
                 },
                 onResultShown = model::acknowledgeResult,

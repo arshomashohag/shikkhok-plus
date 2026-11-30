@@ -325,7 +325,12 @@ private fun ShikkhokGraph(
                             onRefresh = model::refresh,
                             onOpenSeat = { row ->
                                 navController.navigate(
-                                    Destination.FeeHistory.of(row.enrollmentId, "TEACHER", row.displayName, row.batchName),
+                                    Destination.FeeHistory.of(
+                                        row.enrollmentId,
+                                        "TEACHER",
+                                        row.displayName,
+                                        row.batchName,
+                                    ),
                                 )
                             },
                         ),

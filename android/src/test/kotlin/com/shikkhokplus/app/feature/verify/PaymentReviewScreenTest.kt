@@ -177,7 +177,10 @@ class PaymentReviewScreenTest {
         // v2: "Change decision…" asks "Change this decision?" first; for a
         // rejection, "Approve instead…" re-opens it and opens the sheet.
         compose.onNodeWithTag(TAG_REVIEW_CHANGE).performClick()
-        compose.onNodeWithTag(TAG_CONFIRM).assertTextContains("Approve instead…").performSemanticsAction(SemanticsActions.OnClick)
+        compose
+            .onNodeWithTag(TAG_CONFIRM)
+            .assertTextContains("Approve instead…")
+            .performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("change", "other"), log)
     }
 
