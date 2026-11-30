@@ -187,6 +187,16 @@ class MyExamMarksViewModel(
     }
 
     /**
+     * Send one seat's mark as entered on the keypad: the shared mark-entry
+     * screen hands over a number, never text.
+     *
+     * @param enrollmentId The seat
+     * @param marks The mark
+     */
+    fun mark(enrollmentId: String, marks: Double) =
+        write(notice = MarksNotice.SAVED) { repository.mark(examId, MarkWriteBody(enrollmentId, STATE_MARKED, marks)) }
+
+    /**
      * Record one seat absent: no marks at all, never a zero.
      *
      * @param enrollmentId The seat

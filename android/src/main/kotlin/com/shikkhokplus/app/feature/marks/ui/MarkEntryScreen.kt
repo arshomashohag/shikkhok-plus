@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,7 +44,9 @@ import com.shikkhokplus.app.R
 import com.shikkhokplus.app.core.designsystem.DestructiveButton
 import com.shikkhokplus.app.core.designsystem.EmptyState
 import com.shikkhokplus.app.core.designsystem.ListScreenScaffold
+import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.Reach
+import com.shikkhokplus.app.core.designsystem.SecondaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.SkeletonList
 import com.shikkhokplus.app.core.designsystem.Spacing
@@ -172,6 +173,8 @@ const val TAG_MARK_ENTRY_CANCELLED: String = "mark_entry_cancelled"
  * @param onCancelExam Called with the teacher's reason once they have
  *   confirmed cancelling the exam [0019]
  * @param examiner Who marks the exam, drawn only for a manager in a centre
+ * @param notice A line over the list, such as the last write's result
+ * @param onBack Called by the back arrow, or null for none
  */
 @Composable
 fun MarkEntryScreen(
@@ -185,19 +188,41 @@ fun MarkEntryScreen(
     onPublish: () -> Unit = {},
     onCancelExam: (String) -> Unit = {},
     examiner: @Composable () -> Unit = {},
+    notice: @Composable () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
     val loaded = state as? MarksUiState.EntryLoaded
     val entry = rememberEntry(loaded, onMark)
+    // **Published, the sheet is Results** (T-Results-M): a tap corrects
+    // one mark in a sheet that says the family is told again.
+    var correcting by remember(loaded?.examId) { mutableStateOf<MarkRow?>(null) }
+    correcting?.let { row ->
+        CorrectMarkSheet(
+            row = row,
+            totalMarks = loaded?.totalMarks ?: 0,
+            onSave = { marks ->
+                correcting = null
+                onMark(row, marks)
+            },
+            onAbsent = {
+                correcting = null
+                onAbsent(row)
+            },
+            onDismiss = { correcting = null },
+        )
+    }
     // **The exam is the title** (T3), with what it is out of under it.
     ListScreenScaffold(
         title = loaded?.let { Numerals.freeText(it.examTitle) } ?: stringResource(R.string.screen_title_mark_entry),
         subtitle = loaded?.let { stringResource(R.string.batch_exam_out_of, Numerals.count(it.totalMarks)) },
         modifier = modifier,
+        onBack = onBack,
         actions = { BarActions(loaded, onEditExam) },
         header = {
             loaded?.let {
                 Progress(it.rows)
                 examiner()
+                notice()
                 PublishBar(it, onPublish)
                 CancelExam(it, onCancelExam)
             }
@@ -207,7 +232,7 @@ fun MarkEntryScreen(
         when (state) {
             MarksUiState.Loading -> SkeletonList(rows = 6, modifier = Modifier.testTag(TAG_MARK_ENTRY_LOADING))
 
-            is MarksUiState.EntryLoaded -> EntryList(state, entry)
+            is MarksUiState.EntryLoaded -> EntryList(state, entry) { correcting = it }
 
             is MarksUiState.Failed -> {
                 Text(
@@ -215,9 +240,11 @@ fun MarkEntryScreen(
                     Modifier.testTag(TAG_MARK_ENTRY_ERROR),
                 )
                 if (state.retryable) {
-                    Button(onClick = onRetry, modifier = Modifier.testTag(TAG_MARK_ENTRY_RETRY)) {
-                        Text(stringResource(R.string.mark_entry_retry))
-                    }
+                    SecondaryButton(
+                        stringResource(R.string.mark_entry_retry),
+                        onRetry,
+                        Modifier.testTag(TAG_MARK_ENTRY_RETRY),
+                    )
                 }
             }
 
@@ -231,9 +258,10 @@ fun MarkEntryScreen(
  *
  * @param state The exam
  * @param entry The open seat and its digits
+ * @param onCorrect Opens the correction sheet for a seat of a published exam
  */
 @Composable
-private fun EntryList(state: MarksUiState.EntryLoaded, entry: Entry) {
+private fun EntryList(state: MarksUiState.EntryLoaded, entry: Entry, onCorrect: (MarkRow) -> Unit) {
     if (state.cancelled) {
         Text(
             stringResource(R.string.marks_exam_cancelled),
@@ -268,7 +296,12 @@ private fun EntryList(state: MarksUiState.EntryLoaded, entry: Entry) {
                 totalMarks = state.totalMarks,
                 current = row.enrollmentId == entry.current?.enrollmentId,
                 typed = entry.typed,
-                onSelect = if (state.writable && row.isEditable) ({ entry.select(row) }) else null,
+                onSelect =
+                    when {
+                        !state.writable || !row.isEditable -> null
+                        state.published -> ({ onCorrect(row) })
+                        else -> ({ entry.select(row) })
+                    },
             )
         }
     }
@@ -308,13 +341,26 @@ private fun PublishBar(state: MarksUiState.EntryLoaded, onPublish: () -> Unit) {
                     modifier = Modifier.testTag(TAG_MARK_ENTRY_TO_ENTER),
                 )
             else -> {
+                var asking by remember(state.examId) { mutableStateOf(false) }
                 Text(
                     stringResource(R.string.mark_entry_publish_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Button(onClick = onPublish, modifier = Modifier.fillMaxWidth().testTag(TAG_MARK_ENTRY_PUBLISH)) {
-                    Text(stringResource(R.string.mark_entry_publish))
+                PrimaryButton(
+                    stringResource(R.string.marks_publish),
+                    { asking = true },
+                    Modifier.fillMaxWidth().testTag(TAG_MARK_ENTRY_PUBLISH),
+                )
+                if (asking) {
+                    PublishSheet(
+                        students = state.rows.count { it.isEditable },
+                        onPublish = {
+                            asking = false
+                            onPublish()
+                        },
+                        onDismiss = { asking = false },
+                    )
                 }
             }
         }
@@ -437,7 +483,8 @@ private class Entry(
 @Composable
 private fun rememberEntry(loaded: MarksUiState.EntryLoaded?, onMark: (MarkRow, Double) -> Unit): Entry {
     val rows = loaded?.rows.orEmpty()
-    val editable = if (loaded?.writable == true) rows.filter { it.isEditable } else emptyList()
+    // A published exam is corrected one mark at a time, never on the keypad.
+    val editable = if (loaded?.writable == true && !loaded.published) rows.filter { it.isEditable } else emptyList()
     var openId by remember(loaded?.examId) { mutableStateOf<String?>(null) }
     val current =
         editable.firstOrNull { it.enrollmentId == openId }
@@ -482,10 +529,15 @@ private fun BarActions(loaded: MarksUiState.EntryLoaded?, onEditExam: () -> Unit
     if (loaded == null) return
     val (done, of) = progressOf(loaded.rows)
     if (of > 0) {
+        val spoken = stringResource(R.string.marks_entered, Numerals.count(done), Numerals.count(of))
         Text(
             stringResource(R.string.mark_entry_counter, Numerals.count(done), Numerals.count(of)),
             style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(end = Spacing.tight).testTag(TAG_MARK_ENTRY_COUNTER),
+            modifier =
+                Modifier
+                    .padding(end = Spacing.tight)
+                    .semantics { contentDescription = spoken }
+                    .testTag(TAG_MARK_ENTRY_COUNTER),
         )
     }
     if (loaded.writable) {
@@ -553,11 +605,21 @@ private fun MarkLine(
     onSelect: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
+    // **Named per student** for TalkBack: "Mark for তাসনিম, out of 25",
+    // never forty identical rows.
+    val label =
+        stringResource(R.string.marks_input_label, Numerals.freeText(row.displayName), Numerals.count(totalMarks))
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = Reach.rowMarksEntry)
-            .then(if (onSelect != null) Modifier.clickable(role = Role.Button, onClick = onSelect) else Modifier)
+            .then(
+                if (onSelect != null) {
+                    Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = onSelect)
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = Spacing.screen)
             .testTag(TAG_MARK_ENTRY_ROW),
         horizontalArrangement = Arrangement.spacedBy(Spacing.listItem),

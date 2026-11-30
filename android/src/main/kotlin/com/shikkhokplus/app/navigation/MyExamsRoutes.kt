@@ -68,6 +68,7 @@ internal fun NavGraphBuilder.myExamsRoutes(
                     onPublish = model::publish,
                     onRetry = model::retry,
                     onBack = { navController.popBackStack() },
+                    onMark = model::mark,
                 ),
         )
     }

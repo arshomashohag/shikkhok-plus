@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.designsystem.BadgeTone
 import com.shikkhokplus.app.core.designsystem.Banner
 import com.shikkhokplus.app.core.designsystem.BannerTone
 import com.shikkhokplus.app.core.designsystem.EmptyState
@@ -28,9 +29,12 @@ import com.shikkhokplus.app.core.designsystem.SecondaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokCard
 import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.SkeletonList
+import com.shikkhokplus.app.core.designsystem.StatusBadge
+import com.shikkhokplus.app.core.designsystem.asHeading
 import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.format.Numerals
-import com.shikkhokplus.app.core.format.monthName
+import com.shikkhokplus.app.core.format.dayMonthYear
+import com.shikkhokplus.app.core.format.monthYear
 import com.shikkhokplus.app.core.network.SalaryLineDto
 import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.expenses.ui.MonthBar
@@ -386,11 +390,58 @@ fun MyPayScreen(
                         body = stringResource(R.string.my_pay_empty),
                     )
                 } else {
-                    state.value.forEach { line ->
-                        val heading = "${monthName(line.period, short = false)} · ${Numerals.freeText(line.centreName)}"
-                        SalaryCard(line, heading = heading)
-                    }
+                    state.value.forEach { line -> MyPayLine(line) }
+                    Text(
+                        stringResource(R.string.my_pay_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+        }
+    }
+}
+
+/** One month on My pay. Not user-visible text. */
+const val TAG_MY_PAY_LINE: String = "my_pay_line"
+
+/**
+ * One month of a class teacher's pay (CT-Pay-M): **the month with its
+ * year**, the centre, the server's own status word, how it was worked
+ * out, and what is paid and left as the server says. Each payment the
+ * centre recorded is listed with its date.
+ *
+ * Nothing here decides whether a month is paid: that would be the
+ * client reading money, and the line's status and amounts are the
+ * server's.
+ *
+ * @param line The month's salary line
+ */
+@Composable
+private fun MyPayLine(line: SalaryLineDto) {
+    ShikkhokCard(Modifier.testTag(TAG_MY_PAY_LINE)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                monthYear(line.period),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).asHeading(),
+            )
+            StatusBadge(
+                stringResource(if (line.draft) R.string.payroll_status_draft else R.string.payroll_status_approved),
+                if (line.draft) BadgeTone.NEUTRAL else BadgeTone.SUCCESS,
+            )
+        }
+        Muted(Numerals.freeText(line.centreName))
+        Muted("${basisLine(line)} · ${stringResource(R.string.payroll_owed, Numerals.money(line.owed))}")
+        line.adjustments.forEach { adjustment ->
+            val sign = if (adjustment.kind == ADDITION) "+" else "−"
+            Muted("$sign ${Numerals.money(adjustment.amount)} · ${Numerals.freeText(adjustment.label)}")
+        }
+        Text(
+            stringResource(R.string.payroll_paid_remaining, Numerals.money(line.paid), Numerals.money(line.remaining)),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        line.payments.forEach { payment ->
+            Muted(stringResource(R.string.my_pay_payment, dayMonthYear(payment.paidOn), Numerals.money(payment.amount)))
         }
     }
 }

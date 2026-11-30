@@ -4,43 +4,35 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
 import com.shikkhokplus.app.core.designsystem.Banner
-import com.shikkhokplus.app.core.designsystem.BannerTone
 import com.shikkhokplus.app.core.designsystem.EmptyState
 import com.shikkhokplus.app.core.designsystem.ErrorCard
-import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.ScreenScaffold
 import com.shikkhokplus.app.core.designsystem.ShikkhokCard
-import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.SkeletonList
-import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.format.dayHeading
-import com.shikkhokplus.app.core.network.ExamResultDto
 import com.shikkhokplus.app.core.network.MyExamDto
 import com.shikkhokplus.app.feature.auth.MessageKeys
+import com.shikkhokplus.app.feature.marks.MarksStateMapper
+import com.shikkhokplus.app.feature.marks.MarksUiState
+import com.shikkhokplus.app.feature.marks.ui.MarkEntryScreen
 import com.shikkhokplus.app.feature.myexams.ExaminerUiState
 import com.shikkhokplus.app.feature.myexams.Loadable
 import com.shikkhokplus.app.feature.myexams.MarksNotice
 import com.shikkhokplus.app.feature.myexams.MyExamMarksUiState
-import com.shikkhokplus.app.feature.myexams.STATE_ABSENT
-import com.shikkhokplus.app.feature.myexams.STATE_JOINED_AFTER
-import com.shikkhokplus.app.feature.myexams.STATE_NOT_ENTERED
 
 /** The publish button. */
 const val TAG_MY_EXAM_PUBLISH: String = "my_exam_publish"
@@ -154,7 +146,7 @@ private fun Failure(state: Loadable.Failed, onRetry: () -> Unit) {
 }
 
 /**
- * What the marks screen's controls call.
+ * What one exam's marks screen calls.
  *
  * @property onType Types one seat's mark
  * @property onSave Sends one seat's typed mark
@@ -162,6 +154,7 @@ private fun Failure(state: Loadable.Failed, onRetry: () -> Unit) {
  * @property onPublish Publishes the results
  * @property onRetry Reads again
  * @property onBack Leaves the screen
+ * @property onMark Sends one seat's mark as entered on the keypad
  */
 data class MyExamMarksActions(
     val onType: (String, String) -> Unit = { _, _ -> },
@@ -170,11 +163,20 @@ data class MyExamMarksActions(
     val onPublish: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onBack: () -> Unit = {},
+    val onMark: (String, Double) -> Unit = { _, _ -> },
 )
 
 /**
- * One exam's marks, as its examiner enters them: a number or absent per
- * seat, then publish. Names and results only.
+ * An examiner's marks for one exam (CT-Marks-M), on **the same mark-entry
+ * screen as the teacher's** (audit P4): the app's own keypad, one student
+ * at a time, Absent as its own action, a progress count, and Publish
+ * behind a confirmation that names who is told. Published, the sheet is
+ * Results, and a mark is corrected in a sheet.
+ *
+ * The rows, their states and whether the exam takes writes are the
+ * server's, mapped by the same [MarksStateMapper] the teacher's sheet
+ * uses. Whether the sheet is complete enough to publish stays the
+ * server's answer: a refusal is shown under Publish.
  *
  * @param state What to render
  * @param actions What the controls call
@@ -186,94 +188,58 @@ fun MyExamMarksScreen(
     actions: MyExamMarksActions,
     modifier: Modifier = Modifier,
 ) {
-    val sheet = (state.sheet as? Loadable.Loaded)?.value
-    ScreenScaffold(
-        title = sheet?.exam?.title?.let(Numerals::freeText) ?: stringResource(R.string.my_exams_title),
-        subtitle = sheet?.exam?.let { "${Numerals.freeText(it.batchName)} · ${Numerals.freeText(it.subjectName)}" },
+    MarkEntryScreen(
+        state = entryOf(state),
+        onMark = { row, marks -> actions.onMark(row.enrollmentId, marks) },
+        onAbsent = { row -> actions.onAbsent(row.enrollmentId) },
+        onRetry = actions.onRetry,
         modifier = modifier,
+        onPublish = actions.onPublish,
         onBack = actions.onBack,
-    ) {
-        when (val loaded = state.sheet) {
-            Loadable.Loading -> SkeletonList(rows = 5)
-            is Loadable.Failed -> Failure(loaded, actions.onRetry)
-            is Loadable.Loaded -> {
-                state.failureKey?.let {
-                    Banner(
-                        title = stringResource(MessageKeys.resolve(it)),
-                        tone = BannerTone.ERROR,
-                        modifier = Modifier.testTag(TAG_MY_EXAM_FAILURE),
-                    )
-                }
-                state.notice?.let {
-                    val text =
-                        if (it == MarksNotice.PUBLISHED) R.string.my_exam_published_done else R.string.my_class_saved
-                    Banner(title = stringResource(text))
-                }
-                loaded.value.results.forEach { row ->
-                    MarkCard(row, loaded.value.exam.totalMarks, loaded.value.writable, state, actions)
-                }
-                if (state.canPublish) {
-                    PrimaryButton(
-                        text = stringResource(R.string.my_exam_publish),
-                        onClick = actions.onPublish,
-                        enabled = !state.saving,
-                        modifier = Modifier.fillMaxWidth().testTag(TAG_MY_EXAM_PUBLISH),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MarkCard(
-    row: ExamResultDto,
-    total: Int,
-    writable: Boolean,
-    state: MyExamMarksUiState,
-    actions: MyExamMarksActions,
-) {
-    ShikkhokCard {
-        Text(Numerals.freeText(row.displayName), style = MaterialTheme.typography.titleMedium)
-        Text(
-            resultLine(row, total),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (writable && row.resultState != STATE_JOINED_AFTER) {
-            val typed = state.typed[row.enrollmentId].orEmpty()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShikkhokTextField(
-                    value = typed,
-                    onValueChange = { actions.onType(row.enrollmentId, it) },
-                    label = stringResource(R.string.my_exam_marks_label, Numerals.count(total)),
-                    keyboardType = KeyboardType.Decimal,
-                    modifier = Modifier.width(140.dp),
-                )
-                TextAction(
-                    text = stringResource(R.string.my_exam_save),
-                    onClick = { actions.onSave(row.enrollmentId) },
-                    enabled = !state.saving && Numerals.parseAmount(typed) != null,
-                    modifier = Modifier.testTag(myExamSaveTag(row.enrollmentId)),
-                )
-                TextAction(
-                    text = stringResource(R.string.my_exam_absent),
-                    onClick = { actions.onAbsent(row.enrollmentId) },
-                    enabled = !state.saving,
-                    modifier = Modifier.testTag(myExamAbsentTag(row.enrollmentId)),
+        notice = {
+            state.notice?.let {
+                val text = if (it == MarksNotice.PUBLISHED) R.string.my_exam_published_done else R.string.marks_saved
+                Banner(
+                    title = stringResource(text),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(TAG_MY_EXAM_NOTICE),
                 )
             }
-        }
-    }
+        },
+    )
 }
 
-@Composable
-private fun resultLine(row: ExamResultDto, total: Int): String =
-    when (row.resultState) {
-        STATE_ABSENT -> stringResource(R.string.my_exam_absent)
-        STATE_JOINED_AFTER -> stringResource(R.string.my_exam_joined_after)
-        STATE_NOT_ENTERED -> stringResource(R.string.my_exam_not_entered)
-        else -> row.marks?.let { "${Numerals.mark(it)} / ${Numerals.count(total)}" }.orEmpty()
+/** The last write's result on an examiner's sheet. Not user-visible text. */
+const val TAG_MY_EXAM_NOTICE: String = "my_exam_notice"
+
+/**
+ * An examiner's sheet as the mark-entry screen renders it.
+ *
+ * @param state The examiner's state
+ * @return The mark-entry state
+ */
+internal fun entryOf(state: MyExamMarksUiState): MarksUiState =
+    when (val sheet = state.sheet) {
+        Loadable.Loading -> MarksUiState.Loading
+        is Loadable.Failed -> MarksUiState.Failed(sheet.messageKey, sheet.retryable)
+        is Loadable.Loaded -> {
+            val exam = sheet.value.exam
+            when (
+                val mapped =
+                    MarksStateMapper.afterResults(
+                        examId = exam.examId,
+                        examTitle = exam.title,
+                        totalMarks = exam.totalMarks,
+                        results = sheet.value.results,
+                        writable = sheet.value.writable,
+                        examDate = exam.date,
+                        published = exam.published,
+                        cancelled = exam.cancelled,
+                    )
+            ) {
+                is MarksUiState.EntryLoaded -> mapped.copy(publishError = state.failureKey)
+                else -> mapped
+            }
+        }
     }
 
 /**
