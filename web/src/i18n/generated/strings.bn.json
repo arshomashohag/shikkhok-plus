@@ -641,6 +641,7 @@
   "fam_auth_code_privacy": "সবার গোপনীয়তার জন্য, কোনো অ্যাকাউন্ট আছে কিনা আমরা কখনো বলি না। থাকলে কোডটি সাধারণত 30 সেকেন্ডের মধ্যে পৌঁছায়।",
   "fam_auth_continue": "এগিয়ে যান",
   "fam_auth_help": "সাহায্য",
+  "fam_auth_help_call": "সাহায্যের জন্য কল করুন",
   "fam_auth_help_no_code": "কোড পাইনি",
   "fam_auth_help_no_code_sub": "SMS বা ইমেইলে নতুন কোড চান",
   "fam_auth_help_number_changed": "আমার নম্বর বদলে গেছে",

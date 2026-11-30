@@ -641,6 +641,7 @@
   "fam_auth_code_privacy": "For everyone's privacy, we never say whether an account exists. If it does, the code usually arrives within 30 seconds.",
   "fam_auth_continue": "Continue",
   "fam_auth_help": "Help",
+  "fam_auth_help_call": "Call for help",
   "fam_auth_help_no_code": "I didn't get a code",
   "fam_auth_help_no_code_sub": "Ask for a new one by SMS or email",
   "fam_auth_help_number_changed": "My number changed",
