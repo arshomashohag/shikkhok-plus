@@ -23,7 +23,6 @@ import sqlalchemy as sa
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from app.accounts.service import _EMAIL_LOOKUP_QUERY
 from app.centres.memberships import _LINK
 from app.students.service import _LINK_GUARDIANS, _LINK_STUDENTS
 
@@ -92,11 +91,6 @@ def _fresh_storage(owner_engine: Engine) -> None:
             # Either partial email index on the table serves it; the planner
             # picks by cost.
             ["ix_owner_member_unlinked_email|uq_owner_member_live_email"],
-        ),
-        (
-            "email lookup",
-            _EMAIL_LOOKUP_QUERY,
-            ["ix_enrollment_student_email", "ix_enrollment_guardian_email"],
         ),
         (
             "student email taken",

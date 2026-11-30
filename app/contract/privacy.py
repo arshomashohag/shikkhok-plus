@@ -572,13 +572,10 @@ def is_teacher_facing(route: APIRoute) -> bool:
 #: not a disclosure, as ``(path, component, field)``. Named exactly, never
 #: by field name alone, so the same field on any other public route or view
 #: model still fails. ``SignupResponse.account_id`` is the id of the
-#: account the caller has just created, returned to that caller only;
-#: ``AlreadyAddedResponse.display_name`` is a deprecated field that is
-#: always empty or None and never a name (see its docstring).
+#: account the caller has just created, returned to that caller only.
 PUBLIC_API_EXEMPTIONS: Final[frozenset[tuple[str, str, str]]] = frozenset(
     {
         ("/v1/accounts", "SignupResponse", "account_id"),
-        ("/v1/accounts/already-added", "AlreadyAddedResponse", "display_name"),
     }
 )
 

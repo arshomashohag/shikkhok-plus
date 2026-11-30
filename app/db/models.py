@@ -628,8 +628,9 @@ class Profile(Base):
     :ivar self_name: The name the person chose for themselves
     :ivar photo_ref: An opaque reference to a self-supplied photo
     :ivar address: Collected at signup, and the single most consequential
-        disclosure available in this product. Nullable because the
-        already-added path reaches signup with no address yet. **Adding
+        disclosure available in this product. Nullable because, when
+        ``0004`` added it, the already-added path (since removed) reached
+        signup with no address yet. **Adding
         the column did not enrol it in the privacy gate**: the
         owner-private field set is matched by NAME and maintained by
         hand, so ``address`` joins it in this same Unit [BR3.4]. Written

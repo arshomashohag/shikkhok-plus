@@ -318,53 +318,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/v1/accounts/already-added': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Lookup Already Added
-     * @description Report whether a teacher recorded this contact, and nothing more.
-     *
-     *     **This route discloses that a seat exists, deliberately**
-     *     [BR2.3, AC1.12.2]. That is its purpose, and it is why BR2.2's
-     *     byte-identical requirement applies to the OTP endpoint and not to
-     *     this one. What is bounded is the WIDTH -- never the teacher, never
-     *     the batch, never the name [C-06] -- and the rate, through the
-     *     lookup's own ceilings. **Never signup's** [SEC-4]: three anonymous
-     *     lookups used to spend a number's whole daily signup allowance.
-     *
-     *     Public, and in ``PUBLIC_ROUTES``: it is called while the signup
-     *     form renders, before any account exists.
-     *
-     *     **The email form** [U2: BR4.1 to BR4.4] reports only a seat a teacher
-     *     recorded with that address and no phone, never whether an account
-     *     holds the address, so its answer is the same whether or not one does.
-     *     Both forms share the lookup ceilings, keyed on the contact's counter
-     *     key, and are refused with 429 before anything is read.
-     *
-     *     :param request: The incoming request
-     *     :param session: The request-scoped session
-     *     :param phone: The number typed into the form, canonicalised on the
-     *         way in like every other number, so the ceiling and the lookup
-     *         both see one spelling
-     *     :param email: Or the address, trimmed and lowercased on the way in
-     *     :return: Existence and the role to lock; never a name
-     *     :raises RequestValidationError: Neither or both were given
-     *     :raises CeilingBreach: A lookup ceiling refused this request
-     */
-    get: operations['lookup_already_added_v1_accounts_already_added_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/v1/accounts/username-availability': {
     parameters: {
       query?: never
@@ -6927,35 +6880,6 @@ export interface components {
     AdminWorkspacesResponse: {
       /** Workspaces */
       workspaces: components['schemas']['AdminWorkspace'][]
-    }
-    /**
-     * AlreadyAddedResponse
-     * @description What the lookup may say about a number [BR2.3, BR4.5].
-     *
-     *     **The absences are the requirement.** No teacher name, no teacher
-     *     id, no batch name, no batch subject, no fee, no enrollment id, and
-     *     no name for the person [C-06]. With any of those this becomes an
-     *     oracle readable by anyone who can type a phone number [AC1.12.2].
-     *
-     *     :ivar already_added: Whether a teacher recorded this number
-     *     :ivar display_name: **Deprecated, and never a name.** Kept so
-     *         clients already installed still parse the response: an empty
-     *         string when ``already_added`` is true, None otherwise. A
-     *         guardian reads the child's name after sign-in, from
-     *         ``InvitationResponse.child_name``
-     *     :ivar role: The role to lock the form to, or None
-     */
-    AlreadyAddedResponse: {
-      /** Already Added */
-      already_added: boolean
-      /**
-       * Display Name
-       * @deprecated
-       * @description Deprecated and never a name: an empty string when already_added is true, null otherwise. Kept only so clients already installed still parse the response.
-       */
-      display_name?: string | null
-      /** Role */
-      role?: ('guardian' | 'student' | 'teacher') | null
     }
     /**
      * AnnouncementBodyRequest
@@ -14768,57 +14692,6 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ErrorEnvelope']
-        }
-      }
-      /** @description The request could not be parsed */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ErrorEnvelope']
-        }
-      }
-      /** @description An unexpected failure; not retryable */
-      500: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ErrorEnvelope']
-        }
-      }
-      /** @description A transient failure; retryable */
-      503: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ErrorEnvelope']
-        }
-      }
-    }
-  }
-  lookup_already_added_v1_accounts_already_added_get: {
-    parameters: {
-      query?: {
-        phone?: string | null
-        /** @description Exactly one of phone or email [U2: FR6.7]. */
-        email?: string | null
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['AlreadyAddedResponse']
         }
       }
       /** @description The request could not be parsed */

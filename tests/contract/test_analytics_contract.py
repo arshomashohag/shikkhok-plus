@@ -119,11 +119,12 @@ def test_d5_adds_no_public_route() -> None:
     fifteen with the public username lookup [U1: BR3.5], and to nineteen
     with the public hub's four pages [H2], and to twenty with its page-view
     counting image [0050], and to twenty-three with reporting a hub page
-    without an account [0055], none of which is D5's.
+    without an account [0055], none of which is D5's, and back to
+    twenty-two when the already-added lookup was removed (2026-11-30).
 
     :return: None
     """
-    assert len(PUBLIC_ROUTES) == 23
+    assert len(PUBLIC_ROUTES) == 22
     assert ("GET", "/v1/me/dues") not in PUBLIC_ROUTES
     assert ("GET", "/v1/me/overview") not in PUBLIC_ROUTES
 

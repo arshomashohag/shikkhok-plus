@@ -56,8 +56,8 @@ _HUB_PAGES: frozenset[tuple[str, str]] = frozenset(
 #: ``tests/contract/test_public_cacheable.py``.
 PUBLIC_CACHEABLE_ROUTES: frozenset[tuple[str, str]] = _HUB_PAGES
 
-#: Routes reachable with no authentication at all. **Exactly twenty-three**,
-#: and the count IS asserted: a twenty-fourth entry is a diff against a
+#: Routes reachable with no authentication at all. **Exactly twenty-two**,
+#: and the count IS asserted: a twenty-third entry is a diff against a
 #: stated number rather than a line appended to a growing list. The three
 #: admin sign-in routes moved it from eight, the app sign-in's second
 #: step to twelve [0028], password sign-in and password setup to
@@ -65,7 +65,9 @@ PUBLIC_CACHEABLE_ROUTES: frozenset[tuple[str, str]] = _HUB_PAGES
 #: the public hub's four pages to nineteen [H2], the hub's page-view
 #: counting image to twenty [0050], and reporting a hub page without an
 #: account -- its JSON endpoint and its form's two routes -- to
-#: twenty-three [0055].
+#: twenty-three [0055]. Removing the already-added lookup brought it back
+#: to twenty-two (owner decision, 2026-11-30: sign-up never says, before
+#: the code is verified, whether a teacher already added a number).
 #:
 #: The number read "five" over a six-entry set until 2026-10-22 — the two
 #: deletion routes were added without it, so the stated count and the
@@ -74,14 +76,12 @@ PUBLIC_CACHEABLE_ROUTES: frozenset[tuple[str, str]] = _HUB_PAGES
 #: claim real [practices 2026-10-22: a comment may not state a number that
 #: nothing checks]. D1 adds two and moves the number with them.
 #:
-#: **D1's two are the product's first unauthenticated WRITE and its first
-#: deliberate disclosure** [BR2.1, BR2.3]. `POST /v1/accounts` must be
-#: public because there is no session to authenticate with before an
-#: account exists, and the already-added lookup must be public because it
-#: is called while the signup form renders. Both are bounded by signup's
-#: OWN ceilings, counted separately from the OTP path's, and neither
-#: reaches a batch, a fee, a mark or an attendance record
-#: [logical-components § 4].
+#: **D1's `POST /v1/accounts` is the product's first unauthenticated
+#: WRITE** [BR2.1]. It must be public because there is no session to
+#: authenticate with before an account exists. It is bounded by signup's
+#: OWN ceilings, counted separately from the OTP path's, and reaches no
+#: batch, fee, mark or attendance record [logical-components § 4]. D1's
+#: other entry, the already-added lookup, was removed on 2026-11-30.
 #:
 #: **The two `/account-deletion` entries now have handlers, and D6 added
 #: no entry here.** They were allowlisted ahead of the handlers as
@@ -106,7 +106,6 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/v1/auth/otp"),
         ("POST", "/v1/auth/verify"),
         ("POST", "/v1/accounts"),
-        ("GET", "/v1/accounts/already-added"),
         ("GET", "/health"),
         ("GET", "/account-deletion"),
         ("POST", "/account-deletion"),
@@ -135,9 +134,9 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         # a verified code yields and which the password it sets spends.
         ("POST", "/v1/auth/password"),
         ("POST", "/v1/auth/password/setup"),
-        # The username availability lookup [U1: FR3.3, BR3.5], public on
-        # the already-added lookup's reasoning: the sign-up form asks it
-        # while the name is typed, before any account exists. It says
+        # The username availability lookup [U1: FR3.3, BR3.5], public
+        # because the sign-up form asks it while the name is typed,
+        # before any account exists. It says
         # only available, unavailable, invalid or reserved -- a held name
         # reads as a taken one -- is bounded per network by its own
         # ceilings, and takes the name in a POST body so no username

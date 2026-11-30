@@ -109,9 +109,9 @@ def test_a_ceiling_alert_names_its_scope() -> None:
 
     :return: None
     """
-    line = StructuredFormatter("%(message)s").format(_record(scope="lk_global_hour"))
+    line = StructuredFormatter("%(message)s").format(_record(scope="un_lk_global_hr"))
 
-    assert "scope='lk_global_hour'" in line
+    assert "scope='un_lk_global_hr'" in line
 
 
 def test_a_database_failure_names_its_class_and_state() -> None:
