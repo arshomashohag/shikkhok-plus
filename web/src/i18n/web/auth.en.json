@@ -155,5 +155,6 @@
   "web_lens_picker_remembered": "In this browser we'll open your last choice next time. Switch any time from More.",
   "web_username_gate_body": "Your account needs one before you continue. Then you can sign in with it, or with",
   "web_username_gate_body_plain": "Your account needs one before you continue. Then you can sign in with it too.",
-  "web_username_gate_change_note": "You can change it once every 30 days in Settings."
+  "web_username_gate_change_note": "You can change it once every 30 days in Settings.",
+  "web_auth_help_call": "Call for help"
 }

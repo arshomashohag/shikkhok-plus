@@ -2727,6 +2727,7 @@
     <string name="fam_auth_help">Help</string>
     <string name="fam_auth_language">Language</string>
     <string name="fam_auth_help_title">Need help signing in?</string>
+    <string name="fam_auth_help_call">Call for help</string>
     <string name="fam_auth_help_no_code">I didn\'t get a code</string>
     <string name="fam_auth_help_no_code_sub">Ask for a new one by SMS or email</string>
     <string name="fam_auth_help_number_changed">My number changed</string>

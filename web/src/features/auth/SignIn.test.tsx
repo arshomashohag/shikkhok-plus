@@ -241,8 +241,11 @@ it('says Sign in, never Log in, and offers EN | বাংলা and Help', async
     'href',
     '/signin/code',
   )
-  // No help line is offered until its number is settled.
-  expect(within(sheet).queryByRole('link', { name: /Call/ })).toBeNull()
+  // A person to call comes first, dialling the settled help line.
+  const call = within(sheet).getByRole('link', { name: /Call for help/ })
+  expect(call).toHaveAttribute('href', 'tel:+8801995835189')
+  expect(call).toHaveTextContent('+880 1995-835189')
+  expect(within(sheet).getAllByRole('link')[0]).toBe(call)
 })
 
 // ------------------------------------------------- two-step verification

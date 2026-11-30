@@ -15,6 +15,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { HELP_LINE } from '../../core/helpLine'
 import { useOptionalPrefs } from '../../core/prefs'
 import { useT } from '../../i18n/i18n'
 import { Sheet } from '../../ui/components'
@@ -23,6 +24,7 @@ import {
   CheckCircleIcon,
   HelpIcon,
   MailIcon,
+  PhoneIcon,
   ShieldIcon,
   UsersIcon,
   WalletIcon,
@@ -99,9 +101,9 @@ export function LanguageSwitch() {
 }
 
 /**
- * Ways out for someone who cannot sign in. A help line is drawn on the
- * board, but its number and hours are not settled yet (Decisions #16),
- * so it is not offered: a placeholder number would ring nobody.
+ * Ways out for someone who cannot sign in: a person to call first
+ * (Decisions #16), then the two self-serve routes. The help line's
+ * hours are not settled, so the row shows the number rather than hours.
  */
 function HelpSheet({ onClose }: { onClose: () => void }) {
   const { t } = useT()
@@ -109,6 +111,17 @@ function HelpSheet({ onClose }: { onClose: () => void }) {
     <Sheet title={t('web_auth_help_title')} onClose={onClose}>
       <nav aria-label={t('web_auth_help_options')}>
         <ul className="auth2-help-list">
+          <li>
+            <a href={`tel:${HELP_LINE.tel}`}>
+              <span className="ic">
+                <PhoneIcon />
+              </span>
+              <span className="txt">
+                <span className="t">{t('web_auth_help_call')}</span>
+                <span className="s">{HELP_LINE.display}</span>
+              </span>
+            </a>
+          </li>
           <li>
             <Link to="/signin/code" onClick={onClose}>
               <span className="ic">

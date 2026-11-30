@@ -2656,6 +2656,7 @@
     <string name="fam_auth_help">সাহায্য</string>
     <string name="fam_auth_language">ভাষা</string>
     <string name="fam_auth_help_title">সাইন ইন করতে সাহায্য লাগবে?</string>
+    <string name="fam_auth_help_call">সাহায্যের জন্য কল করুন</string>
     <string name="fam_auth_help_no_code">কোড পাইনি</string>
     <string name="fam_auth_help_no_code_sub">SMS বা ইমেইলে নতুন কোড চান</string>
     <string name="fam_auth_help_number_changed">আমার নম্বর বদলে গেছে</string>
