@@ -19,8 +19,10 @@
  * `history.state` holds the router's entry (a numeric `idx`).
  *
  * Sign-up's steps are in the page URL (`?step=details`, …): the step's
- * name only, which this test checks holds no sentinel. Sign-up no longer
- * calls the already-added lookup before the code (Decisions #2).
+ * name only, which this test checks holds no sentinel. No route the flows
+ * call carries a typed contact in its URL: the one that did, the
+ * already-added lookup, was removed from the server (Decisions #2), so an
+ * unexpected call to it would fall through to the 404 below.
  */
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -82,7 +84,6 @@ function serve() {
       if (path === '/v1/auth/otp') return json(200, { status: 'requested' })
       if (path === '/v1/accounts') return json(201, { account_id: 'acc-1', code_sent_to: '' })
       if (path.endsWith('/username-availability')) return json(200, { status: 'available' })
-      if (path === '/v1/accounts/already-added') return json(200, { already_added: false })
       if (path === '/v1/auth/verify') return (verifyAnswers.shift() ?? (() => json(200, SETUP)))()
       if (path === '/v1/auth/password/setup')
         return json(200, { access_token: 'ACCESS', refresh_token: 'REFRESH', expires_in: 900 })
