@@ -19,6 +19,7 @@ import com.shikkhokplus.app.core.designsystem.TAG_SCAFFOLD_BACK
 import com.shikkhokplus.app.core.network.ApiClient
 import com.shikkhokplus.app.core.network.HttpProfileRepository
 import com.shikkhokplus.app.core.network.TokenStore
+import com.shikkhokplus.app.feature.profile.ProfileRepository
 import com.shikkhokplus.app.core.session.SessionViewModel
 import com.shikkhokplus.app.core.session.ui.LensPickerScreen
 import com.shikkhokplus.app.core.session.ui.TAG_LENS_PICKER
@@ -29,11 +30,10 @@ import com.shikkhokplus.app.feature.account.ui.TAG_CHOOSE_USERNAME_GATE
 import com.shikkhokplus.app.feature.account.ui.TAG_CHOOSE_USERNAME_SIGN_OUT
 import com.shikkhokplus.app.feature.auth.ui.TAG_CODE_BACK
 import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,29 +76,32 @@ class UsernameGateRoutingTest {
     /**
      * Answer the n-th `GET /v1/me` with the n-th body, the last one thereafter.
      *
-     * **Answered on the calling thread.** The default engine dispatcher is
-     * the JVM-wide IO pool, shared with every other test in this fork;
-     * late in a full run, handing the answer back from it to the main
-     * looper could take longer than the wait, and the cold-start read sat
-     * in `Resolving` with its request already answered. What is under test
-     * is which screen the answers route to, not thread hand-off, so the
-     * engine runs inline and the paused clock alone decides the timing.
+     * **Mapped up front, served inline.** Each body goes through the real
+     * [HttpProfileRepository] and [ApiClient] over a [MockEngine] once,
+     * before anything is composed, so a 503 and a 200 still become exactly
+     * what the app would make of them. During the test the session reads
+     * those results in order on its own thread. Ktor 2's mock engine always
+     * answers on the JVM-wide IO pool, and late in a full run handing that
+     * answer back to the main looper could outlast the wait: the cold-start
+     * read sat in `Resolving` with its request already answered. What is
+     * under test is which screen the answers route to, not thread hand-off,
+     * so the paused clock alone now decides the timing.
      */
     private fun model(vararg answers: Pair<HttpStatusCode, String>): SessionViewModel {
+        var served = 0
         val engine =
-            MockEngine(
-                MockEngineConfig().apply {
-                    dispatcher = Dispatchers.Unconfined
-                    addHandler { request ->
-                        assertEquals("/v1/me", request.url.encodedPath)
-                        val n = reads.getAndIncrement()
-                        val (status, body) = answers[minOf(n, answers.lastIndex)]
-                        respond(body, status, headersOf("Content-Type", "application/json"))
-                    }
-                },
-            )
-        return SessionViewModel(HttpProfileRepository(ApiClient.build("https://staging.example", engine, tokens)))
-            .also { session = it }
+            MockEngine { request ->
+                assertEquals("/v1/me", request.url.encodedPath)
+                val (status, body) = answers[served++]
+                respond(body, status, headersOf("Content-Type", "application/json"))
+            }
+        val http = HttpProfileRepository(ApiClient.build("https://staging.example", engine, tokens))
+        val results = runBlocking { answers.map { http.profile() } }
+        val repository =
+            object : ProfileRepository by http {
+                override suspend fun profile() = results[minOf(reads.getAndIncrement(), results.lastIndex)]
+            }
+        return SessionViewModel(repository).also { session = it }
     }
 
     /** The session under test, so a timeout can say where it stopped. */
