@@ -189,7 +189,7 @@ it('too many wrong passwords says so, with the same way to the code flow', async
   renderScreen(<SignIn />)
   await typeAndSubmit('01711234567', 'wrong again')
   const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent('Too many tries. Wait a while, or log in with a code instead.')
+  expect(alert).toHaveTextContent('Too many tries. Wait a while, or sign in with a code instead.')
   expect(screen.getByRole('link', { name: 'Get a code instead' })).toBeInTheDocument()
 })
 

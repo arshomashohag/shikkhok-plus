@@ -59,7 +59,7 @@ describe('the prompt to set a password', () => {
     serve(() => undefined)
     renderRoutes([HOME], '/home')
     expect(await screen.findByRole('heading', { name: 'Set a password' })).toBeInTheDocument()
-    expect(screen.getByText('Set a password so you can log in without a code.')).toBeVisible()
+    expect(screen.getByText('Set a password so you can sign in without a code.')).toBeVisible()
     expect(screen.getByRole('link', { name: 'Set a password' })).toHaveAttribute(
       'href',
       '/settings/password',

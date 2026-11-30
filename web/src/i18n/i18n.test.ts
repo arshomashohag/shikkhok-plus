@@ -110,7 +110,7 @@ describe('web-only strings swept for usernames and contacts [FR11.2]', () => {
     web_auth_point_login:
       'Sign in with your username, mobile number or email address and a password.',
     web_password_set_body:
-      "From now on you'll log in with your username, mobile number or email address and this password.",
+      "From now on you'll sign in with your username, mobile number or email address and this password.",
     web_auth_signup_phone_help:
       "We'll send a code to this number. Teachers find students and guardians by phone number or email.",
     web_auth_signup_email_help:
@@ -118,7 +118,7 @@ describe('web-only strings swept for usernames and contacts [FR11.2]', () => {
     web_contact_add_phone_why:
       'Teachers find students and guardians by phone number or email. Add your number to see the batches they added you to by it.',
     web_contact_add_email_why:
-      'Log in with it too, get codes by email, and see the batches teachers added you to by this address.',
+      'Sign in with it too, get codes by email, and see the batches teachers added you to by this address.',
     web_students_col_phone: "Student's contact",
     web_students_no_phone: 'No contact',
     web_roster_col_contact: 'Contact and invitation',
