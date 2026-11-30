@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A 24dp line icon from the v2 navigation: two people, the guardian's
+  Children tab.
+
+  Stroked, not filled, and untinted, as the other nav icons: the
+  composable tints it for the selected state and the dark theme.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M9,4.5 A3.5,3.5 0 1 1 9,11.5 A3.5,3.5 0 1 1 9,4.5 z"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M2.5,20 A6.5,6.5 0 0 1 15.5,20"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M16,4.5 A3.5,3.5 0 0 1 16,11.5 M21.5,20 A6.5,6.5 0 0 0 17.5,14"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+</vector>

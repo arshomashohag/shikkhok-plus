@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.feature.verify.ui
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,21 +66,25 @@ const val TAG_VERIFY_ALL_CAUGHT_UP: String = "verify_all_caught_up"
  * @param onRetry Called to read the queue again
  * @param modifier The layout modifier
  * @param decisions What the cards' own Reject, Partial and Approve do (T4)
+ * @param header Fixed above the queue: the Money tab's segments when this
+ *   is that tab's first view (v2); nothing by default
  */
 @Composable
 fun VerifyScreen(
     state: VerifyUiState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onOpen: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     decisions: QueueDecisions = QueueDecisions(),
+    header: @Composable ColumnScope.() -> Unit = {},
 ) {
     ListScreenScaffold(
         title = stringResource(R.string.verify_title),
         subtitle = subtitleOf(state),
+        header = header,
         onBack = onBack,
         modifier = modifier,
         refreshing = refreshing,

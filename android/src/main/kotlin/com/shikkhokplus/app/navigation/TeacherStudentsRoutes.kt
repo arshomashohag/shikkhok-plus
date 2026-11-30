@@ -59,12 +59,13 @@ import io.ktor.client.HttpClient
  *
  * @param client The authenticated HTTP client
  * @param navController The controller to navigate with
- * @param bottomBar The teacher's tab bar, shown on the Students tab
+ * @param bottomBar A screen-level bar; none by default, because the shell
+ *   draws the tabs (AppShell)
  */
 internal fun NavGraphBuilder.teacherStudentsRoutes(
     client: HttpClient,
     navController: NavHostController,
-    bottomBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     composable(Destination.Students.route) {
         val model: StudentsViewModel = viewModel { StudentsViewModel(HttpTeacherStudentsRepository(client)) }
@@ -76,22 +77,23 @@ internal fun NavGraphBuilder.teacherStudentsRoutes(
         // On every entry, so a student added on the form is listed here.
         LaunchedEffect(Unit) { model.load() }
 
-        StudentsScreen(
-            state = state,
-            filter = filter,
-            query = query,
-            batches = batches,
-            actions =
-                StudentsActions(
-                    onOpen = { navController.navigate(Destination.StudentDetail.of(it)) },
-                    onAdd = { navController.navigate(Destination.NewStudent.of()) },
-                    onFilter = model::load,
-                    onSearch = model::search,
-                    onRetry = model::retry,
-                ),
-            bottomBar = bottomBar,
-            barActions = { InboxBellFor(client) { navController.navigate(Destination.Inbox.route) } },
-        )
+        TopLevel(client, navController) {
+            StudentsScreen(
+                state = state,
+                filter = filter,
+                query = query,
+                batches = batches,
+                actions =
+                    StudentsActions(
+                        onOpen = { navController.navigate(Destination.StudentDetail.of(it)) },
+                        onAdd = { navController.navigate(Destination.NewStudent.of()) },
+                        onFilter = model::load,
+                        onSearch = model::search,
+                        onRetry = model::retry,
+                    ),
+                bottomBar = bottomBar,
+            )
+        }
     }
 
     newStudentRoute(client, navController)

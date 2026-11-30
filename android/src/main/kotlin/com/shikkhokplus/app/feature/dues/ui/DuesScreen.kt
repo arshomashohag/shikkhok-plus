@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.feature.dues.ui
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -155,6 +156,8 @@ data class DuesActions(
  * @param modifier The layout modifier
  * @param bottomBar The navigation bar, supplied by the route so this
  *   screen stays renderable in a test without one
+ * @param header Fixed above the list: the Money tab's segments (v2);
+ *   nothing by default
  */
 @Composable
 fun DuesScreen(
@@ -163,9 +166,11 @@ fun DuesScreen(
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
     refreshing: Boolean = false,
+    header: @Composable ColumnScope.() -> Unit = {},
 ) {
     ListScreenScaffold(
         title = stringResource(R.string.dues_title),
+        header = header,
         // "৳48,600 owed · updated 2 min ago" (T5): the total stays in the
         // bar when the summary card scrolls away, and the age says how
         // fresh the figures are.

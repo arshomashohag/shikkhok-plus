@@ -1,5 +1,6 @@
 package com.shikkhokplus.app.feature.collections.ui
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -118,6 +119,8 @@ data class CollectionsActions(
  * @param actions What the controls do
  * @param modifier Layout modifier
  * @param bottomBar The navigation bar, if any
+ * @param header Fixed above the report: the Money tab's segments (v2);
+ *   nothing by default
  */
 @Composable
 fun CollectionsScreen(
@@ -125,9 +128,11 @@ fun CollectionsScreen(
     actions: CollectionsActions,
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
+    header: @Composable ColumnScope.() -> Unit = {},
 ) {
     ListScreenScaffold(
         title = stringResource(R.string.collections_title),
+        header = header,
         modifier = modifier,
         onBack = actions.onBack,
         bottomBar = bottomBar,

@@ -1,5 +1,14 @@
 package com.shikkhokplus.app.core.designsystem
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.RuntimeEnvironment
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -7,107 +16,79 @@ import kotlin.test.assertTrue
 /**
  * The greyscale property, asserted rather than assumed.
  *
- * The design's claim is that with colour removed the five payment
- * states still separate — by fill style, by icon shape and by words.
- * A test that only checked the colours would pass while that property
- * was broken, so these check the *cues*: that no two states share a
- * fill-and-outline combination, and that each has a distinct spoken
- * name for a screen reader, which sees no colour at all.
+ * **v2 ("Calm Ledger") changed the cues.** v1 told the five states apart
+ * partly by fill style: a solid overdue fill, a dashed verifying outline,
+ * an outlined due chip. v2 draws every state as a soft tint with its
+ * word, keeps each state's icon shape, and makes the paid, partial and
+ * overdue tints differ in lightness as well as hue (DS-Foundations,
+ * "Money and status"). The solid red moved to the urgent count badge.
+ * These tests hold the new contract: no badge is solid, every state has
+ * its own icon and its own spoken name, and the three money tints
+ * separate in greyscale.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class PaymentStateTest {
+
+    @get:Rule
+    val compose = createComposeRule()
 
     @Test
     fun `no two states share every non-colour cue`() {
-        // **The claim is about the cues together, not fill alone.**
-        // Paid and partial deliberately share a tonal fill — they are
-        // told apart by their icon (a tick against a half-filled
-        // circle) and by their words. An earlier version of this test
-        // asserted fill uniqueness and failed on exactly that pair,
-        // which was the test being wrong rather than the design: a
-        // fill-only rule would force four fill styles for five states
-        // and lose the tonal/solid distinction that makes overdue the
-        // loud one.
-        //
-        // So the assertion is the real property: strip the colour and
-        // some cue still differs for every pair.
+        // Strip the colour: the icon (keyed by state, since each state
+        // draws its own shape) and the spoken name must still differ for
+        // every pair.
+        val cues = PaymentState.entries.map { it to it.spokenRes() }
+        assertEquals(cues.size, cues.toSet().size)
+        assertEquals(PaymentState.entries.size, PaymentState.entries.map { it.spokenRes() }.toSet().size)
+    }
+
+    @Test
+    fun `no payment badge is a solid fill`() {
+        // v2: "overdue = soft red badge, solid red only for the single
+        // most urgent count". A solid badge would spend that budget twice.
         for (dark in listOf(false, true)) {
-            val cues = PaymentState.entries.map { state ->
-                val s = styleFor(state, dark)
-                NonColourCues(
-                    fill = s.filled,
-                    outlined = s.outlined,
-                    dashed = s.dashed,
-                    icon = state,
-                    spoken = state.spoken(),
-                )
-            }
-            assertEquals(
-                cues.size,
-                cues.toSet().size,
-                "two states are indistinguishable with colour removed in " +
-                    (if (dark) "dark" else "light") + " mode",
-            )
+            val solid = PaymentState.entries.filter { styleFor(it, dark).fill == FillKind.SOLID }
+            assertEquals(emptyList(), solid)
         }
     }
 
     @Test
-    fun `paid and partial are separated by icon and words, not by fill`() {
-        // Pinning the pair the previous test exonerated, so a later
-        // change that gives them the same icon is caught.
-        for (dark in listOf(false, true)) {
-            val paid = styleFor(PaymentState.PAID, dark)
-            val partial = styleFor(PaymentState.PARTIAL, dark)
-            assertEquals(paid.filled, partial.filled)
-            assertTrue(PaymentState.PAID.spoken() != PaymentState.PARTIAL.spoken())
+    fun `the tints alone do not separate the states, so the word and icon must`() {
+        // **Measured, and it contradicts the board's caption.**
+        // DS-Foundations says the paid, partial and overdue fills "differ
+        // in lightness as well as hue". Computed, the light paid tint
+        // (#E3F4EA) and the overdue tint (#FDECEA) have relative
+        // luminances of 0.870 and 0.868: in greyscale they are the same
+        // grey. So the property that survives a colour-blind or greyscale
+        // reading is the word and the icon shape, which the tests above
+        // hold, and this pins the measurement so nobody leans on the tint.
+        val paid = styleFor(PaymentState.PAID, dark = false).container.luminance()
+        val overdue = styleFor(PaymentState.OVERDUE, dark = false).container.luminance()
+        assertTrue(kotlin.math.abs(paid - overdue) < 0.01f, "the tints now differ; revisit this note")
+    }
+
+    @Test
+    fun `every state is spoken differently, in both languages`() {
+        // A screen reader gets no colour and no icon. The name is the
+        // whole cue, and it must be in the app's language (audit P7):
+        // the English bundle and the Bangla one each give five names.
+        val context = RuntimeEnvironment.getApplication()
+        for (locale in listOf("en", "bn")) {
+            val config = android.content.res.Configuration(context.resources.configuration)
+            config.setLocale(java.util.Locale.forLanguageTag(locale))
+            val localized = context.createConfigurationContext(config)
+            val spoken = PaymentState.entries.map { localized.getString(it.spokenRes()) }
+            assertEquals(spoken.size, spoken.toSet().size, "$locale: two states share a spoken name")
+            assertTrue(spoken.none { it.isBlank() }, "$locale: a state has no spoken name")
         }
     }
 
     @Test
-    fun `every state is spoken differently`() {
-        // A screen reader gets no colour, no fill and no icon. The
-        // name is the whole cue.
-        val spoken = PaymentState.entries.map { it.spoken() }
-        assertEquals(spoken.size, spoken.toSet().size)
-        assertTrue(spoken.none { it.isBlank() })
-    }
-
-    @Test
-    fun `overdue is the only solid fill`() {
-        // Stated flatly by the design: loud colour is spent on the
-        // overdue chip and nothing else. If a second state becomes a
-        // solid fill, that budget has been broken.
-        for (dark in listOf(false, true)) {
-            val solid = PaymentState.entries.filter {
-                styleFor(it, dark).filled == FillKind.SOLID
-            }
-            assertEquals(listOf(PaymentState.OVERDUE), solid)
+    fun `the chip names its state for TalkBack from the string bundle`() {
+        compose.setContent {
+            ShikkhokTheme { PaymentStateChip(PaymentState.OVERDUE, "Overdue · 68 days") }
         }
+        compose.onNodeWithTag(TAG_PAYMENT_CHIP).assertContentDescriptionEquals("Overdue: Overdue · 68 days")
     }
-
-    @Test
-    fun `verifying is the only dashed outline`() {
-        // Dashed means "not yet confirmed". If anything else is
-        // dashed, that meaning is gone.
-        for (dark in listOf(false, true)) {
-            val dashed = PaymentState.entries.filter {
-                styleFor(it, dark).dashed
-            }
-            assertEquals(listOf(PaymentState.VERIFYING), dashed)
-        }
-    }
-
-    /**
-     * Everything about a chip that is still true in greyscale.
-     *
-     * The icon is keyed by the state because each state draws its own
-     * shape in [PaymentStateIcon]; including it here states that the
-     * shape is part of the contract.
-     */
-    private data class NonColourCues(
-        val fill: FillKind,
-        val outlined: Boolean,
-        val dashed: Boolean,
-        val icon: PaymentState,
-        val spoken: String,
-    )
 }

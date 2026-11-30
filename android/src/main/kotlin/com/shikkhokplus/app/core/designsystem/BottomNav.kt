@@ -2,15 +2,18 @@ package com.shikkhokplus.app.core.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,7 +33,7 @@ import androidx.compose.ui.unit.dp
 const val TAG_BOTTOM_NAV: String = "bottom_nav"
 
 /**
- * One destination in the bottom bar.
+ * One destination in the bottom bar or the rail.
  *
  * @property label What the tab is called
  * @property icon The 20dp line icon above the label
@@ -39,35 +42,42 @@ const val TAG_BOTTOM_NAV: String = "bottom_nav"
  *   whose screen has no network layer yet is shown DISABLED rather
  *   than hidden: hiding it would make the bar change shape as units
  *   land, and opening it would show a screen that cannot load.
+ * @property badge The server's count of things that need action here,
+ *   drawn as the solid red [UrgentCountBadge]; null or 0 draws none
+ * @property badgeDescription What TalkBack says for [badge], such as
+ *   "4 payments to verify"
  */
 data class NavDestination(
     val label: String,
     val icon: Painter,
     val tag: String,
     val enabled: Boolean = true,
+    val badge: Int? = null,
+    val badgeDescription: String? = null,
 )
 
 /**
  * The bottom navigation bar, as the design specifies it.
  *
- * **Missing entirely until now**, which is why the app had no way to
- * move between the teacher's own screens: every destination was
- * reachable only by pushing onto a stack and coming back.
- *
  * The design fixes its own measurements and they are followed rather
  * than taken from M3's `NavigationBar`, whose 80dp height, active
  * indicator and ripple do not match:
  *
- * - a white bar on the tinted page, with a 1dp top divider;
- * - a 56×30dp pill behind the selected icon only, radius 15dp,
+ * - a white bar on the tinted page, with a 1dp top hairline;
+ * - a 56×30dp pill behind the selected icon only,
  *   `primaryContainer` on `onPrimaryContainer`;
- * - a 13sp label, `onSurfaceVariant` unselected, `onSurface` and bold
- *   when selected — weight carries the state as well as colour, so it
- *   survives a colour-blind reading and direct sun.
+ * - a 12sp label, `onSurfaceVariant` unselected, primary blue and bold
+ *   when selected (v2: "tinted pill + blue label, not colour alone") —
+ *   weight carries the state as well as colour, so it survives a
+ *   colour-blind reading and direct sun.
  *
  * Each tab is `selectable` with `Role.Tab`, so TalkBack announces it as
  * a tab and states its selection; a `Row` of clickable columns would be
- * announced as four unrelated buttons.
+ * announced as unrelated buttons.
+ *
+ * **Draws nothing on a wide window**, where the shell's rail replaces it
+ * ([LocalNavLayout]). A screen that still passes the bar to its scaffold
+ * therefore cannot show both.
  *
  * @param destinations The tabs, in order
  * @param selectedIndex Which tab is current
@@ -81,17 +91,18 @@ fun BottomNav(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalNavLayout.current != NavLayout.BOTTOM_BAR) return
     Surface(
         modifier = modifier.fillMaxWidth().testTag(TAG_BOTTOM_NAV),
         color = MaterialTheme.colorScheme.surface,
     ) {
         Column {
-            // The boards draw this line at #E4E8EE, lighter than a list divider.
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+            HorizontalDivider(color = MaterialTheme.statusColors.hairline)
             Row(
                 modifier =
                     Modifier
                         .fillMaxWidth()
+                        .selectableGroup()
                         .padding(top = 8.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
@@ -138,9 +149,9 @@ private fun NavItem(
                 )
                 .testTag(destination.tag),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(
+        Box(
             modifier =
                 Modifier
                     .width(56.dp)
@@ -154,37 +165,73 @@ private fun NavItem(
                             },
                         shape = RoundedCornerShape(15.dp),
                     ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                painter = destination.icon,
-                // The label names the destination, so the icon is
-                // decorative and must not be announced twice.
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint =
-                    when {
-                        !destination.enabled -> MaterialTheme.colorScheme.outline
-                        selected -> MaterialTheme.colorScheme.onPrimaryContainer
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-            )
+            NavIcon(destination, selected)
+            NavBadge(destination, Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = (-4).dp))
         }
         Text(
             text = destination.label,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            color =
-                when {
-                    // `outline` is the design's 4.6:1 token and is for
-                    // borders and icons, never body text -- which is
-                    // exactly right for a label that must read as
-                    // unavailable rather than merely quiet.
-                    !destination.enabled -> MaterialTheme.colorScheme.outline
-                    selected -> MaterialTheme.colorScheme.onSurface
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            color = navLabelColor(destination, selected),
         )
     }
 }
+
+/**
+ * A destination's icon, tinted for its state.
+ *
+ * @param destination The destination
+ * @param selected Whether it is the current one
+ */
+@Composable
+internal fun NavIcon(destination: NavDestination, selected: Boolean) {
+    Icon(
+        painter = destination.icon,
+        // The label names the destination, so the icon is decorative
+        // and must not be announced twice.
+        contentDescription = null,
+        modifier = Modifier.size(20.dp),
+        tint =
+            when {
+                !destination.enabled -> MaterialTheme.colorScheme.outline
+                selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+    )
+}
+
+/**
+ * A destination's count, when it has one.
+ *
+ * @param destination The destination
+ * @param modifier Where the badge sits
+ */
+@Composable
+internal fun NavBadge(destination: NavDestination, modifier: Modifier = Modifier) {
+    val count = destination.badge ?: return
+    UrgentCountBadge(
+        count = count,
+        description = destination.badgeDescription ?: count.toString(),
+        modifier = modifier,
+    )
+}
+
+/**
+ * A destination label's colour.
+ *
+ * @param destination The destination
+ * @param selected Whether it is the current one
+ * @return The colour
+ */
+@Composable
+internal fun navLabelColor(destination: NavDestination, selected: Boolean) =
+    when {
+        // `outline` is for borders and icons, never body text -- which is
+        // exactly right for a label that must read as unavailable rather
+        // than merely quiet.
+        !destination.enabled -> MaterialTheme.colorScheme.outline
+        selected -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }

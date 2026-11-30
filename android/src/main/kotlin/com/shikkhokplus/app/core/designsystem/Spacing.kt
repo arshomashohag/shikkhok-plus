@@ -115,12 +115,19 @@ val GuardianTouch: TouchScale =
 val LocalTouchScale = staticCompositionLocalOf { StandardTouch }
 
 /**
- * Corner radii.
+ * Corner radii (v2): 8 fields and buttons, 12 cards, 16 dialogs, 24 the
+ * top of a bottom sheet; chips and badges are pills.
  *
  * Mapped onto M3's [Shapes] slots so `MaterialTheme.shapes` carries
- * them and a component picks the right one by default:
- * fields 8 (extraSmall and small), cards 12 (medium), chips and
- * sheets 16 (large).
+ * them and a component picks the right one by default: fields and
+ * buttons 8 (extraSmall and small), cards 12 (medium), 16 (large and
+ * extraLarge).
+ *
+ * **extraLarge stays 16, so every `AlertDialog` is a v2 dialog by
+ * default.** M3's dialogs and its `ModalBottomSheet` both read
+ * extraLarge, and the design gives them different radii. Dialogs are
+ * by far the more numerous, so they take the default and a sheet asks
+ * for [Radii.sheet] explicitly ([ShikkhokBottomSheet] does).
  */
 internal val ShikkhokShapes = Shapes(
     // 8, not M3's 4: OutlinedTextField reads extraSmall, and the design
@@ -131,3 +138,21 @@ internal val ShikkhokShapes = Shapes(
     large = RoundedCornerShape(16.dp),
     extraLarge = RoundedCornerShape(16.dp),
 )
+
+/** The v2 radii that have no M3 slot of their own. */
+object Radii {
+    /** Fields and buttons. */
+    val field: Dp = 8.dp
+
+    /** Cards. */
+    val card: Dp = 12.dp
+
+    /** Dialogs. */
+    val dialog: Dp = 16.dp
+
+    /** The top corners of a bottom sheet. */
+    val sheetTop: Dp = 24.dp
+
+    /** A bottom sheet's shape: 24 on top, square at the bottom edge. */
+    val sheet: RoundedCornerShape = RoundedCornerShape(topStart = sheetTop, topEnd = sheetTop)
+}

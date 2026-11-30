@@ -2257,4 +2257,27 @@
     <string name="inbox_hub_review_outcome_rejected">আপনার রিভিউ প্রকাশিত হয়নি। কারণ জানতে খুলুন।</string>
     <string name="inbox_hub_review_outcome_removed">আপনার রিভিউ সরিয়ে দেওয়া হয়েছে। কারণ জানতে খুলুন।</string>
     <string name="inbox_hub_reviews_published_body">নতুন প্রকাশিত রিভিউ: %1$s</string>
+
+    <!-- Foundation (redesign v2): design system and navigation shell. -->
+    <string name="action_go_back">ফিরে যান</string>
+    <string name="action_retry">আবার চেষ্টা করুন</string>
+    <!-- TalkBack, a payment badge: the state, then the server's words. -->
+    <string name="payment_state_spoken">%1$s: %2$s</string>
+    <string name="payment_state_paid">পরিশোধিত</string>
+    <string name="payment_state_partial">আংশিক পরিশোধিত</string>
+    <string name="payment_state_due">বকেয়া</string>
+    <string name="payment_state_overdue">দেরি হয়েছে</string>
+    <string name="payment_state_verifying">যাচাইয়ের অপেক্ষায়</string>
+    <string name="nav_money">হিসাব</string>
+    <plurals name="nav_verify_count">
+        <item quantity="one">যাচাইয়ের অপেক্ষায় %1$dটি পেমেন্ট</item>
+        <item quantity="other">যাচাইয়ের অপেক্ষায় %1$dটি পেমেন্ট</item>
+    </plurals>
+    <string name="money_tab_verify">যাচাই বাকি</string>
+    <string name="money_tab_verify_count">যাচাই বাকি (%1$s)</string>
+    <string name="money_tab_dues">বকেয়া</string>
+    <string name="money_tab_month">এই মাস</string>
+    <!-- TalkBack, one box of the six-digit code: which box, and that it is empty. -->
+    <string name="otp_box_empty">%2$d ঘরের %1$d নম্বর, খালি</string>
+    <string name="otp_box_filled">%2$d ঘরের %1$d নম্বর: %3$s</string>
 </resources>

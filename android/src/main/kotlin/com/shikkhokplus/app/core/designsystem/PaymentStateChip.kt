@@ -1,12 +1,14 @@
 package com.shikkhokplus.app.core.designsystem
 
-import androidx.compose.foundation.BorderStroke
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,31 +18,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
+import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.format.Numerals
 
 /** Stable test identifier for the chip. Not user-visible text. */
 const val TAG_PAYMENT_CHIP: String = "payment_chip"
+
+/** Stable test identifier for the urgent count badge. Not user-visible text. */
+const val TAG_URGENT_COUNT: String = "urgent_count"
 
 /**
  * What a fee looks like right now.
  *
  * The five states a fee can be in, as the design system defines them.
- * Each is distinguished four ways over: **colour, shape, fill style and
- * words**. That redundancy is the requirement, not decoration — with
- * colour removed entirely the five must still separate, because a
- * teacher checking dues in sunlight on a washed-out LCD is reading
- * shape and text, not hue. [PaymentStateChipStyle] records which cue
- * does the work for each.
+ * v2 separates them by **word and icon shape**: the word is always
+ * present (the server's) and each state draws its own icon. The tints
+ * carry hue only — measured, the paid and overdue tints are the same
+ * grey (relative luminance 0.870 against 0.868), so a greyscale or
+ * colour-blind reading relies on the word and the icon, never the tint
+ * (PaymentStateTest pins this).
  */
 enum class PaymentState {
     /** Settled in full. */
@@ -60,23 +62,19 @@ enum class PaymentState {
 }
 
 /**
- * How a state is filled — the cue that survives greyscale.
+ * How a state is filled.
  *
- * Named as its own type rather than inferred from the colours, because
- * it is a stated part of the design contract: `SOLID` belongs to
- * overdue alone, and a second solid fill would mean the loud-colour
- * budget had been spent twice. A test asserts exactly that, which it
- * could not do if the distinction only existed as two hex values that
- * happen to differ.
+ * **v2 has one fill for every badge**: a soft tint. `SOLID` is kept as
+ * a named kind because it still exists in the system — it belongs to
+ * the [UrgentCountBadge] alone — and a test asserts that no payment
+ * badge uses it, which it could not do if the distinction were only
+ * two hex values that happen to differ.
  */
 internal enum class FillKind {
-    /** A tonal wash. Paid and partial. */
+    /** A tonal wash. Every payment badge. */
     TONAL,
 
-    /** No fill, the surface shows through. Due and verifying. */
-    NONE,
-
-    /** A full-strength fill. Overdue only. */
+    /** A full-strength fill. The urgent count badge only. */
     SOLID,
 }
 
@@ -85,33 +83,27 @@ internal enum class FillKind {
  *
  * @property container The fill colour
  * @property content Text and icon colour
- * @property border The outline, or null when the state is filled
  * @property fill Which fill cue this state uses
- * @property dashed Whether that outline is dashed
  */
 internal data class ChipStyle(
     val container: Color,
     val content: Color,
-    val border: Color?,
-    val fill: FillKind,
-    val dashed: Boolean = false,
-) {
-    /** Whether this state draws an outline at all. */
-    val outlined: Boolean get() = border != null
-
-    /** Alias, so a test reads in the vocabulary of the cue. */
-    val filled: FillKind get() = fill
-}
+    val fill: FillKind = FillKind.TONAL,
+)
 
 /**
- * A chip showing a payment state.
+ * A badge showing a payment state: the soft tint, the state's icon and
+ * the server's words.
  *
  * **The label is passed in, not derived here.** A chip that built its
  * own text would be deciding what counts as due, and that is a business
  * rule the server owns [TC-9, D-31]. The caller passes the words the
  * server sent — which is also why the remainder and the day count are
- * always visible: `Partial · ৳400 left` and `Overdue 23 days` carry the
+ * visible: `Partly paid · ৳400 left` and `Overdue · 23 days` carry the
  * number in the label rather than implying it with a colour.
+ *
+ * **TalkBack hears the state in the app's language** (audit P7): the
+ * spoken prefix is a string resource, so a Bangla reader hears Bangla.
  *
  * @param state Which state to render
  * @param label The words to show, server-provided
@@ -129,31 +121,26 @@ fun PaymentStateChip(
     // must get the matching chip, and ShikkhokTheme provides the set
     // that matches its own switch.
     val style = styleFor(state, MaterialTheme.statusColors)
-    val radius = if (compact) 12.dp else 16.dp
-    val shape: Shape = RoundedCornerShape(radius)
-    val base = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge
+    val shape: Shape = CircleShape
+    val base = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
+    val spoken = stringResource(R.string.payment_state_spoken, stringResource(state.spokenRes()), label)
 
     Row(
         modifier = modifier
             .testTag(TAG_PAYMENT_CHIP)
             // The state is named for a screen reader, which cannot see
-            // the shape or the fill that carry it visually.
-            .semantics { contentDescription = "${state.spoken()}: $label" }
+            // the icon or the tint that carry it visually.
+            .semantics { contentDescription = spoken }
             .defaultMinSize(minHeight = if (compact) LocalTouchScale.current.compactChip else 32.dp)
             .background(style.container, shape)
-            .then(chipBorder(style, radius))
-            .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 2.dp),
+            .padding(horizontal = if (compact) 9.dp else 12.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PaymentStateIcon(state, style.content)
         Text(
             text = label,
-            // Overdue is the one bold chip; the rest are 600.
-            style =
-                base.copy(
-                    fontWeight = if (state == PaymentState.OVERDUE) FontWeight.Bold else FontWeight.SemiBold,
-                ),
+            style = base.copy(fontWeight = FontWeight.SemiBold),
             color = style.content,
             // A chip is one line; a label that wrapped would read as two.
             maxLines = 1,
@@ -163,36 +150,45 @@ fun PaymentStateChip(
 }
 
 /**
- * The chip's outline: none, solid, or dashed for "being checked".
+ * The one solid red on a screen: a count that needs action today, such
+ * as the payments waiting to be verified on the Money tab.
  *
- * **Dashed is the cue that works without colour** for a payment not yet
- * confirmed, so it is drawn rather than approximated by a solid line.
+ * **Solid only here.** v2 spends loud colour on this badge and nothing
+ * else ("Counts: solid red = needs action, grey = informational"). Its
+ * number is the server's count; the badge never derives one.
  *
- * @param style The resolved style
- * @param radius The corner radius
- * @return The border modifier
+ * @param count How many, from the server; nothing is drawn below 1
+ * @param description What TalkBack says instead of the bare number,
+ *   such as "4 payments to verify"
+ * @param modifier The layout modifier
  */
-private fun chipBorder(style: ChipStyle, radius: Dp): Modifier {
-    val colour = style.border ?: return Modifier
-    return if (style.dashed) {
-        Modifier.drawBehind {
-            val stroke = 1.5.dp.toPx()
-            drawRoundRect(
-                color = colour,
-                topLeft = Offset(stroke / 2, stroke / 2),
-                size = Size(size.width - stroke, size.height - stroke),
-                cornerRadius = CornerRadius(radius.toPx()),
-                style =
-                    Stroke(
-                        width = stroke,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
-                    ),
-            )
-        }
-    } else {
-        Modifier.border(BorderStroke(1.5.dp, colour), RoundedCornerShape(radius))
+@Composable
+fun UrgentCountBadge(
+    count: Int,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    if (count < 1) return
+    val status = MaterialTheme.statusColors
+    Box(
+        modifier
+            .testTag(TAG_URGENT_COUNT)
+            .clearAndSetSemantics { contentDescription = description }
+            .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+            .background(status.urgentFill, CircleShape)
+            .padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (count > URGENT_MAX) "${Numerals.count(URGENT_MAX)}+" else Numerals.count(count),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = status.onUrgentFill,
+        )
     }
 }
+
+/** Above this, the badge reads "99+". */
+private const val URGENT_MAX = 99
 
 /**
  * Resolve the colours for a state in one theme.
@@ -217,34 +213,24 @@ internal fun styleFor(state: PaymentState, dark: Boolean): ChipStyle =
  * @return The resolved style
  */
 internal fun styleFor(state: PaymentState, colors: StatusColors): ChipStyle = when (state) {
-    // Tonal fill, tick in a circle.
-    PaymentState.PAID -> ChipStyle(colors.paidContainer, colors.onPaidContainer, null, FillKind.TONAL)
-
-    // Tonal fill, half-filled circle, always shows the remainder.
-    PaymentState.PARTIAL -> ChipStyle(colors.partialContainer, colors.onPartialContainer, null, FillKind.TONAL)
-
-    // No fill, solid outline, empty circle, always shows the date.
-    PaymentState.DUE -> ChipStyle(colors.dueContainer, colors.onDueContainer, colors.dueOutline, FillKind.NONE)
-
-    // The only solid fill in the app. Triangle, bold, day count.
-    PaymentState.OVERDUE -> ChipStyle(colors.overdueFill, colors.onOverdueFill, null, FillKind.SOLID)
-
-    // Dashed outline — not yet confirmed — and a clock.
-    PaymentState.VERIFYING ->
-        ChipStyle(
-            colors.verifyingContainer,
-            colors.onVerifyingContainer,
-            colors.verifyingOutline,
-            FillKind.NONE,
-            dashed = true,
-        )
+    PaymentState.PAID -> ChipStyle(colors.paidContainer, colors.onPaidContainer)
+    PaymentState.PARTIAL -> ChipStyle(colors.partialContainer, colors.onPartialContainer)
+    PaymentState.DUE -> ChipStyle(colors.dueContainer, colors.onDueContainer)
+    PaymentState.OVERDUE -> ChipStyle(colors.overdueContainer, colors.onOverdueContainer)
+    PaymentState.VERIFYING -> ChipStyle(colors.verifyingContainer, colors.onVerifyingContainer)
 }
 
-/** The state as a screen reader should say it. */
-internal fun PaymentState.spoken(): String = when (this) {
-    PaymentState.PAID -> "Paid"
-    PaymentState.PARTIAL -> "Partially paid"
-    PaymentState.DUE -> "Due"
-    PaymentState.OVERDUE -> "Overdue"
-    PaymentState.VERIFYING -> "Pending verification"
+/**
+ * The state as a screen reader should say it, as a string resource so it
+ * is spoken in the app's language rather than in hard-coded English.
+ *
+ * @return The resource id of the state's spoken name
+ */
+@StringRes
+internal fun PaymentState.spokenRes(): Int = when (this) {
+    PaymentState.PAID -> R.string.payment_state_paid
+    PaymentState.PARTIAL -> R.string.payment_state_partial
+    PaymentState.DUE -> R.string.payment_state_due
+    PaymentState.OVERDUE -> R.string.payment_state_overdue
+    PaymentState.VERIFYING -> R.string.payment_state_verifying
 }
