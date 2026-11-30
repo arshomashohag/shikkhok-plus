@@ -1,5 +1,7 @@
 package com.shikkhokplus.app.feature.centres
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -66,7 +68,7 @@ class CentresScreensTest {
         compose.onNodeWithTag(memberRemoveTag("m-me")).assertDoesNotExist()
         compose.onNodeWithTag(memberRemoveTag("m-2")).assertDoesNotExist()
         compose.onNodeWithTag(memberRemoveTag("m-1")).performScrollTo().performClick()
-        compose.onNodeWithTag(TAG_MEMBER_REMOVE_CONFIRM).performClick()
+        compose.onNodeWithTag(TAG_MEMBER_REMOVE_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf("m-1"), removed)
     }

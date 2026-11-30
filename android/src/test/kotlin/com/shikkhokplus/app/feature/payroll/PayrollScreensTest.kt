@@ -1,5 +1,8 @@
 package com.shikkhokplus.app.feature.payroll
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -62,7 +65,9 @@ class PayrollScreensTest {
             )
         }
         compose.onNodeWithTag(payrollAdjustTag("l-1")).assertIsDisplayed()
+        // Approving asks first (v2); the confirmation names the verb.
         compose.onNodeWithTag(payrollApproveTag("l-1")).performClick()
+        compose.onNodeWithTag(TAG_CONFIRM).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag(payrollPayTag("l-2")).performScrollTo().performClick()
         compose.onNodeWithTag(payrollApproveTag("l-2")).assertDoesNotExist()
         assertEquals(listOf("l-1"), approved)

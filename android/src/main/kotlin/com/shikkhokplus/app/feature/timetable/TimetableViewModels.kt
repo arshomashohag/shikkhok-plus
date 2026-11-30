@@ -123,6 +123,7 @@ sealed interface TimetableBody {
  */
 data class TimetableUiState(
     val weekStart: String,
+    val thisWeekStart: String = weekStart,
     val body: TimetableBody = TimetableBody.Loading,
     val teachers: List<MemberDto> = emptyList(),
     val rooms: List<RoomDto> = emptyList(),
@@ -130,6 +131,9 @@ data class TimetableUiState(
     val saving: Boolean = false,
     val failure: TimetableFailure? = null,
 ) {
+    /** Whether the week shown is the one that holds today. */
+    val isThisWeek: Boolean get() = weekStart == thisWeekStart
+
     /** The other classes the one being changed may swap teachers with: same day, not cancelled. */
     val swapCandidates: List<TimetableClassDto>
         get() {
@@ -184,13 +188,26 @@ class TimetableViewModel(
         load()
     }
 
+    /** Jump back to the week that holds today (v2 "This week"). */
+    fun thisWeek() {
+        val current = _state.value
+        if (current.isThisWeek) return
+        showWeek(current.thisWeekStart)
+    }
+
     /**
      * Move a week.
      *
      * @param weeks How many weeks, negative for earlier
      */
-    fun shift(weeks: Int) {
-        val start = plusDays(_state.value.weekStart, weeks * WEEK_DAYS)
+    fun shift(weeks: Int) = showWeek(plusDays(_state.value.weekStart, weeks * WEEK_DAYS))
+
+    /**
+     * Show the week starting at [start].
+     *
+     * @param start The week's first day
+     */
+    private fun showWeek(start: String) {
         _state.update { it.copy(weekStart = start, body = TimetableBody.Loading, change = null, failure = null) }
         viewModelScope.launch {
             val body = read(start)

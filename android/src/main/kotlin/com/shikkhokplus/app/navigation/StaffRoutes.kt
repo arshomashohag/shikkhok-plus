@@ -42,6 +42,7 @@ internal fun NavGraphBuilder.staffRoutes(
                     onInviteTeacher = { navController.navigate(Destination.InviteStaffTeacher.route) },
                     onAddOther = { navController.navigate(Destination.AddOtherStaff.route) },
                     onEdit = { navController.navigate(Destination.EditStaff.of(it)) },
+                    onOpenMembers = { navController.navigate(Destination.CentreMembers.route) },
                     onLeave = model::leave,
                     onRetry = model::retry,
                     onBack = { navController.popBackStack() },

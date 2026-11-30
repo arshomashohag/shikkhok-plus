@@ -1,20 +1,28 @@
 package com.shikkhokplus.app.feature.staff.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.DockedActionBar
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.ShikkhokFilterChip
+import com.shikkhokplus.app.core.designsystem.Spacing
+import com.shikkhokplus.app.core.designsystem.asHeading
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
+import com.shikkhokplus.app.core.format.dayMonthYear
+import com.shikkhokplus.app.core.format.dhakaTodayIso
+import com.shikkhokplus.app.feature.fees.ui.MoneyDateField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,16 +41,11 @@ import com.shikkhokplus.app.core.designsystem.EmptyState
 import com.shikkhokplus.app.core.designsystem.ErrorCard
 import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.ScreenScaffold
-import com.shikkhokplus.app.core.designsystem.SecondaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokCard
 import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.SkeletonList
 import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.format.Numerals
-import com.shikkhokplus.app.core.format.isoDate
-import com.shikkhokplus.app.core.format.isoToUtcMillis
-import com.shikkhokplus.app.core.format.shortDate
-import com.shikkhokplus.app.core.format.todayAsUtcMillis
 import com.shikkhokplus.app.core.network.StaffDto
 import com.shikkhokplus.app.core.ui.AddressFields
 import com.shikkhokplus.app.feature.auth.MessageKeys
@@ -60,8 +63,11 @@ const val TAG_STAFF_ADD_OTHER: String = "staff_add_other"
 /** The empty console. */
 const val TAG_STAFF_EMPTY: String = "staff_empty"
 
-/** The confirm button of the mark-as-left dialog. */
-const val TAG_STAFF_LEAVE_CONFIRM: String = "staff_leave_confirm"
+/** The confirm button of the mark-as-left confirmation: the shared verb. */
+const val TAG_STAFF_LEAVE_CONFIRM: String = TAG_CONFIRM
+
+/** "Go to Members", where teachers are invited. Not user-visible text. */
+const val TAG_STAFF_GO_MEMBERS: String = "staff_go_members"
 
 /** The staff form's name field. */
 const val TAG_STAFF_NAME: String = "staff_name"
@@ -136,6 +142,8 @@ private fun accessLabel(access: String): Int =
  * @property onLeave Marks one record as left, once confirmed
  * @property onRetry Reads the list again
  * @property onBack Leaves the screen
+ * @property onOpenMembers Opens Members, the one place to invite someone;
+ *   null where it cannot be opened
  */
 data class StaffListActions(
     val onInviteTeacher: () -> Unit = {},
@@ -144,6 +152,7 @@ data class StaffListActions(
     val onLeave: (String) -> Unit = {},
     val onRetry: () -> Unit = {},
     val onBack: () -> Unit = {},
+    val onOpenMembers: (() -> Unit)? = null,
 )
 
 /**
@@ -167,6 +176,17 @@ fun StaffListScreen(
         subtitle = stringResource(R.string.staff_sub),
         modifier = modifier,
         onBack = actions.onBack,
+        bottomBar = {
+            if (state !is StaffListUiState.Loading) {
+                DockedActionBar {
+                    PrimaryButton(
+                        text = stringResource(R.string.staff_add),
+                        onClick = actions.onAddOther,
+                        modifier = Modifier.weight(1f).testTag(TAG_STAFF_ADD_OTHER),
+                    )
+                }
+            }
+        },
     ) {
         when (state) {
             StaffListUiState.Loading -> SkeletonList(rows = 4)
@@ -199,35 +219,42 @@ fun StaffListScreen(
                     onRetry = if (state.retryable) actions.onRetry else null,
                 )
         }
+        // **Invite only from Members** (v2): a teacher who uses the app is
+        // invited there, and their record then appears here for pay terms.
         if (state !is StaffListUiState.Loading) {
-            PrimaryButton(
-                text = stringResource(R.string.staff_invite_teacher),
-                onClick = actions.onInviteTeacher,
-                modifier = Modifier.fillMaxWidth().testTag(TAG_STAFF_INVITE),
-            )
-            SecondaryButton(
-                text = stringResource(R.string.staff_add_other),
-                onClick = actions.onAddOther,
-                modifier = Modifier.fillMaxWidth().testTag(TAG_STAFF_ADD_OTHER),
-            )
+            ShikkhokCard {
+                Text(
+                    stringResource(R.string.staff_teacher_from_members),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                actions.onOpenMembers?.let { open ->
+                    TextAction(
+                        stringResource(R.string.staff_go_members),
+                        open,
+                        Modifier.testTag(TAG_STAFF_GO_MEMBERS),
+                    )
+                }
+            }
         }
     }
     leaving?.let { row ->
-        AlertDialog(
-            onDismissRequest = { leaving = null },
-            title = { Text(stringResource(R.string.staff_leave)) },
-            text = { Text(stringResource(R.string.staff_leave_confirm, Numerals.freeText(row.displayName))) },
-            confirmButton = {
-                TextAction(
-                    text = stringResource(R.string.staff_leave),
-                    onClick = {
-                        leaving = null
-                        actions.onLeave(row.staffId)
-                    },
-                    modifier = Modifier.testTag(TAG_STAFF_LEAVE_CONFIRM),
-                )
+        val name = Numerals.freeText(row.displayName)
+        ConfirmationSheet(
+            title = stringResource(R.string.staff_leave_title, name),
+            consequence =
+                listOf(
+                    stringResource(R.string.staff_leave_access_ends),
+                    stringResource(R.string.staff_leave_salaries_kept),
+                    stringResource(R.string.staff_leave_classes),
+                ).joinToString(" "),
+            confirmLabel = stringResource(R.string.staff_leave),
+            onConfirm = {
+                leaving = null
+                actions.onLeave(row.staffId)
             },
-            dismissButton = { TextAction(stringResource(R.string.action_cancel), { leaving = null }) },
+            onDismiss = { leaving = null },
+            destructive = true,
         )
     }
 }
@@ -247,7 +274,7 @@ private fun StaffCard(row: StaffDto, onEdit: () -> Unit, onLeave: () -> Unit) {
         )
         Text(
             text =
-                row.leftOn?.let { stringResource(R.string.staff_status_left, shortDate(it)) }
+                row.leftOn?.let { stringResource(R.string.staff_status_left, dayMonthYear(it)) }
                     ?: stringResource(accessLabel(row.access)),
             style = MaterialTheme.typography.labelLarge,
         )
@@ -259,7 +286,7 @@ private fun StaffCard(row: StaffDto, onEdit: () -> Unit, onLeave: () -> Unit) {
             ) {
                 TextAction(text = stringResource(R.string.staff_edit), onClick = onEdit)
                 TextAction(
-                    text = stringResource(R.string.staff_leave),
+                    text = stringResource(R.string.staff_leave_open),
                     onClick = onLeave,
                     modifier = Modifier.testTag(staffLeaveTag(row.staffId)),
                 )
@@ -296,29 +323,58 @@ data class StaffFormActions(
 )
 
 /**
- * Invite a teacher, add other staff, or correct a record: name, contact,
- * what they do, address, pay terms and joining date. A teacher's number
- * is fixed once invited, because the invitation went to it.
+ * Invite a teacher, add other staff, or correct a record (v2): a
+ * full-screen form in sections — who they are, pay, contact and address —
+ * with the save docked in thumb reach and a guard against losing what was
+ * typed. A teacher's number is fixed once invited, because the
+ * invitation went to it.
+ *
+ * **The discard guard** asks before Back or the back arrow throws away a
+ * form that differs from how it opened: "Discard this new staff record?"
+ * for a new one, “Discard your changes?” for an edit.
  *
  * @param state What to render
  * @param actions What the controls call
  * @param modifier Layout modifier from the caller
  */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun StaffFormScreen(
     state: StaffFormUiState,
     actions: StaffFormActions,
     modifier: Modifier = Modifier,
 ) {
-    var picking by remember { mutableStateOf(false) }
+    val opened = remember(state.mode) { state }
+    val dirty = state.differsFrom(opened)
+    var discarding by rememberSaveable { mutableStateOf(false) }
+    val leave = { if (dirty && state.saved == null) discarding = true else actions.onCancel() }
+    BackHandler(enabled = dirty && state.saved == null) { discarding = true }
     val title =
         when (state.mode) {
-            StaffFormMode.InviteTeacher -> R.string.staff_invite_teacher
-            StaffFormMode.AddOther -> R.string.staff_add_other
-            is StaffFormMode.Edit -> R.string.staff_edit
+            StaffFormMode.InviteTeacher -> stringResource(R.string.staff_invite_teacher)
+            StaffFormMode.AddOther -> stringResource(R.string.staff_add_title)
+            is StaffFormMode.Edit -> stringResource(R.string.staff_edit_named, Numerals.freeText(opened.name))
         }
-    ScreenScaffold(title = stringResource(title), modifier = modifier, onBack = actions.onCancel) {
+    ScreenScaffold(
+        title = title,
+        modifier = modifier,
+        onBack = leave,
+        bottomBar = {
+            DockedActionBar {
+                PrimaryButton(
+                    text = stringResource(saveLabel(state.mode)),
+                    onClick = actions.onSave,
+                    enabled = state.canSave,
+                    modifier = Modifier.weight(1f).testTag(TAG_STAFF_SAVE),
+                )
+            }
+        },
+    ) {
+        state.failureKey?.let {
+            InlineErrorBanner(
+                title = stringResource(MessageKeys.resolve(it)),
+                onRetry = actions.onSave.takeIf { state.canSave },
+            )
+        }
         if (state.mode == StaffFormMode.InviteTeacher) {
             Text(
                 stringResource(R.string.staff_invite_help),
@@ -326,75 +382,92 @@ fun StaffFormScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        ShikkhokTextField(
-            value = state.name,
-            onValueChange = actions.onName,
-            label = stringResource(R.string.staff_name_label),
-            fieldModifier = Modifier.testTag(TAG_STAFF_NAME),
-        )
-        ShikkhokTextField(
-            value = state.phone,
-            onValueChange = actions.onPhone,
-            label = stringResource(R.string.staff_phone_label),
-            enabled = state.mode !is StaffFormMode.Edit,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            fieldModifier = Modifier.testTag(TAG_STAFF_PHONE),
-        )
-        ShikkhokTextField(
-            value = state.email,
-            onValueChange = actions.onEmail,
-            label = stringResource(R.string.staff_email_label),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-        )
-        if (state.isOther) {
+        FormSection(stringResource(R.string.staff_section_who)) {
             ShikkhokTextField(
-                value = state.roleLabel,
-                onValueChange = actions.onRoleLabel,
-                label = stringResource(R.string.staff_role_label),
+                value = state.name,
+                onValueChange = actions.onName,
+                label = stringResource(R.string.staff_name_label),
+                fieldModifier = Modifier.testTag(TAG_STAFF_NAME),
+            )
+            if (state.isOther) {
+                ShikkhokTextField(
+                    value = state.roleLabel,
+                    onValueChange = actions.onRoleLabel,
+                    label = stringResource(R.string.staff_role_label),
+                    placeholder = stringResource(R.string.staff_role_hint),
+                )
+            }
+            MoneyDateField(
+                label = stringResource(R.string.staff_joined_label),
+                iso = state.joinedOn.ifBlank { dhakaTodayIso() },
+                latest = dhakaTodayIso(),
+                onPick = actions.onJoinedOn,
             )
         }
-        PaySection(state, actions)
-        Text(stringResource(R.string.staff_joined_label), style = MaterialTheme.typography.labelLarge)
-        SecondaryButton(
-            text = shortDate(state.joinedOn.ifBlank { isoDate(todayAsUtcMillis()) }),
-            onClick = { picking = true },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(stringResource(R.string.staff_address_heading), style = MaterialTheme.typography.labelLarge)
-        AddressFields(address = state.address, onChange = actions.onAddress)
-        state.failureKey?.let { Banner(title = stringResource(MessageKeys.resolve(it)), tone = BannerTone.ERROR) }
-        PrimaryButton(
-            text = stringResource(saveLabel(state.mode)),
-            onClick = actions.onSave,
-            enabled = state.canSave,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_STAFF_SAVE),
-        )
-        SecondaryButton(
-            text = stringResource(R.string.action_cancel),
-            onClick = actions.onCancel,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-    if (picking) {
-        val picker =
-            rememberDatePickerState(
-                initialSelectedDateMillis = isoToUtcMillis(state.joinedOn) ?: todayAsUtcMillis(),
+        FormSection(stringResource(R.string.staff_section_pay)) { PaySection(state, actions) }
+        FormSection(stringResource(R.string.staff_section_contact)) {
+            ShikkhokTextField(
+                value = state.phone,
+                onValueChange = actions.onPhone,
+                label = stringResource(R.string.staff_phone_label),
+                enabled = state.mode !is StaffFormMode.Edit,
+                help = stringResource(R.string.staff_phone_fixed).takeIf { state.mode is StaffFormMode.Edit },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                fieldModifier = Modifier.testTag(TAG_STAFF_PHONE),
             )
-        DatePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        picker.selectedDateMillis?.let { actions.onJoinedOn(isoDate(it)) }
-                        picking = false
-                    },
-                ) { Text(stringResource(R.string.action_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        ) { DatePicker(state = picker) }
+            ShikkhokTextField(
+                value = state.email,
+                onValueChange = actions.onEmail,
+                label = stringResource(R.string.staff_email_label),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            )
+            Text(stringResource(R.string.staff_address_heading), style = MaterialTheme.typography.labelLarge)
+            AddressFields(address = state.address, onChange = actions.onAddress)
+        }
     }
+    if (discarding) {
+        val isNew = state.mode !is StaffFormMode.Edit
+        ConfirmationSheet(
+            title = stringResource(if (isNew) R.string.staff_discard_new_title else R.string.staff_discard_edit_title),
+            consequence =
+                stringResource(if (isNew) R.string.staff_discard_new_body else R.string.staff_discard_edit_body),
+            confirmLabel = stringResource(if (isNew) R.string.staff_discard_new else R.string.staff_discard_edit),
+            onConfirm = {
+                discarding = false
+                actions.onCancel()
+            },
+            onDismiss = { discarding = false },
+            destructive = true,
+            dismissLabel = stringResource(R.string.staff_keep_editing),
+        )
+    }
+}
+
+/**
+ * Whether the form differs from how it opened, field by field.
+ *
+ * @param opened The form as it opened
+ * @return True when something typed would be lost
+ */
+private fun StaffFormUiState.differsFrom(opened: StaffFormUiState): Boolean =
+    name != opened.name || phone != opened.phone || email != opened.email ||
+        roleLabel != opened.roleLabel || address != opened.address || basis != opened.basis ||
+        typedRate != opened.typedRate || joinedOn != opened.joinedOn
+
+/**
+ * One section of the form, under its heading.
+ *
+ * @param title The heading
+ * @param content The fields
+ */
+@Composable
+private fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = Spacing.tight).asHeading(),
+    )
+    ShikkhokCard(content = content)
 }
 
 private fun saveLabel(mode: StaffFormMode): Int =
@@ -410,12 +483,13 @@ private fun saveLabel(mode: StaffFormMode): Int =
 @Composable
 private fun PaySection(state: StaffFormUiState, actions: StaffFormActions) {
     Text(stringResource(R.string.staff_pay_basis_label), style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PayBasis.entries.forEach { basis ->
-            FilterChip(
+            ShikkhokFilterChip(
+                label = stringResource(basisLabel(basis)),
                 selected = state.basis == basis,
                 onClick = { actions.onBasis(basis) },
-                label = { Text(stringResource(basisLabel(basis))) },
+                singleChoice = true,
                 modifier = Modifier.testTag(payBasisTag(basis)),
             )
         }
@@ -427,6 +501,7 @@ private fun PaySection(state: StaffFormUiState, actions: StaffFormActions) {
             label = stringResource(R.string.staff_pay_rate_label),
             prefix = "৳",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            help = stringResource(R.string.staff_pay_applies_next).takeIf { state.mode is StaffFormMode.Edit },
             fieldModifier = Modifier.testTag(TAG_STAFF_RATE),
         )
     }

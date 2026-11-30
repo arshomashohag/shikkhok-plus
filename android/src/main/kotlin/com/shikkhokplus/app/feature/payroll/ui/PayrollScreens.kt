@@ -1,13 +1,31 @@
 package com.shikkhokplus.app.feature.payroll.ui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.DockedActionBar
+import com.shikkhokplus.app.core.designsystem.FilterChipRow
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.ShikkhokBottomSheet
+import com.shikkhokplus.app.core.designsystem.ShikkhokFilterChip
+import com.shikkhokplus.app.core.designsystem.Spacing
+import com.shikkhokplus.app.core.designsystem.asHeading
+import com.shikkhokplus.app.core.format.dhakaTodayIso
+import com.shikkhokplus.app.core.format.monthYear
+import com.shikkhokplus.app.feature.fees.ui.MoneyDateField
+import com.shikkhokplus.app.feature.payroll.BulkApproval
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,7 +37,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
 import com.shikkhokplus.app.core.designsystem.Banner
-import com.shikkhokplus.app.core.designsystem.BannerTone
 import com.shikkhokplus.app.core.designsystem.EmptyState
 import com.shikkhokplus.app.core.designsystem.ErrorCard
 import com.shikkhokplus.app.core.designsystem.PrimaryButton
@@ -30,7 +47,6 @@ import com.shikkhokplus.app.core.designsystem.ShikkhokTextField
 import com.shikkhokplus.app.core.designsystem.SkeletonList
 import com.shikkhokplus.app.core.designsystem.TextAction
 import com.shikkhokplus.app.core.format.Numerals
-import com.shikkhokplus.app.core.format.monthName
 import com.shikkhokplus.app.core.network.SalaryLineDto
 import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.expenses.ui.MonthBar
@@ -92,6 +108,8 @@ fun payrollPayTag(lineId: String): String = "payroll_pay_$lineId"
  * @property onClose Closes the sheet
  * @property onRetry Reads again
  * @property onBack Leaves the screen
+ * @property onApproveAll Approves every draft, one at a time
+ * @property onDismissBulk Clears "Approve all"'s result
  */
 data class PayrollActions(
     val onShift: (Long) -> Unit = {},
@@ -110,11 +128,48 @@ data class PayrollActions(
     val onClose: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onBack: () -> Unit = {},
+    val onApproveAll: () -> Unit = {},
+    val onDismissBulk: () -> Unit = {},
 )
 
+/** "Approve all drafts". Not user-visible text. */
+const val TAG_PAYROLL_APPROVE_ALL: String = "payroll_approve_all"
+
+/** "Approve all"'s result. Not user-visible text. */
+const val TAG_PAYROLL_BULK: String = "payroll_bulk"
+
+/** What the payroll is asking the teacher to confirm. */
+private sealed interface PayrollAsk {
+    /** "Draw Nov 2026 payroll?" */
+    data object Draw : PayrollAsk
+
+    /** "Approve 4 Nov 2026 salaries?" */
+    data object ApproveAll : PayrollAsk
+
+    /**
+     * "Approve Rahim's Nov 2026 salary?"
+     *
+     * @property lineId The line
+     */
+    data class Approve(val lineId: String) : PayrollAsk
+
+    /**
+     * "Remove this bonus or deduction?"
+     *
+     * @property lineId The line
+     * @property adjustmentId The adjustment
+     */
+    data class Remove(val lineId: String, val adjustmentId: String) : PayrollAsk
+}
+
 /**
- * A centre's payroll, a month at a time: draw the lines, add bonuses and
- * deductions to drafts, approve, and record payments.
+ * A centre's payroll, a month at a time (v2): **draw → adjust → approve
+ * each or all → pay**, each step confirmed with its own verb.
+ *
+ * Drawing makes drafts; a draft takes a bonus or deduction; an approved
+ * salary can no longer change, so approving asks first; "Approve all"
+ * approves each draft separately and names any it could not. Every
+ * figure is the server's [TC-9].
  *
  * @param state What to render
  * @param actions What the controls call
@@ -126,45 +181,202 @@ fun PayrollScreen(
     actions: PayrollActions,
     modifier: Modifier = Modifier,
 ) {
+    var asking by remember { mutableStateOf<PayrollAsk?>(null) }
+    val asks = actions.copy(
+        onApprove = { asking = PayrollAsk.Approve(it) },
+        onRemoveAdjustment = { line, adjustment -> asking = PayrollAsk.Remove(line, adjustment) },
+    )
+    val month = monthYear(state.month)
+    val lines = (state.lines as? Loadable.Loaded)?.value
+    val drafts = lines.orEmpty().count { it.draft }
     ScreenScaffold(
         title = stringResource(R.string.payroll_title),
         subtitle = stringResource(R.string.payroll_sub),
         modifier = modifier,
         onBack = actions.onBack,
+        bottomBar = {
+            if (lines != null) {
+                DockedActionBar {
+                    if (drafts > 0) {
+                        PrimaryButton(
+                            text = stringResource(R.string.payroll_approve_all, Numerals.count(drafts)),
+                            onClick = { asking = PayrollAsk.ApproveAll },
+                            enabled = !state.saving,
+                            modifier = Modifier.weight(1f).testTag(TAG_PAYROLL_APPROVE_ALL),
+                        )
+                    } else {
+                        val draw =
+                            if (lines.isEmpty()) R.string.payroll_draw_named else R.string.payroll_draw_again
+                        PrimaryButton(
+                            text = stringResource(draw, month),
+                            onClick = { asking = PayrollAsk.Draw },
+                            enabled = !state.saving,
+                            modifier = Modifier.weight(1f).testTag(TAG_PAYROLL_DRAW),
+                        )
+                    }
+                }
+            }
+        },
     ) {
         MonthBar(state.month, state.canGoForward, actions.onShift)
         if (state.sheet == null) {
             state.failureKey?.let {
-                Banner(
+                InlineErrorBanner(
                     title = stringResource(MessageKeys.resolve(it)),
-                    tone = BannerTone.ERROR,
                     modifier = Modifier.testTag(TAG_PAYROLL_FAILURE),
                 )
             }
         }
-        if (state.saved) Banner(title = stringResource(R.string.staff_saved))
-        when (val lines = state.lines) {
+        state.bulk?.let { BulkResult(it, month, actions) }
+        if (state.saved && state.bulk == null) Banner(title = stringResource(R.string.staff_saved))
+        when (val loaded = state.lines) {
             Loadable.Loading -> SkeletonList(rows = 3)
-            is Loadable.Failed -> Failure(lines, actions.onRetry)
+            is Loadable.Failed -> Failure(loaded, actions.onRetry)
             is Loadable.Loaded -> {
-                if (lines.value.isEmpty()) {
+                if (loaded.value.isEmpty()) {
                     EmptyState(
-                        title = stringResource(R.string.payroll_title),
-                        body = stringResource(R.string.payroll_empty),
+                        title = stringResource(R.string.payroll_not_drawn, month),
+                        body = stringResource(R.string.payroll_not_drawn_body),
                     )
                 }
-                lines.value.forEach { line -> SalaryCard(line, state.saving, actions) }
-                PrimaryButton(
-                    text = stringResource(R.string.payroll_draw),
-                    onClick = actions.onDraw,
-                    enabled = !state.saving,
-                    modifier = Modifier.fillMaxWidth().testTag(TAG_PAYROLL_DRAW),
-                )
+                loaded.value.forEach { line -> SalaryCard(line, state.saving, asks) }
+                if (drafts > 0) {
+                    // Drawing again only adds people who have no salary yet.
+                    TextAction(
+                        stringResource(R.string.payroll_draw_again, month),
+                        { asking = PayrollAsk.Draw },
+                        Modifier.fillMaxWidth(),
+                        enabled = !state.saving,
+                    )
+                }
             }
         }
     }
     state.sheet?.let { Sheet(state, it, actions) }
+    asking?.let { ask -> Ask(ask, state, month, actions) { asking = null } }
 }
+
+/**
+ * The confirmation for one payroll step, each naming its verb.
+ *
+ * @param ask What is being confirmed
+ * @param state The payroll
+ * @param month The month in words, with its year
+ * @param actions What the controls call
+ * @param onDone Closes the confirmation
+ */
+@Composable
+private fun Ask(ask: PayrollAsk, state: PayrollUiState, month: String, actions: PayrollActions, onDone: () -> Unit) {
+    val lines = (state.lines as? Loadable.Loaded)?.value.orEmpty()
+    when (ask) {
+        PayrollAsk.Draw -> {
+            val again = lines.isNotEmpty()
+            ConfirmationSheet(
+                title = stringResource(R.string.payroll_draw_title, month),
+                consequence =
+                    stringResource(if (again) R.string.payroll_draw_again_body else R.string.payroll_draw_body),
+                confirmLabel =
+                    stringResource(if (again) R.string.payroll_draw_again else R.string.payroll_draw_named, month),
+                onConfirm = {
+                    onDone()
+                    actions.onDraw()
+                },
+                onDismiss = onDone,
+            )
+        }
+        PayrollAsk.ApproveAll -> {
+            val drafts = Numerals.count(lines.count { it.draft })
+            ConfirmationSheet(
+                title = stringResource(R.string.payroll_approve_all_title, drafts, month),
+                consequence = stringResource(R.string.payroll_approve_all_body),
+                confirmLabel = stringResource(R.string.payroll_approve_all_confirm, drafts),
+                onConfirm = {
+                    onDone()
+                    actions.onApproveAll()
+                },
+                onDismiss = onDone,
+            )
+        }
+        is PayrollAsk.Approve -> {
+            val line = lines.firstOrNull { it.lineId == ask.lineId } ?: return onDone()
+            ConfirmationSheet(
+                title = stringResource(R.string.payroll_approve_title, Numerals.freeText(line.staffName), month),
+                consequence = stringResource(R.string.payroll_approve_body),
+                confirmLabel = stringResource(R.string.payroll_approve_amount, Numerals.money(line.owed)),
+                onConfirm = {
+                    onDone()
+                    actions.onApprove(ask.lineId)
+                },
+                onDismiss = onDone,
+            )
+        }
+        is PayrollAsk.Remove -> {
+            val line = lines.firstOrNull { it.lineId == ask.lineId }
+            val adjustment = line?.adjustments?.firstOrNull { it.adjustmentId == ask.adjustmentId } ?: return onDone()
+            val label = Numerals.freeText(adjustment.label)
+            ConfirmationSheet(
+                title = stringResource(R.string.payroll_remove_title),
+                consequence = stringResource(R.string.payroll_remove_body, label, Numerals.freeText(line.staffName)),
+                confirmLabel = stringResource(R.string.payroll_remove_named, label),
+                onConfirm = {
+                    onDone()
+                    actions.onRemoveAdjustment(ask.lineId, ask.adjustmentId)
+                },
+                onDismiss = onDone,
+                destructive = true,
+            )
+        }
+    }
+}
+
+/**
+ * What "Approve all" did: all approved, or how many failed and who, with
+ * a retry for those still in draft.
+ *
+ * @param bulk The result
+ * @param month The month in words
+ * @param actions What the controls call
+ */
+@Composable
+private fun BulkResult(bulk: BulkApproval, month: String, actions: PayrollActions) {
+    if (bulk.failed.isEmpty()) {
+        Banner(
+            title = stringResource(R.string.payroll_bulk_all, pluralSalaries(bulk.approved), month),
+            modifier = Modifier.testTag(TAG_PAYROLL_BULK),
+            action = { TextAction(stringResource(R.string.action_ok), actions.onDismissBulk) },
+        )
+        return
+    }
+    InlineErrorBanner(
+        title =
+            stringResource(
+                R.string.payroll_bulk_partial,
+                Numerals.count(bulk.approved),
+                Numerals.count(bulk.failed.size),
+            ),
+        body =
+            bulk.failed
+                .map { failure ->
+                    stringResource(
+                        R.string.payroll_bulk_failed_line,
+                        Numerals.freeText(failure.staffName),
+                        stringResource(MessageKeys.resolve(failure.messageKey)),
+                    )
+                }.joinToString("\n"),
+        onRetry = actions.onApproveAll,
+        modifier = Modifier.testTag(TAG_PAYROLL_BULK),
+    )
+}
+
+/**
+ * "1 salary" or "4 salaries".
+ *
+ * @param count How many
+ * @return The words
+ */
+@Composable
+private fun pluralSalaries(count: Int): String =
+    pluralStringResource(R.plurals.payroll_salaries, count, Numerals.count(count))
 
 /**
  * One salary line, shared by the payroll and My pay; actions only on the payroll.
@@ -220,14 +432,14 @@ private fun LineActions(line: SalaryLineDto, saving: Boolean, actions: PayrollAc
                 modifier = Modifier.testTag(payrollAdjustTag(line.lineId)),
             )
             PrimaryButton(
-                text = stringResource(R.string.payroll_approve),
+                text = stringResource(R.string.payroll_approve_amount, Numerals.money(line.owed)),
                 onClick = { actions.onApprove(line.lineId) },
                 enabled = !saving,
                 modifier = Modifier.testTag(payrollApproveTag(line.lineId)),
             )
         } else if (line.remaining.amount.signum() > 0) {
             PrimaryButton(
-                text = stringResource(R.string.payroll_pay),
+                text = stringResource(R.string.payroll_pay_amount, Numerals.money(line.remaining)),
                 onClick = { actions.onOpenPay(line.lineId) },
                 enabled = !saving,
                 modifier = Modifier.testTag(payrollPayTag(line.lineId)),
@@ -268,41 +480,52 @@ private fun Sheet(state: PayrollUiState, sheet: PayrollSheet, actions: PayrollAc
                 is PayrollSheet.Adjust -> sheet.body != null
                 is PayrollSheet.Pay -> sheet.body != null
             }
-    AlertDialog(
-        onDismissRequest = actions.onClose,
-        title = {
-            Text(
-                stringResource(
-                    if (sheet is PayrollSheet.Pay) R.string.payroll_pay_title else R.string.payroll_adjust,
-                ),
-            )
-        },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                line?.let { Muted(sheetSummary(it, sheet)) }
-                when (sheet) {
-                    is PayrollSheet.Adjust -> AdjustFields(sheet, actions)
-                    is PayrollSheet.Pay -> PayFields(sheet, actions)
-                }
-                state.failureKey?.let {
-                    Banner(
-                        title = stringResource(MessageKeys.resolve(it)),
-                        tone = BannerTone.ERROR,
-                        modifier = Modifier.testTag(TAG_PAYROLL_FAILURE),
-                    )
-                }
+    val title =
+        stringResource(if (sheet is PayrollSheet.Pay) R.string.payroll_pay_title else R.string.payroll_adjust)
+    ShikkhokBottomSheet(onDismissRequest = { if (!state.saving) actions.onClose() }) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .semantics { paneTitle = title }
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.screen)
+                .padding(bottom = Spacing.section),
+            verticalArrangement = Arrangement.spacedBy(Spacing.listItem),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
+            line?.let { Muted(sheetSummary(it, sheet)) }
+            state.failureKey?.let {
+                InlineErrorBanner(
+                    title = stringResource(MessageKeys.resolve(it)),
+                    onRetry = actions.onSubmit.takeIf { canSend },
+                    modifier = Modifier.testTag(TAG_PAYROLL_FAILURE),
+                )
             }
-        },
-        confirmButton = {
-            TextAction(
-                text = stringResource(if (sheet is PayrollSheet.Pay) R.string.payroll_pay else R.string.staff_save),
+            when (sheet) {
+                is PayrollSheet.Adjust -> AdjustFields(sheet, actions)
+                is PayrollSheet.Pay -> PayFields(sheet, actions)
+            }
+            PrimaryButton(
+                text =
+                    when (sheet) {
+                        is PayrollSheet.Pay -> stringResource(R.string.payroll_record_payment)
+                        is PayrollSheet.Adjust ->
+                            stringResource(
+                                if (sheet.kind == DEDUCTION) R.string.payroll_add_deduction else R.string.payroll_add_bonus,
+                            )
+                    },
                 onClick = actions.onSubmit,
                 enabled = canSend,
-                modifier = Modifier.testTag(TAG_PAYROLL_SUBMIT),
+                modifier = Modifier.fillMaxWidth().testTag(TAG_PAYROLL_SUBMIT),
             )
-        },
-        dismissButton = { TextAction(text = stringResource(R.string.action_cancel), onClick = actions.onClose) },
-    )
+            TextAction(
+                stringResource(R.string.action_go_back),
+                actions.onClose,
+                Modifier.fillMaxWidth(),
+                enabled = !state.saving,
+            )
+        }
+    }
 }
 
 @Composable
@@ -318,16 +541,18 @@ private fun sheetSummary(line: SalaryLineDto, sheet: PayrollSheet): String {
 
 @Composable
 private fun AdjustFields(sheet: PayrollSheet.Adjust, actions: PayrollActions) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
+    FilterChipRow {
+        ShikkhokFilterChip(
+            label = stringResource(R.string.payroll_addition),
             selected = sheet.kind == ADDITION,
             onClick = { actions.onKind(ADDITION) },
-            label = { Text(stringResource(R.string.payroll_addition)) },
+            singleChoice = true,
         )
-        FilterChip(
+        ShikkhokFilterChip(
+            label = stringResource(R.string.payroll_deduction),
             selected = sheet.kind == DEDUCTION,
             onClick = { actions.onKind(DEDUCTION) },
-            label = { Text(stringResource(R.string.payroll_deduction)) },
+            singleChoice = true,
         )
     }
     ShikkhokTextField(
@@ -339,7 +564,9 @@ private fun AdjustFields(sheet: PayrollSheet.Adjust, actions: PayrollActions) {
         value = sheet.amount,
         onValueChange = actions.onAdjustAmount,
         label = stringResource(R.string.payroll_amount),
+        prefix = "৳",
         keyboardType = KeyboardType.Decimal,
+        help = stringResource(R.string.payroll_adjust_help),
     )
 }
 
@@ -351,11 +578,13 @@ private fun PayFields(sheet: PayrollSheet.Pay, actions: PayrollActions) {
         label = stringResource(R.string.payroll_amount),
         keyboardType = KeyboardType.Decimal,
     )
-    ShikkhokTextField(
-        value = sheet.paidOn,
-        onValueChange = actions.onPaidOn,
+    val today = dhakaTodayIso()
+    MoneyDateField(
         label = stringResource(R.string.payroll_paid_on),
-        placeholder = "YYYY-MM-DD",
+        iso = sheet.paidOn.ifBlank { today },
+        latest = today,
+        onPick = actions.onPaidOn,
+        help = stringResource(R.string.payroll_pay_help),
     )
     ShikkhokTextField(value = sheet.note, onValueChange = actions.onNote, label = stringResource(R.string.payroll_note))
 }
@@ -387,7 +616,7 @@ fun MyPayScreen(
                     )
                 } else {
                     state.value.forEach { line ->
-                        val heading = "${monthName(line.period, short = false)} · ${Numerals.freeText(line.centreName)}"
+                        val heading = "${monthYear(line.period)} · ${Numerals.freeText(line.centreName)}"
                         SalaryCard(line, heading = heading)
                     }
                 }
