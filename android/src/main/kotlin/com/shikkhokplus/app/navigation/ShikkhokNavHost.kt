@@ -335,7 +335,10 @@ private fun ShikkhokGraph(
                             },
                         ),
                     refreshing = refreshing,
-                    header = { MoneySegments(navController, Destination.Dues.route) },
+                    header = {
+                        MoneySegments(navController, Destination.Dues.route)
+                        MoneyTools(navController)
+                    },
                 )
             }
         }

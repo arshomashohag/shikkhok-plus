@@ -105,7 +105,10 @@ internal fun NavGraphBuilder.verifyRoutes(client: HttpClient, navController: Nav
                             errorKey = decisionError,
                             onOpenApprove = { open(it, Destination.PaymentReview.ACT_APPROVE) },
                         ),
-                    header = { MoneySegments(navController, Destination.Verify.route) },
+                    header = {
+                        MoneySegments(navController, Destination.Verify.route)
+                        MoneyTools(navController)
+                    },
                     onChange = { open(it, Destination.PaymentReview.ACT_CHANGE) },
                     snackbarHostState = snackbar,
                     selected = selected.takeIf { wide },
