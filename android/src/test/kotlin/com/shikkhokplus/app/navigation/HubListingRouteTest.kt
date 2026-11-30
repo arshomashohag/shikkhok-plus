@@ -121,7 +121,8 @@ class HubListingRouteTest {
         }
         compose.onNodeWithTag(THANA).performScrollTo().performClick()
         compose.onNodeWithText("Whole city corporation").performSemanticsAction(SemanticsActions.OnClick)
-        compose.onNodeWithTag(TAG_HUB_SAVE).performScrollTo().performClick()
+        // Save is docked (v2).
+        compose.onNodeWithTag(TAG_HUB_SAVE).performClick()
 
         compose.waitUntil(timeoutMillis = 5_000) { saved.isNotEmpty() }
         assertEquals(

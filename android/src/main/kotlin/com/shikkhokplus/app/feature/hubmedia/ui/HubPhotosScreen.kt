@@ -1,5 +1,7 @@
 package com.shikkhokplus.app.feature.hubmedia.ui
 
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +57,7 @@ const val TAG_PHOTOS_RETRY_UPLOAD: String = "hub_photos_retry_upload"
 const val TAG_PHOTOS_RETRY_LOAD: String = "hub_photos_retry_load"
 
 /** The delete confirmation's Delete button. */
-const val TAG_PHOTO_DELETE_CONFIRM: String = "hub_photo_delete_confirm"
+const val TAG_PHOTO_DELETE_CONFIRM: String = TAG_CONFIRM
 
 /** Tag for the move-up control of the photo at [index]. */
 fun photoMoveUpTag(index: Int): String = "hub_photo_up_$index"
@@ -319,20 +320,21 @@ private fun UploadFailed(failed: PhotoUpload.Failed, checkAgain: Boolean, onRetr
     )
 }
 
+/**
+ * “Delete this photo?” (v2): red "Delete photo", "Keep photo" beside it.
+ *
+ * @param actions What the buttons do
+ */
 @Composable
 private fun DeleteDialog(actions: HubPhotosActions) {
-    AlertDialog(
-        onDismissRequest = actions.onCancelDelete,
-        title = { Text(stringResource(R.string.hub_photo_delete_title)) },
-        text = { Text(stringResource(R.string.hub_photo_delete_body)) },
-        confirmButton = {
-            TextAction(
-                stringResource(R.string.hub_photo_delete_confirm),
-                actions.onConfirmDelete,
-                Modifier.testTag(TAG_PHOTO_DELETE_CONFIRM),
-            )
-        },
-        dismissButton = { TextAction(stringResource(R.string.action_cancel), actions.onCancelDelete) },
+    ConfirmationSheet(
+        title = stringResource(R.string.hub_photo_delete_title),
+        consequence = stringResource(R.string.hub_photo_delete_body),
+        confirmLabel = stringResource(R.string.hub_photo_delete_confirm),
+        onConfirm = actions.onConfirmDelete,
+        onDismiss = actions.onCancelDelete,
+        destructive = true,
+        dismissLabel = stringResource(R.string.hub_photo_keep),
     )
 }
 

@@ -1,5 +1,10 @@
 package com.shikkhokplus.app.feature.hublisting.ui
 
+import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
+import com.shikkhokplus.app.core.designsystem.DestructiveButton
+import com.shikkhokplus.app.core.designsystem.DockedActionBar
+import com.shikkhokplus.app.core.designsystem.ShikkhokBottomSheet
+import com.shikkhokplus.app.core.format.Numerals
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,10 +20,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -194,7 +197,16 @@ fun HubListingScreen(
     actions: HubListingActions,
     modifier: Modifier = Modifier,
 ) {
-    ScreenScaffold(title = stringResource(R.string.hub_title), modifier = modifier, onBack = actions.onBack) {
+    var unpublishing by rememberSaveable { mutableStateOf(false) }
+    ScreenScaffold(
+        title = stringResource(R.string.hub_title),
+        modifier = modifier,
+        onBack = actions.onBack,
+        // Save, publish and unpublish are docked in thumb reach (audit P9).
+        bottomBar = {
+            if (state.body is HubListingUiState.Editing) ListingButtons(state, actions) { unpublishing = true }
+        },
+    ) {
         when (val body = state.body) {
             HubListingUiState.Loading -> SkeletonList(rows = 4)
             is HubListingUiState.Error ->
@@ -210,6 +222,20 @@ fun HubListingScreen(
         }
     }
     if (state.publishing) PublishSheet(state, actions)
+    if (unpublishing) {
+        ConfirmationSheet(
+            title = stringResource(R.string.hub_unpublish_title),
+            consequence = stringResource(R.string.hub_unpublish_body),
+            confirmLabel = stringResource(R.string.hub_unpublish_confirm),
+            onConfirm = {
+                unpublishing = false
+                actions.onUnpublish()
+            },
+            onDismiss = { unpublishing = false },
+            destructive = true,
+            dismissLabel = stringResource(R.string.hub_unpublish_keep),
+        )
+    }
 }
 
 @Composable
@@ -238,21 +264,18 @@ private fun ListingBody(
         )
     }
     Text(
-        stringResource(R.string.hub_checklist_title),
+        stringResource(
+            R.string.hub_checklist_count,
+            stringResource(R.string.hub_checklist_title),
+            Numerals.count(checklist.count { it.done }),
+            Numerals.count(checklist.size),
+        ),
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.asHeading(),
     )
     ChecklistCard(checklist)
-    ListingFields(state, readOnly, actions)
     state.failure?.let { FailureBanner(it, actions.onRetry) }
-    if (!readOnly) ListingButtons(state, actions)
-    if (!readOnly && state.dirty && listing.publishable) {
-        Text(
-            stringResource(R.string.hub_save_first),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    ListingFields(state, readOnly, actions)
     PublicPageActions(state, actions)
     TextAction(
         stringResource(R.string.hub_photos_title),
@@ -375,6 +398,7 @@ private fun PublicPageActions(state: HubListingState, actions: HubListingActions
 private fun ListingFields(state: HubListingState, readOnly: Boolean, actions: HubListingActions) {
     val draft = state.draft
     val enabled = !readOnly
+    SectionHeading(stringResource(R.string.hub_section_about))
     ShikkhokTextField(
         value = draft.publicName,
         onValueChange = { v -> actions.onEdit { it.copy(publicName = v.take(HubLimits.PUBLIC_NAME)) } },
@@ -427,17 +451,21 @@ private fun ListingFields(state: HubListingState, readOnly: Boolean, actions: Hu
             )
         }
     }
+    SectionHeading(stringResource(R.string.hub_section_location))
     AreaPickers(state, enabled, actions)
     if (state.showStreet) {
+        // An empty street address is how a centre shows only its area.
         ShikkhokTextField(
             value = draft.streetAddress,
             onValueChange = { v -> actions.onEdit { it.copy(streetAddress = v.take(HubLimits.STREET)) } },
-            label = stringResource(R.string.hub_field_street),
+            label = stringResource(R.string.hub_field_street_optional),
+            help = stringResource(R.string.hub_street_help),
             enabled = enabled,
             singleLine = false,
             fieldModifier = Modifier.testTag(TAG_HUB_STREET),
         )
     }
+    SectionHeading(stringResource(R.string.hub_section_contact))
     ShikkhokTextField(
         value = draft.phone,
         onValueChange = { v -> actions.onEdit { it.copy(phone = v.take(HubLimits.PHONE)) } },
@@ -445,6 +473,20 @@ private fun ListingFields(state: HubListingState, readOnly: Boolean, actions: Hu
         help = stringResource(R.string.hub_phone_help),
         enabled = enabled,
         keyboardType = KeyboardType.Phone,
+    )
+}
+
+/**
+ * A section of the listing's form: About, Location or Contact.
+ *
+ * @param title The section's name
+ */
+@Composable
+private fun SectionHeading(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = Spacing.tight).asHeading(),
     )
 }
 
@@ -542,30 +584,66 @@ private fun AreaPickers(state: HubListingState, enabled: Boolean, actions: HubLi
     }
 }
 
+/**
+ * The listing's docked actions. **Publish is disabled with its reason**:
+ * the server's checklist is not done, or there are unsaved changes, both
+ * from the server's `publishable` and the draft. A published listing
+ * offers "Unpublish…", which asks first.
+ *
+ * @param state What the screen holds
+ * @param actions What the controls call
+ * @param onAskUnpublish Opens the unpublish confirmation
+ */
 @Composable
-private fun ListingButtons(state: HubListingState, actions: HubListingActions) {
-    SecondaryButton(
-        text = stringResource(R.string.hub_save),
-        onClick = actions.onSave,
-        enabled = state.canSave,
-        modifier = Modifier.fillMaxWidth().testTag(TAG_HUB_SAVE),
-    )
-    if ((state.body as? HubListingUiState.Editing)?.status == ListingStatus.PUBLISHED) {
+private fun ListingButtons(state: HubListingState, actions: HubListingActions, onAskUnpublish: () -> Unit) {
+    val published = (state.body as? HubListingUiState.Editing)?.status == ListingStatus.PUBLISHED
+    val publishable = (state.body as? HubListingUiState.Editing)?.listing?.publishable == true
+    val reason =
+        when {
+            published || state.canPublish -> null
+            state.dirty && publishable -> R.string.hub_save_first
+            !publishable -> R.string.hub_publish_blocked
+            else -> null
+        }
+    DockedActionBar(
+        above =
+            reason?.let { id ->
+                {
+                    Text(
+                        stringResource(id),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag(TAG_HUB_PUBLISH_REASON),
+                    )
+                }
+            },
+    ) {
         SecondaryButton(
-            text = stringResource(R.string.hub_unpublish),
-            onClick = actions.onUnpublish,
-            enabled = state.canUnpublish,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_HUB_UNPUBLISH),
+            text = stringResource(R.string.hub_save),
+            onClick = actions.onSave,
+            enabled = state.canSave,
+            modifier = Modifier.weight(1f).testTag(TAG_HUB_SAVE),
         )
-    } else {
-        PrimaryButton(
-            text = stringResource(R.string.hub_publish),
-            onClick = actions.onOpenPublish,
-            enabled = state.canPublish,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_HUB_PUBLISH),
-        )
+        if (published) {
+            DestructiveButton(
+                text = stringResource(R.string.hub_unpublish_open),
+                onClick = onAskUnpublish,
+                enabled = state.canUnpublish,
+                modifier = Modifier.weight(1f).testTag(TAG_HUB_UNPUBLISH),
+            )
+        } else {
+            PrimaryButton(
+                text = stringResource(R.string.hub_publish),
+                onClick = actions.onOpenPublish,
+                enabled = state.canPublish,
+                modifier = Modifier.weight(1f).testTag(TAG_HUB_PUBLISH),
+            )
+        }
     }
 }
+
+/** Why Publish is off. Not user-visible text. */
+const val TAG_HUB_PUBLISH_REASON: String = "hub_publish_reason"
 
 /**
  * The consent sheet a listing is published through: what becomes public,
@@ -574,11 +652,7 @@ private fun ListingButtons(state: HubListingState, actions: HubListingActions) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PublishSheet(state: HubListingState, actions: HubListingActions) {
-    ModalBottomSheet(
-        onDismissRequest = actions.onClosePublish,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
+    ShikkhokBottomSheet(onDismissRequest = { if (!state.saving) actions.onClosePublish() }) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -618,10 +692,18 @@ private fun PublishSheet(state: HubListingState, actions: HubListingActions) {
                 enabled = state.agreed && !state.saving,
                 modifier = Modifier.fillMaxWidth().testTag(TAG_HUB_CONFIRM_PUBLISH),
             )
-            SecondaryButton(
-                text = stringResource(R.string.action_cancel),
-                onClick = actions.onClosePublish,
-                modifier = Modifier.fillMaxWidth(),
+            if (!state.agreed) {
+                Text(
+                    stringResource(R.string.hub_publish_tick_first),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextAction(
+                stringResource(R.string.action_go_back),
+                actions.onClosePublish,
+                Modifier.fillMaxWidth(),
+                enabled = !state.saving,
             )
         }
     }
