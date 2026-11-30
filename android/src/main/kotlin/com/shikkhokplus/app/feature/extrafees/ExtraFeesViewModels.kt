@@ -331,6 +331,17 @@ class ExtraFeeDetailViewModel(
         _sheet.value = _sheet.value?.copy(disposition = disposition)
     }
 
+    /**
+     * Pick the day the money was received (v2 "Date received"); today is
+     * sent as no date, which the server reads as today.
+     *
+     * @param day `yyyy-MM-dd`
+     * @param today Today in Dhaka, `yyyy-MM-dd`
+     */
+    fun chooseRecordDate(day: String, today: String = dhakaTodayIso()) {
+        _sheet.value = _sheet.value?.copy(paidOn = day.takeIf { it != today }, errorKey = null)
+    }
+
     /** Close the sheet without recording. */
     fun dismissRecord() {
         _sheet.value = null

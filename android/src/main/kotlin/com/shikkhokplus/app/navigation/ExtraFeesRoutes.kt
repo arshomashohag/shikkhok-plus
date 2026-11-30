@@ -116,6 +116,7 @@ internal fun NavGraphBuilder.extraFeesRoutes(
                         onDisposition = model::chooseRecordDisposition,
                         onConfirm = model::confirmRecord,
                         onDismiss = model::dismissRecord,
+                        onDate = { day -> model.chooseRecordDate(day) },
                     ),
             )
         }
