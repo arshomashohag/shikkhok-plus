@@ -90,7 +90,9 @@ object SignupStateMapper {
         if (selfName.isBlank()) {
             problems.add(NAME_KEY)
         }
-        if (!address.isComplete) {
+        // **Optional, in every part** (v2, owner decision 2026-11-29): only
+        // a postcode that was typed must have a postcode's shape.
+        if (address.postcode.isNotBlank() && !PostalAddress.postcodeIsValid(address.postcode)) {
             problems.add(ADDRESS_KEY)
         }
         return if (problems.isEmpty()) null else SignupUiState.Invalid(problems)

@@ -27,13 +27,15 @@ class SignupStateMapperTest {
     }
 
     @Test
-    fun `an incomplete address or a postcode that is not four digits is named`() {
-        // Decided 2026-11-05: the address is required, in four parts.
-        // Format only: the server checks the same shape and decides.
+    fun `the address is optional and only a typed postcode must be four digits`() {
+        // v2 (owner decision 2026-11-29) replaced "required, in four
+        // parts" with optional in every part; this test changed with it.
         val missingRoad = SignupStateMapper.validate("+8801700000000", "Rahim", HOME.copy(road = " "))
+        val none = SignupStateMapper.validate("+8801700000000", "Rahim", PostalAddress())
         val shortPostcode = SignupStateMapper.validate("+8801700000000", "Rahim", HOME.copy(postcode = "120"))
 
-        assertEquals(listOf(SignupStateMapper.ADDRESS_KEY), missingRoad?.fieldKeys)
+        assertNull(missingRoad)
+        assertNull(none)
         assertEquals(listOf(SignupStateMapper.ADDRESS_KEY), shortPostcode?.fieldKeys)
         assertNull(SignupStateMapper.validate("+8801700000000", "Rahim", HOME.copy(postcode = "১২০৫")))
     }

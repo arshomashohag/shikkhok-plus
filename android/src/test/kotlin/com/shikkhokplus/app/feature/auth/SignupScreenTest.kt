@@ -1,9 +1,6 @@
 package com.shikkhokplus.app.feature.auth
 
 import com.shikkhokplus.app.feature.auth.ui.TAG_SIGNUP_CENTRE_NAME
-import com.shikkhokplus.app.core.ui.TAG_ADDRESS_POSTCODE
-import com.shikkhokplus.app.core.ui.TAG_ADDRESS_CITY
-import com.shikkhokplus.app.core.ui.TAG_ADDRESS_ROAD
 import com.shikkhokplus.app.core.ui.TAG_ADDRESS_HOUSE
 import com.shikkhokplus.app.core.model.PostalAddress
 import com.shikkhokplus.app.core.model.Identifier
@@ -35,6 +32,7 @@ import com.shikkhokplus.app.feature.auth.ui.TAG_SIGNUP_NAME
 import com.shikkhokplus.app.feature.auth.ui.TAG_SIGNUP_PHONE
 import com.shikkhokplus.app.feature.auth.ui.TAG_SIGNUP_SUBMIT
 import com.shikkhokplus.app.feature.auth.ui.TAG_SIGNUP_SUBMITTING
+import com.shikkhokplus.app.feature.auth.ui.TAG_SIGNUP_CONTINUE
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +76,25 @@ class SignupScreenTest {
                 onRetry = onRetry,
             )
         }
+    }
+
+    /** Step 1 and 2's Continue (v2: sign-up is in steps). */
+    private fun next() {
+        compose.onNodeWithTag(TAG_SIGNUP_CONTINUE).performScrollTo().performClick()
+    }
+
+    /** Choose a role on step 1 and go on to step 2. */
+    private fun toDetails(role: String = "Student") {
+        compose.onNodeWithText(role).performScrollTo().performClick()
+        next()
+    }
+
+    /** Fill step 2 and go on to step 3, the username and password. */
+    private fun toAccount(role: String = "Student", name: String = "Rahim", phone: String = "01711-234567") {
+        toDetails(role)
+        compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput(name)
+        compose.onNodeWithTag(TAG_SIGNUP_PHONE).performTextInput(phone)
+        next()
     }
 
     @Test
@@ -134,6 +151,7 @@ class SignupScreenTest {
         compose.setContent {
             SignupScreen(state = state, onSubmit = {}, onGoToLogin = {}, onRetry = {})
         }
+        toDetails()
         compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput("Rahim")
 
         state = SignupUiState.AlreadyAdded(lockedRole = SignupRole.STUDENT)
@@ -168,7 +186,7 @@ class SignupScreenTest {
 
         // Under the number, beside the refusal (O1's error board).
         compose.onNodeWithText("This number already has an account.").assertExists()
-        compose.onNodeWithText("Log in").performScrollTo().performClick()
+        compose.onNodeWithText("Sign in").performScrollTo().performClick()
         assertEquals(true, wentToLogin)
     }
 
@@ -199,8 +217,9 @@ class SignupScreenTest {
             ),
         )
 
+        // v2: the refusal takes the person back to step 2, where the number is.
         compose.onNodeWithTag(TAG_SIGNUP_PHONE).assertExists()
-        compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).assertExists()
+        compose.onNodeWithTag(TAG_SIGNUP_CONTINUE).assertExists()
         compose
             .onNodeWithText("Bangladeshi mobile numbers have 11 digits, starting 01.")
             .assertExists()
@@ -210,7 +229,7 @@ class SignupScreenTest {
     fun `a submit-time check names the number under its field`() {
         render(SignupUiState.Invalid(listOf("signup.phone.invalid")))
 
-        compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).assertExists()
+        compose.onNodeWithTag(TAG_SIGNUP_CONTINUE).assertExists()
         compose
             .onNodeWithText("Bangladeshi mobile numbers have 11 digits, starting 01.")
             .assertExists()
@@ -236,57 +255,47 @@ class SignupScreenTest {
         render(SignupUiState.Submitting)
 
         compose.onNodeWithTag(TAG_SIGNUP_SUBMITTING).assertIsDisplayed()
-        compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).assertIsNotEnabled()
+        compose.onNodeWithTag(TAG_SIGNUP_CONTINUE).assertIsNotEnabled()
     }
 
     @Test
     fun `no role is chosen for the person, so the form cannot be sent yet`() {
+        // v2: step 1 has no default role, and Continue says why it waits.
         render(SignupUiState.Empty)
-        compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput("Rahim")
-        compose.onNodeWithTag(TAG_SIGNUP_PHONE).performTextInput("01711-234567")
-        typeAddress()
 
-        compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(TAG_SIGNUP_CONTINUE).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Choose who the account is for to continue.").assertExists()
 
-        typePasswords()
         compose.onNodeWithText("Teacher").performScrollTo().performClick()
-        compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag(TAG_SIGNUP_CONTINUE).performScrollTo().assertIsEnabled()
     }
 
     @Test
-    fun `the chosen role and the address are what is submitted`() {
+    fun `the chosen role is submitted, and no address is asked before the code`() {
+        // v2 (owner decision 2026-11-29): the address is optional and is
+        // asked after the code, so the form sends none.
         var submitted: Pair<SignupRole, PostalAddress>? = null
         render(SignupUiState.Empty, onSubmit = { submitted = it.role to it.address })
-        compose.onNodeWithText("Guardian").performClick()
-        compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput("Rokshana")
-        compose.onNodeWithTag(TAG_SIGNUP_PHONE).performTextInput("01819-552041")
-        typeAddress()
+        toAccount(role = "Guardian", name = "Rokshana", phone = "01819-552041")
         typePasswords()
         compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).performScrollTo().performClick()
 
-        assertEquals(SignupRole.GUARDIAN to PostalAddress("House 12", "Road 5", "Dhaka", "১২০৫"), submitted)
+        assertEquals(SignupRole.GUARDIAN to PostalAddress(), submitted)
+        compose.onNodeWithTag(TAG_ADDRESS_HOUSE).assertDoesNotExist()
     }
 
     @Test
-    fun `send code waits for every address part`() {
-        // Decided 2026-11-05: the address is required, in four parts.
+    fun `step 2 names a malformed number under the field and stays`() {
         render(SignupUiState.Empty)
-        compose.onNodeWithText("Student").performClick()
+        toDetails()
         compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput("Rahim")
-        compose.onNodeWithTag(TAG_SIGNUP_PHONE).performTextInput("01711-234567")
-        compose.onNodeWithTag(TAG_ADDRESS_HOUSE).performScrollTo().performTextInput("House 12")
-        compose.onNodeWithTag(TAG_ADDRESS_ROAD).performScrollTo().performTextInput("Road 5")
-        compose.onNodeWithTag(TAG_ADDRESS_CITY).performScrollTo().performTextInput("Dhaka")
-        typePasswords()
+        compose.onNodeWithTag(TAG_SIGNUP_PHONE).performTextInput("0171")
+        next()
 
-        compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).performScrollTo().assertIsNotEnabled()
-
-        compose.onNodeWithTag(TAG_ADDRESS_POSTCODE).performScrollTo().performTextInput("120")
-        compose.onNodeWithText("Postcodes have 4 digits").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).performScrollTo().assertIsNotEnabled()
-
-        compose.onNodeWithTag(TAG_ADDRESS_POSTCODE).performTextInput("5")
-        compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).performScrollTo().assertIsEnabled()
+        compose
+            .onNodeWithText("Bangladeshi mobile numbers have 11 digits, starting 01.")
+            .assertExists()
+        compose.onNodeWithTag(TAG_SIGNUP_USERNAME).assertDoesNotExist()
     }
 
     /**
@@ -299,26 +308,19 @@ class SignupScreenTest {
         compose.onNodeWithTag(TAG_SIGNUP_CONFIRM).performScrollTo().performTextInput(confirm)
     }
 
-    /** Fill in the four address parts, the postcode in Bangla digits. */
-    private fun typeAddress() {
-        compose.onNodeWithTag(TAG_ADDRESS_HOUSE).performScrollTo().performTextInput("House 12")
-        compose.onNodeWithTag(TAG_ADDRESS_ROAD).performScrollTo().performTextInput("Road 5")
-        compose.onNodeWithTag(TAG_ADDRESS_CITY).performScrollTo().performTextInput("Dhaka")
-        compose.onNodeWithTag(TAG_ADDRESS_POSTCODE).performScrollTo().performTextInput("১২০৫")
-    }
 
     @Test
     fun `coaching asks for the centre's name and waits for it`() {
         var submitted: Pair<SignupRole, String?>? = null
         render(SignupUiState.Empty, onSubmit = { submitted = it.role to it.centreName })
-        compose.onNodeWithText("Coaching").performScrollTo().performClick()
+        toDetails("Coaching")
         compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput("Rahima")
         compose.onNodeWithTag(TAG_SIGNUP_PHONE).performTextInput("01711-234567")
-        typeAddress()
-        typePasswords()
 
-        compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(TAG_SIGNUP_CONTINUE).performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag(TAG_SIGNUP_CENTRE_NAME).performScrollTo().performTextInput("Udayan Coaching")
+        next()
+        typePasswords()
         compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).performScrollTo().assertIsEnabled().performClick()
 
         assertEquals(SignupRole.COACHING to "Udayan Coaching", submitted)
@@ -327,10 +329,7 @@ class SignupScreenTest {
     @Test
     fun `send code waits for the password and its second copy`() {
         render(SignupUiState.Empty)
-        compose.onNodeWithText("Student").performClick()
-        compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput("Rahim")
-        compose.onNodeWithTag(TAG_SIGNUP_PHONE).performTextInput("01711-234567")
-        typeAddress()
+        toAccount()
         // Required since U3; typed first so only the passwords are missing.
         compose.onNodeWithTag(TAG_SIGNUP_USERNAME).performScrollTo().performTextInput("rahim_math")
 
@@ -345,11 +344,11 @@ class SignupScreenTest {
     fun `an email sign-up submits an email and both passwords as typed`() {
         var submitted: SignupForm? = null
         render(SignupUiState.Empty, onSubmit = { submitted = it })
-        compose.onNodeWithText("Teacher").performClick()
+        toDetails("Teacher")
         compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput("Rokshana")
         compose.onNodeWithTag(TAG_KIND_EMAIL).performScrollTo().performClick()
         compose.onNodeWithTag(TAG_SIGNUP_PHONE).performScrollTo().performTextInput("rokshana@example.com")
-        typeAddress()
+        next()
         typePasswords(confirm = "correct horsE")
         compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).performScrollTo().performClick()
 
@@ -371,6 +370,8 @@ class SignupScreenTest {
     @Test
     fun `an already-added number keeps the toggle on phone`() {
         render(SignupUiState.AlreadyAdded(lockedRole = SignupRole.STUDENT))
+        // The locked role counts as chosen; the toggle is on step 2.
+        next()
 
         compose.onNodeWithTag(TAG_KIND_EMAIL).assertIsNotEnabled()
     }
@@ -378,8 +379,9 @@ class SignupScreenTest {
     @Test
     fun `no other role shows the centre's name`() {
         render(SignupUiState.Empty)
-        compose.onNodeWithText("Teacher").performScrollTo().performClick()
+        toDetails("Teacher")
 
+        compose.onNodeWithTag(TAG_SIGNUP_NAME).assertExists()
         compose.onNodeWithTag(TAG_SIGNUP_CENTRE_NAME).assertDoesNotExist()
     }
 
@@ -397,14 +399,11 @@ class SignupScreenTest {
     fun `the username field renders with its help line, and its text is submitted`() {
         var submitted: String? = null
         render(SignupUiState.Empty, onSubmit = { submitted = it.username })
+        toAccount()
         compose.onNodeWithTag(TAG_SIGNUP_USERNAME).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("You will sign in with this. Letters, numbers, _ and .").performScrollTo()
             .assertIsDisplayed()
 
-        compose.onNodeWithText("Student").performScrollTo().performClick()
-        compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput("Rahim")
-        compose.onNodeWithTag(TAG_SIGNUP_PHONE).performTextInput("01711-234567")
-        typeAddress()
         typePasswords()
         compose.onNodeWithTag(TAG_SIGNUP_SUBMIT).performScrollTo().performClick()
 
@@ -414,10 +413,7 @@ class SignupScreenTest {
     @Test
     fun `send code waits for a username`() {
         render(SignupUiState.Empty)
-        compose.onNodeWithText("Student").performClick()
-        compose.onNodeWithTag(TAG_SIGNUP_NAME).performTextInput("Rahim")
-        compose.onNodeWithTag(TAG_SIGNUP_PHONE).performTextInput("01711-234567")
-        typeAddress()
+        toAccount()
         compose.onNodeWithTag(TAG_SIGNUP_PASSWORD).performScrollTo().performTextInput("correct horse")
         compose.onNodeWithTag(TAG_SIGNUP_CONFIRM).performScrollTo().performTextInput("correct horse")
 
@@ -435,6 +431,7 @@ class SignupScreenTest {
     fun `after recreation the username survives and both passwords are empty`() {
         val restore = StateRestorationTester(compose)
         restore.setContent { SignupScreen(state = SignupUiState.Empty, onSubmit = {}, onGoToLogin = {}, onRetry = {}) }
+        toAccount()
         typePasswords()
 
         restore.emulateSavedInstanceStateRestore()

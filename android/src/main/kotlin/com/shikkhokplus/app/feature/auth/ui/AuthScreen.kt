@@ -1,6 +1,7 @@
 package com.shikkhokplus.app.feature.auth.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -142,6 +143,12 @@ fun AuthScreen(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surface,
     ) {
+      Column(Modifier.fillMaxSize()) {
+        // **EN | বাংলা and Help on every signed-out screen** (v2). Not
+        // over the loader or the signed-in hand-over, which are not
+        // screens a person reads.
+        SignedOutBarFor(state, actions)
+        Box(Modifier.weight(1f)) {
         when {
             state == AuthUiState.Restoring -> LogoLoader()
 
@@ -236,6 +243,9 @@ fun AuthScreen(
                     actions = actions,
                 )
         }
+
+        }
+      }
 
         // **Over the step, centred on the window.** The loader is the
         // app-wide overlay, by the person's own rule, and the step stays
@@ -425,12 +435,6 @@ private fun SignInStep(
                             onImeAction = onSubmit,
                             fieldModifier = Modifier.testTag(TAG_PASSWORD_FIELD),
                         )
-                        TextAction(
-                            text = stringResource(R.string.auth_forgot_password),
-                            onClick = actions.onStartCodeFlow,
-                            enabled = !busy,
-                            modifier = Modifier.testTag(TAG_FORGOT_PASSWORD),
-                        )
                         SignInFailure(state = state, actions = actions)
                     }
                 }
@@ -457,20 +461,10 @@ private fun SignInFailure(state: AuthUiState, actions: AuthActions) {
     if (state !is AuthUiState.Failed || state.messageKey in IDENTIFIER_MESSAGE_KEYS) return
     Banner(
         title = stringResource(MessageKeys.resolve(state.messageKey)),
+        // The hint points at "Get a code instead" below: one way to a
+        // code, not a second link beside the refusal (v2).
         body = stringResource(R.string.auth_password_wrong_hint).takeIf { state.offerCodeFlow },
         tone = BannerTone.ERROR,
-        action =
-            if (state.offerCodeFlow) {
-                {
-                    TextAction(
-                        text = stringResource(R.string.auth_get_code),
-                        onClick = actions.onStartCodeFlow,
-                        modifier = Modifier.testTag(TAG_HINT_GET_CODE),
-                    )
-                }
-            } else {
-                null
-            },
         modifier = Modifier.testTag(TAG_ERROR),
     )
     if (state.retryable) {
@@ -507,14 +501,27 @@ private fun SignInBar(
             enabled = enabled,
             modifier = Modifier.fillMaxWidth().testTag(TAG_SIGN_IN),
         )
-        // **The way in for an account from before passwords.** It has no
-        // password yet, so the form above can only refuse it; this says
-        // so before the person tries, as well as after.
-        PromptLink(
-            prompt = stringResource(R.string.auth_first_password_prompt),
-            link = stringResource(R.string.auth_get_code),
+        // **One way to a code** (v2): for a forgotten password and for an
+        // account from before passwords alike, so the person never has
+        // to tell the two apart to find it.
+        Text(
+            text = stringResource(R.string.fam_auth_or),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SecondaryButton(
+            text = stringResource(R.string.fam_auth_code_instead),
             onClick = actions.onStartCodeFlow,
-            linkModifier = Modifier.testTag(TAG_FIRST_PASSWORD),
+            modifier = Modifier.fillMaxWidth().testTag(TAG_CODE_INSTEAD),
+        )
+        Text(
+            text = stringResource(R.string.fam_auth_code_instead_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
         PromptLink(
             prompt = stringResource(R.string.auth_new_here),
@@ -717,6 +724,7 @@ private fun CodeStep(
                     },
                 enabled = state != AuthUiState.CheckingCode,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                error = codeError(rejected, wrong),
             )
 
             when {
@@ -779,6 +787,8 @@ private fun CodeStep(
             // from a device: a student added by a teacher pressed Sign in
             // and waited here with no route onward.
             if (state != AuthUiState.CheckingCode) {
+                // Never says whether an account exists (v2), and says why.
+                Hint(stringResource(R.string.fam_auth_code_privacy))
                 Hint(stringResource(R.string.auth_no_code_hint))
                 TextAction(
                     text = stringResource(R.string.auth_create_account),
@@ -839,14 +849,8 @@ const val TAG_SIGN_IN = "auth_sign_in"
 /** The loader over the sign-in form. */
 const val TAG_SIGNING_IN = "auth_signing_in"
 
-/** "Forgot password?", which opens the code flow. */
-const val TAG_FORGOT_PASSWORD = "auth_forgot_password"
-
-/** "First time with a password? Get a code", which opens the code flow. */
-const val TAG_FIRST_PASSWORD = "auth_first_password"
-
-/** "Get a code" beside a refused password. */
-const val TAG_HINT_GET_CODE = "auth_hint_get_code"
+/** "Get a code instead": the sign-in form's one way to the code flow (v2). */
+const val TAG_CODE_INSTEAD = "auth_code_instead"
 
 /** The code flow's first step's heading. */
 const val TAG_CODE_REQUEST = "auth_code_request"
@@ -874,3 +878,31 @@ const val TAG_GO_TO_SIGNUP = "auth_go_to_signup"
 /** The same route, offered on the code step to a number sent no code. */
 const val TAG_NO_CODE_SIGNUP = "auth_no_code_signup"
 const val TAG_SIGNED_IN = "auth_signed_in"
+
+/**
+ * The signed-out bar, on every step a person reads: not over the loader
+ * or the signed-in hand-over.
+ *
+ * @param state What is shown
+ * @param actions The screen's callbacks, for Help
+ */
+@Composable
+private fun SignedOutBarFor(state: AuthUiState, actions: AuthActions) {
+    if (state == AuthUiState.Restoring || state == AuthUiState.SignedIn) return
+    SignedOutBar(onNoCode = actions.onStartCodeFlow, onNumberChanged = actions.onBackToSignIn)
+}
+
+/**
+ * Why the last code was refused, tied to the code field for TalkBack.
+ *
+ * @param rejected The refusal, or null
+ * @param wrong Whether it was a wrong code with tries left
+ * @return The words, or null when nothing was refused
+ */
+@Composable
+private fun codeError(rejected: AuthUiState.CodeRejected?, wrong: Boolean): String? =
+    when {
+        rejected == null -> null
+        wrong -> stringResource(R.string.auth_otp_wrong, rejected.attemptsLeft ?: 0)
+        else -> stringResource(MessageKeys.resolve(rejected.messageKey))
+    }

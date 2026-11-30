@@ -17,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.shikkhokplus.app.core.designsystem.Banner
+import com.shikkhokplus.app.core.model.IdentifierKind
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -54,6 +56,9 @@ const val TAG_SETUP_ERROR: String = "auth_setup_error"
 
 /** Its back arrow, to the code flow's first step. */
 const val TAG_SETUP_BACK: String = "auth_setup_back"
+
+/** "This number already has an account", after a sign-up's code. */
+const val TAG_SETUP_EXISTING: String = "auth_setup_existing"
 
 /** The loader while the password is with the server. */
 const val TAG_SETUP_CHECKING: String = "auth_setup_checking"
@@ -103,6 +108,21 @@ internal fun ChoosePasswordStep(
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.testTag(TAG_CHOOSE_PASSWORD),
             )
+            // **Already had an account** (v2): said calmly, only after the
+            // code proved the person holds the number or address.
+            state.existing?.let { kind ->
+                Banner(
+                    title =
+                        stringResource(
+                            if (kind == IdentifierKind.EMAIL) {
+                                R.string.fam_auth_signup_existing_email
+                            } else {
+                                R.string.fam_auth_signup_existing_phone
+                            },
+                        ),
+                    modifier = Modifier.testTag(TAG_SETUP_EXISTING),
+                )
+            }
             Text(
                 text = stringResource(R.string.auth_choose_password_body),
                 style = MaterialTheme.typography.bodyMedium,

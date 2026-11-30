@@ -1,6 +1,5 @@
 package com.shikkhokplus.app.feature.auth.ui
 
-import com.shikkhokplus.app.core.ui.AddressFields
 import com.shikkhokplus.app.core.model.PostalAddress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,11 +24,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.shikkhokplus.app.core.designsystem.BackArrow
+import com.shikkhokplus.app.core.ui.identifierIsWellFormed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,6 +104,9 @@ const val TAG_SIGNUP_SUBMITTING: String = "signup_submitting"
 
 /** The coaching centre's name field, shown with the Coaching role. */
 const val TAG_SIGNUP_CENTRE_NAME: String = "signup_centre_name"
+
+/** Step 1 and 2's Continue. */
+const val TAG_SIGNUP_CONTINUE: String = "signup_continue"
 
 /** The longest centre name the server stores. */
 private const val CENTRE_NAME_MAX: Int = 120
@@ -175,8 +185,13 @@ fun SignupScreen(
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
-    var address by rememberSaveable(stateSaver = PostalAddressSaver) { mutableStateOf(PostalAddress()) }
     var centreName by rememberSaveable { mutableStateOf("") }
+
+    // **In steps** (v2): 1 who it is for, 2 name and number, 3 username
+    // and password; the code (4) and the optional address (5) follow on
+    // their own screens. Saved, so a rotation keeps the step.
+    var step by rememberSaveable { mutableIntStateOf(STEP_ROLE) }
+    var identifierRejected by remember { mutableStateOf(false) }
 
     // **Nothing chosen at first**, as the board draws it: a preselected
     // role is one the person may submit without having chosen.
@@ -199,6 +214,8 @@ fun SignupScreen(
     val failure = state as? SignupUiState.Failed
     val alreadyRegistered = failure?.messageKey == ALREADY_REGISTERED_KEY
 
+    StepEffects(state, step) { step = it }
+
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val minHeight = maxHeight
@@ -208,8 +225,15 @@ fun SignupScreen(
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column {
-                        Header()
+                        SignedOutBar(
+                            onNoCode = onGoToLogin,
+                            onNumberChanged = onGoToLogin,
+                            leading = backLeading(step) { step -= 1 },
+                        )
+                        Header(step)
                         Form(
+                            step = step,
+                            identifierRejected = identifierRejected,
                             state = state,
                             prefilled = prefilled,
                             identifier =
@@ -223,6 +247,7 @@ fun SignupScreen(
                                     },
                                     onValueChange = {
                                         phone = it
+                                        identifierRejected = false
                                         onNumberEdited()
                                     },
                                     onPhoneLeft = onLookup,
@@ -246,8 +271,6 @@ fun SignupScreen(
                                 ),
                             name = name,
                             onNameChange = { name = it },
-                            address = address,
-                            onAddressChange = { address = it },
                             role = role,
                             onRoleChange = { chosenRole = it },
                             centreName = centreName,
@@ -258,21 +281,32 @@ fun SignupScreen(
                         )
                     }
                     Bar(
+                        step = step,
                         phone = phone,
                         // **Not gated on the availability hint** [FR3.2,
                         // FR11.3]: the hint can be stale, and the server's
                         // answer to the submission is the one that stands.
                         enabled =
-                            canSend(state, role, name, phone, address, centreName) &&
-                                username.isNotBlank() && password.isNotEmpty() && confirm.isNotEmpty(),
+                            stepReady(
+                                step,
+                                canSend(state, role, name, phone, centreName),
+                                StepFields(role, name, phone, centreName, username, password, confirm),
+                            ),
                         offerLogin = prefilled == null && !alreadyRegistered,
+                        onContinue = {
+                            // A malformed number is named under the field,
+                            // and the step stays.
+                            identifierRejected = !canLeave(step, Identifier(kind, phone))
+                            if (!identifierRejected) step += 1
+                        },
                         onSubmit = {
                             role?.let {
                                 onSubmit(
                                     SignupForm(
                                         identifier = Identifier(kind, phone),
                                         selfName = name,
-                                        address = address,
+                                        // Asked after the code, and optional (v2).
+                                        address = PostalAddress(),
                                         role = it,
                                         password = password,
                                         confirm = confirm,
@@ -300,19 +334,63 @@ fun SignupScreen(
     }
 }
 
-/** The O1 `.top` band: the mark beside the title. */
+/**
+ * The step bar and its words, "Step 2 of 5 · Create account", over the
+ * step's question (v2).
+ *
+ * @param step The step shown, from 1
+ */
 @Composable
-private fun Header() {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+private fun Header(step: Int) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        BrandMark(size = 40.dp)
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (n in 1..SIGNUP_STEPS) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(4.dp)
+                        .background(
+                            if (n <= step) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            RoundedCornerShape(2.dp),
+                        ),
+                )
+            }
+        }
         Text(
-            text = stringResource(R.string.signup_title),
-            style = MaterialTheme.typography.headlineMedium,
+            text = stringResource(R.string.fam_auth_signup_step, step, SIGNUP_STEPS),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (step == STEP_ROLE) BrandMark(size = 40.dp)
+            Text(
+                text =
+                    stringResource(
+                        when (step) {
+                            STEP_ROLE -> R.string.fam_auth_signup_role_title
+                            STEP_DETAILS -> R.string.fam_auth_signup_details_title
+                            else -> R.string.fam_auth_signup_account_title
+                        },
+                    ),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+    }
+}
+
+/** The back arrow in the signed-out bar, from step 2 on. */
+@Composable
+private fun BackArrowButton(onBack: () -> Unit) {
+    IconButton(onClick = onBack) {
+        BackArrow(contentDescription = stringResource(R.string.action_back))
     }
 }
 
@@ -336,6 +414,8 @@ private fun Header() {
  */
 @Composable
 private fun Form(
+    step: Int,
+    identifierRejected: Boolean,
     state: SignupUiState,
     prefilled: SignupUiState.AlreadyAdded?,
     identifier: IdentifierInput,
@@ -343,8 +423,6 @@ private fun Form(
     username: UsernameInput,
     name: String,
     onNameChange: (String) -> Unit,
-    address: PostalAddress,
-    onAddressChange: (PostalAddress) -> Unit,
     role: SignupRole?,
     onRoleChange: (SignupRole) -> Unit,
     centreName: String,
@@ -357,14 +435,13 @@ private fun Form(
     // failure that is about no field is a banner above the form.
     val invalidKeys = (state as? SignupUiState.Invalid)?.fieldKeys.orEmpty()
     val failure = state as? SignupUiState.Failed
-    val phoneError = identifierErrorOf(identifier.kind, invalidKeys, failure)?.let { stringResource(it) }
-    val passwordError =
-        invalidKeys.firstOrNull { it in PASSWORD_KEYS }?.let { stringResource(MessageKeys.resolve(it)) }
+    val phoneError =
+        (identifierErrorOf(identifier.kind, invalidKeys, failure) ?: rejectedError(identifier.kind, identifierRejected))
+            ?.let { stringResource(it) }
     val nameError =
         invalidKeys.firstOrNull { it == SignupStateMapper.NAME_KEY }?.let { stringResource(MessageKeys.resolve(it)) }
     // A username refusal is shown under the Username field, not as a banner.
-    val generalFailure =
-        failure?.takeIf { phoneError == null && !alreadyRegistered && SignupStateMapper.usernameKeyOf(state) == null }
+    val generalFailure = generalFailureOf(state, failure, phoneError, alreadyRegistered)
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
@@ -377,7 +454,16 @@ private fun Form(
             onRetry = onRetry,
         )
 
-        RolePicker(role = role, locked = prefilled != null, onRoleChange = onRoleChange)
+        when (step) {
+            STEP_ROLE -> {
+                RoleStep(role = role, locked = prefilled != null, onRoleChange = onRoleChange)
+                return@Column
+            }
+            STEP_ACCOUNT -> {
+                AccountStep(state, username, passwords, invalidKeys)
+                return@Column
+            }
+        }
         if (role == SignupRole.COACHING) {
             ShikkhokTextField(
                 value = centreName,
@@ -459,26 +545,10 @@ private fun Form(
         // them then would take their place away.
         nameField()
         phoneField()
-
-        AddressFields(
-            address = address,
-            onChange = onAddressChange,
-            showMissing = SignupStateMapper.ADDRESS_KEY in invalidKeys,
-        )
-
-        // **The sign-in credentials together** (W1 step 1): the username
-        // directly above the two passwords.
-        UsernameBlock(state, username)
-
-        NewPasswordFields(
-            password = passwords.password,
-            onPasswordChange = passwords.onPasswordChange,
-            confirm = passwords.confirm,
-            onConfirmChange = passwords.onConfirmChange,
-            passwordLabel = stringResource(R.string.password_choose_label),
-            error = passwordError,
-            passwordTag = TAG_SIGNUP_PASSWORD,
-            confirmTag = TAG_SIGNUP_CONFIRM,
+        Text(
+            stringResource(R.string.fam_auth_signup_next),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -746,9 +816,11 @@ private fun RoleCard(
  */
 @Composable
 private fun Bar(
+    step: Int,
     phone: String,
     enabled: Boolean,
     offerLogin: Boolean,
+    onContinue: () -> Unit,
     onSubmit: () -> Unit,
     onGoToLogin: () -> Unit,
 ) {
@@ -758,7 +830,22 @@ private fun Bar(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            PrimaryButton(
+            if (step < STEP_ACCOUNT) {
+                if (step == STEP_ROLE && !enabled) {
+                    Text(
+                        stringResource(R.string.fam_auth_signup_role_why),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                PrimaryButton(
+                    text = stringResource(R.string.fam_auth_continue),
+                    onClick = onContinue,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth().testTag(TAG_SIGNUP_CONTINUE),
+                )
+            } else {
+                PrimaryButton(
                 // **`signup_submit` takes the number as an argument.**
                 // Fetched without one, Android renders the placeholder
                 // itself, so the button read "Send code to %1$s" on a
@@ -774,6 +861,7 @@ private fun Bar(
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth().testTag(TAG_SIGNUP_SUBMIT),
             )
+            }
             if (offerLogin) {
                 PromptLink(
                     prompt = stringResource(R.string.signup_have_account),
@@ -850,17 +938,208 @@ private fun canSend(
     role: SignupRole?,
     name: String,
     phone: String,
-    address: PostalAddress,
     centreName: String,
-): Boolean =
-    role != null && name.isNotBlank() && phone.isNotBlank() && address.isComplete &&
-        state != SignupUiState.Submitting &&
+): Boolean = detailsReady(role, name, phone, centreName) && state != SignupUiState.Submitting
+
+/**
+ * Whether step 2 has something in each field it asks for. Format is
+ * checked on Continue; the server decides the rest.
+ */
+private fun detailsReady(role: SignupRole?, name: String, phone: String, centreName: String): Boolean =
+    role != null && name.isNotBlank() && phone.isNotBlank() &&
         // A coaching account opens a centre, so it needs its name.
         (role != SignupRole.COACHING || centreName.isNotBlank())
 
-/** Keeps a half-typed address across recreation, as four strings. */
-private val PostalAddressSaver =
-    listSaver<PostalAddress, String>(
-        save = { listOf(it.house, it.road, it.city, it.postcode) },
-        restore = { PostalAddress(house = it[0], road = it[1], city = it[2], postcode = it[3]) },
+/**
+ * The step a refusal belongs to: the name and the number are step 2's,
+ * the username and passwords step 3's.
+ *
+ * @param state What the form shows
+ * @return The step, or null for a refusal about no field
+ */
+private fun stepOfProblem(state: SignupUiState): Int? {
+    val keys =
+        (state as? SignupUiState.Invalid)?.fieldKeys.orEmpty() +
+            listOfNotNull((state as? SignupUiState.Failed)?.messageKey)
+    return when {
+        keys.any { it in DETAILS_KEYS } -> STEP_DETAILS
+        keys.any { it in PASSWORD_KEYS || it in SignupStateMapper.USERNAME_MESSAGE_KEYS } -> STEP_ACCOUNT
+        else -> null
+    }
+}
+
+/** The refusals about step 2's fields. */
+private val DETAILS_KEYS: Set<String> =
+    setOf(SignupStateMapper.NAME_KEY) + PHONE_MESSAGE_KEYS + EMAIL_MESSAGE_KEYS +
+        setOf("signup.phone.invalid", "signup.email.invalid", "phone.invalid", "email.invalid")
+
+/** Step 1: who the account is for. */
+private const val STEP_ROLE: Int = 1
+
+/** Step 2: the name and the number or email. */
+private const val STEP_DETAILS: Int = 2
+
+/** Step 3: the username and the password. */
+private const val STEP_ACCOUNT: Int = 3
+
+/** Every sign-up step, the code and the optional address included. */
+private const val SIGNUP_STEPS: Int = 5
+
+/**
+ * What a step's buttons read: the fields the steps check, together.
+ *
+ * @property role The role chosen or locked, or null
+ * @property name The name typed
+ * @property phone The number or email typed
+ * @property centreName The centre's name, with Coaching only
+ * @property username The username typed
+ * @property password The password typed
+ * @property confirm Its second copy
+ */
+private data class StepFields(
+    val role: SignupRole?,
+    val name: String,
+    val phone: String,
+    val centreName: String,
+    val username: String,
+    val password: String,
+    val confirm: String,
+)
+
+/**
+ * Whether the docked button can be pressed on a step: a role on step 1,
+ * the details on step 2, everything with the passwords on step 3.
+ *
+ * @param step The step shown
+ * @param sendable Whether the form could be sent at all
+ * @param fields What was typed
+ * @return True when the button is enabled
+ */
+private fun stepReady(step: Int, sendable: Boolean, fields: StepFields): Boolean =
+    when (step) {
+        STEP_ROLE -> fields.role != null
+        STEP_DETAILS -> detailsReady(fields.role, fields.name, fields.phone, fields.centreName)
+        else ->
+            sendable && fields.username.isNotBlank() && fields.password.isNotEmpty() && fields.confirm.isNotEmpty()
+    }
+
+/**
+ * Whether Continue may leave a step: step 2 only with a well-formed
+ * number or email. Format only; the server decides the rest.
+ *
+ * @param step The step shown
+ * @param identifier What was typed, and which kind
+ * @return True when the next step may open
+ */
+private fun canLeave(step: Int, identifier: Identifier): Boolean =
+    step != STEP_DETAILS || identifierIsWellFormed(identifier)
+
+/**
+ * The back arrow in the signed-out bar, from step 2 on.
+ *
+ * @param step The step shown
+ * @param onBack Back one step
+ * @return The arrow, or null on step 1
+ */
+private fun backLeading(step: Int, onBack: () -> Unit): (@Composable () -> Unit)? =
+    if (step > STEP_ROLE) { { BackArrowButton(onBack) } } else null
+
+/**
+ * A refusal goes back to the step whose field it is about, so it shows
+ * under that field; system Back goes back one step.
+ *
+ * @param state What the form shows
+ * @param step The step shown
+ * @param onStep Moves to a step
+ */
+@Composable
+private fun StepEffects(state: SignupUiState, step: Int, onStep: (Int) -> Unit) {
+    LaunchedEffect(state) {
+        val alreadyRegistered = (state as? SignupUiState.Failed)?.messageKey == ALREADY_REGISTERED_KEY
+        (if (alreadyRegistered) STEP_DETAILS else stepOfProblem(state))?.let(onStep)
+    }
+    BackHandler(enabled = step > STEP_ROLE && state != SignupUiState.Submitting) { onStep(step - 1) }
+}
+
+/**
+ * The words for a number or email Continue refused, before any server.
+ *
+ * @param kind Phone or email
+ * @param rejected Whether Continue refused it
+ * @return The string resource, or null
+ */
+private fun rejectedError(kind: IdentifierKind, rejected: Boolean): Int? =
+    when {
+        !rejected -> null
+        kind == IdentifierKind.PHONE -> R.string.phone_invalid
+        else -> R.string.signup_email_invalid
+    }
+
+/**
+ * Step 1: who the account is for, with no default.
+ *
+ * @param role The role chosen or locked, or null
+ * @param locked Whether a teacher's seat fixed it
+ * @param onRoleChange Called when a role is chosen
+ */
+@Composable
+private fun RoleStep(role: SignupRole?, locked: Boolean, onRoleChange: (SignupRole) -> Unit) {
+    Text(
+        stringResource(R.string.fam_auth_signup_role_body),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    RolePicker(role = role, locked = locked, onRoleChange = onRoleChange)
+    Text(
+        stringResource(R.string.fam_auth_signup_role_added),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/**
+ * Step 3: **the sign-in credentials together** (W1 step 1), the username
+ * directly above the two passwords.
+ *
+ * @param state What the form shows, for a username refusal
+ * @param username The username, its hint, and its edits
+ * @param passwords The password and its second copy
+ * @param invalidKeys The form's format refusals
+ */
+@Composable
+private fun AccountStep(
+    state: SignupUiState,
+    username: UsernameInput,
+    passwords: PasswordInput,
+    invalidKeys: List<String>,
+) {
+    UsernameBlock(state, username)
+    NewPasswordFields(
+        password = passwords.password,
+        onPasswordChange = passwords.onPasswordChange,
+        confirm = passwords.confirm,
+        onConfirmChange = passwords.onConfirmChange,
+        passwordLabel = stringResource(R.string.password_choose_label),
+        error = invalidKeys.firstOrNull { it in PASSWORD_KEYS }?.let { stringResource(MessageKeys.resolve(it)) },
+        passwordTag = TAG_SIGNUP_PASSWORD,
+        confirmTag = TAG_SIGNUP_CONFIRM,
+    )
+}
+
+/**
+ * A failure about no field, shown as a banner above the form; one about
+ * the number or the username is shown under that field instead.
+ *
+ * @param state What the form shows
+ * @param failure The failure, or null
+ * @param phoneError The words under the number, or null
+ * @param alreadyRegistered Whether the number already has an account
+ * @return The failure to show as a banner, or null
+ */
+private fun generalFailureOf(
+    state: SignupUiState,
+    failure: SignupUiState.Failed?,
+    phoneError: String?,
+    alreadyRegistered: Boolean,
+): SignupUiState.Failed? =
+    failure?.takeIf { phoneError == null && !alreadyRegistered && SignupStateMapper.usernameKeyOf(state) == null }

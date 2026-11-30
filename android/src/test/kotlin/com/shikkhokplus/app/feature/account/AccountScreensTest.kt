@@ -180,7 +180,7 @@ class AccountScreensTest {
         var opened = 0
         compose.setContent { ShikkhokTheme { PasswordPrompt(onSetPassword = { opened++ }) } }
 
-        compose.onNodeWithText("Set a password so you can log in without a code.").assertIsDisplayed()
+        compose.onNodeWithText("Set a password so you can sign in without a code.").assertIsDisplayed()
         compose.onNodeWithTag(TAG_PASSWORD_PROMPT_ACTION).performClick()
 
         assertEquals(1, opened)

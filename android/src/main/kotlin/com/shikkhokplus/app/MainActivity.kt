@@ -59,6 +59,8 @@ import com.shikkhokplus.app.core.session.Lens
 import com.shikkhokplus.app.core.session.SessionViewModel
 import com.shikkhokplus.app.core.session.ui.LensPickerScreen
 import com.shikkhokplus.app.core.network.HttpProfileRepository
+import com.shikkhokplus.app.feature.auth.SignupAddressViewModel
+import com.shikkhokplus.app.feature.auth.ui.SignupAddressScreen
 import com.shikkhokplus.app.core.network.EncryptedTokenStore
 import com.shikkhokplus.app.core.network.HttpAuthRepository
 import com.shikkhokplus.app.core.network.HttpSignupRepository
@@ -454,6 +456,15 @@ private fun AppRoot(
     // [FR5.2, NFR3.12]: the gate, the picker and the graph are all chosen
     // from the session state by `rootRouteFor`. Signed out is the
     // lens-free graph, which starts at sign-in.
+    // **Sign-up step 5, the optional address** (v2): once, for a
+    // brand-new account, before anything else opens; never for a number
+    // that already had an account.
+    val addressDue by authModel.addressStepDue.collectAsState()
+    if (signedIn && addressDue) {
+        SignupAddressRoot(client, onDone = authModel::addressStepDone)
+        return
+    }
+
     val route = if (signedIn) rootRouteFor(sessionState) else RootRoute.Graph(lens = null, multiLens = false)
     if (route !is RootRoute.Graph) {
         OutsideGraphRoot(route, client, tokens, sessionModel, endSession)
@@ -579,6 +590,25 @@ private fun AppRoot(
  * @param sessionModel The session, for the picker's choice and the gate
  * @param endSession The app's one way to end a session by choice
  */
+/**
+ * Sign-up step 5 as the root composes it: the optional address, saved
+ * through the profile route, and then the home.
+ *
+ * @param client The authenticated HTTP client
+ * @param onDone Called once it is finished or skipped
+ */
+@Composable
+private fun SignupAddressRoot(client: io.ktor.client.HttpClient, onDone: () -> Unit) {
+    val model: SignupAddressViewModel =
+        viewModel(key = "signup-address") {
+            val profile = HttpProfileRepository(client)
+            SignupAddressViewModel { address -> profile.save(selfName = null, address = address) }
+        }
+    val state by model.state.collectAsState()
+    LaunchedEffect(state.done) { if (state.done) onDone() }
+    SignupAddressScreen(state = state, onEdit = model::edit, onFinish = model::finish, onSkip = model::skip)
+}
+
 @Composable
 private fun OutsideGraphRoot(
     route: RootRoute,
@@ -601,7 +631,8 @@ private fun OutsideGraphRoot(
         // [TC-11, D-2]. Not a back-stack entry: Back from the home
         // screen leaves the app rather than returning to a choice
         // already made.
-        is RootRoute.Picker -> LensPickerScreen(options = route.options, onChoose = sessionModel::choose)
+        is RootRoute.Picker ->
+            LensPickerScreen(options = route.options, onChoose = sessionModel::choose, onSignOut = endSession)
 
         is RootRoute.Graph -> Unit
     }

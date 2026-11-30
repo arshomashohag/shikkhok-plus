@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,6 +77,8 @@ enum class OtpFieldState {
  * @param modifier The layout modifier
  * @param enabled Whether typing is accepted; false while checking, so
  *   a seventh keystroke cannot race the request
+ * @param error Why the last code was refused, tied to the field so
+ *   TalkBack reads it with the field (v2); null when nothing is wrong
  */
 @Composable
 fun OtpField(
@@ -85,7 +88,12 @@ fun OtpField(
     state: OtpFieldState,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    error: String? = null,
 ) {
+    // The field's own name, in the app's language (v2, audit P6/P7): the
+    // real input is a 1dp field under painted boxes, and unnamed it read
+    // as an anonymous edit box.
+    val label = stringResource(R.string.fam_auth_code_field)
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
 
@@ -132,6 +140,10 @@ fun OtpField(
                 // six boxes at once. No SMS permission and no Play
                 // Services SDK: the app reads nothing [TC-5].
                 .autofill(AutofillHint.ONE_TIME_CODE, accept)
+                .semantics {
+                    contentDescription = label
+                    error?.let { error(it) }
+                }
                 .size(1.dp),
             decorationBox = { _ ->
                 // Drawn by the boxes below, not by the field itself.

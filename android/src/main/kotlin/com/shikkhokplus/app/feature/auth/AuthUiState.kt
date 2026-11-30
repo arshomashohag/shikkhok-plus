@@ -1,5 +1,7 @@
 package com.shikkhokplus.app.feature.auth
 
+import com.shikkhokplus.app.core.model.IdentifierKind
+
 /**
  * Everything the sign-in screen renders, decided here rather than in a
  * composable: the password sign-in, the code flow, choosing a password
@@ -117,6 +119,10 @@ sealed interface AuthUiState {
      *   key, or null when nothing was refused
      * @property retryable Read from the server's envelope; true only when
      *   sending the same form again could succeed
+     * @property existing Set when a sign-up's code reached a number or
+     *   address that already had an account (`existing_account`): the
+     *   form was discarded and the step says so calmly, naming which kind
+     *   it was. Null otherwise
      */
     data class ChoosePassword(
         val mfaRequired: Boolean = false,
@@ -124,6 +130,7 @@ sealed interface AuthUiState {
         val checking: Boolean = false,
         val messageKey: String? = null,
         val retryable: Boolean = false,
+        val existing: IdentifierKind? = null,
     ) : AuthUiState
 
     /**

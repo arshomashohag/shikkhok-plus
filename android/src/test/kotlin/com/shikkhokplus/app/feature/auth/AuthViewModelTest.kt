@@ -549,6 +549,64 @@ class AuthViewModelTest {
     }
 
     @Test
+    fun `a new sign-up signed in is offered the optional address step, once`() = runTest(dispatcher) {
+        val model = AuthViewModel(FakeRepository())
+        model.adoptPendingCode(phone, "correct horse", "nadia_k")
+        model.submitCode("123456")
+        advanceUntilIdle()
+
+        assertEquals(AuthUiState.SignedIn, model.state.value)
+        assertEquals(true, model.addressStepDue.value)
+        model.addressStepDone()
+        assertEquals(false, model.addressStepDue.value)
+    }
+
+    @Test
+    fun `a sign-up whose number already had an account says so and asks for its password`() =
+        runTest(dispatcher) {
+            // v2: verify says existing_account only after the code; the
+            // form was discarded, so its password is not set unasked.
+            val repository =
+                FakeRepository(
+                    verifyResult =
+                        AuthResult.Ok(
+                            VerifyResponse(
+                                passwordSetupToken = "setup",
+                                passwordSetupExpiresIn = 600,
+                                existingAccount = true,
+                            ),
+                        ),
+                )
+            val model = AuthViewModel(repository)
+            model.adoptPendingCode(Identifier.email("rafi@example.com"), "correct horse", "rafi")
+
+            model.submitCode("123456")
+            advanceUntilIdle()
+
+            assertEquals(AuthUiState.ChoosePassword(existing = IdentifierKind.EMAIL), model.state.value)
+            // The form's password is not set for an account it was not chosen for.
+            assertTrue(repository.setups.isEmpty())
+
+            model.choosePassword("another horse", "another horse")
+            advanceUntilIdle()
+            assertEquals(AuthUiState.SignedIn, model.state.value)
+            assertEquals(false, model.addressStepDue.value, "no address step for an account that existed")
+        }
+
+    @Test
+    fun `a code sign-in is never offered the address step`() = runTest(dispatcher) {
+        val model = AuthViewModel(FakeRepository())
+        model.adoptPendingCode(phone)
+        model.submitCode("123456")
+        advanceUntilIdle()
+        model.choosePassword("correct horse", "correct horse")
+        advanceUntilIdle()
+
+        assertEquals(AuthUiState.SignedIn, model.state.value)
+        assertEquals(false, model.addressStepDue.value)
+    }
+
+    @Test
     fun `a sign-up password the server refuses is dropped, and a new one is asked for`() = runTest(dispatcher) {
         val repository = FakeRepository(setupResult = refused("auth.password.too_common"))
         val model = AuthViewModel(repository)
