@@ -1,6 +1,9 @@
 package com.shikkhokplus.app.feature.profile
 
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
+import kotlin.test.assertTrue
+import androidx.compose.ui.test.onAllNodesWithText
 import com.shikkhokplus.app.core.model.PostalAddress
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -101,12 +104,30 @@ class EditProfileScreenTest {
     }
 
     @Test
-    fun `save waits for all four address parts, and a bad postcode says so`() {
-        // The address is required (decided 2026-11-05).
-        render(state = ProfileUiState.Editing(selfName = "Rahim", address = HOME.copy(postcode = "12")))
+    fun `a bad postcode stops the save and says so, never by a silently disabled Save`() {
+        // v2 replaced "Save waits for all four parts" (decided 2026-11-05):
+        // the address is optional, and Save says what to fix.
+        var saves = 0
+        render(
+            state = ProfileUiState.Editing(selfName = "Rahim", address = HOME.copy(postcode = "12")),
+            onSave = { _, _ -> saves++ },
+        )
 
-        compose.onNodeWithTag(TAG_PROFILE_SAVE).performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("Postcodes have 4 digits").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(TAG_PROFILE_SAVE).performScrollTo().assertIsEnabled().performClick()
+        val said = compose.onAllNodesWithText("Postcodes have 4 digits", substring = true).fetchSemanticsNodes()
+        assertTrue(said.isNotEmpty())
+        assertEquals(0, saves)
+    }
+
+    @Test
+    fun `an emptied address part is saved as empty, so it is removed`() {
+        var saved: PostalAddress? = null
+        render(onSave = { _, address -> saved = address })
+
+        compose.onNodeWithTag(TAG_ADDRESS_CITY).performScrollTo().performTextClearance()
+        compose.onNodeWithTag(TAG_PROFILE_SAVE).performScrollTo().performClick()
+
+        assertEquals(HOME.copy(city = ""), saved)
     }
 
     @Test

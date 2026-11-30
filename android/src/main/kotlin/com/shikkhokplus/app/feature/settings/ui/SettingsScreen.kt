@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.designsystem.MenuRow
 import com.shikkhokplus.app.core.designsystem.LocalTouchScale
 import com.shikkhokplus.app.core.designsystem.MenuCard
 import com.shikkhokplus.app.core.designsystem.MenuDivider
@@ -67,6 +68,7 @@ const val TAG_SETTINGS_LANGUAGE: String = "settings_language_"
  * @param language The language in effect, or null to draw no language
  *   choice
  * @param onLanguage Called with the language chosen
+ * @param security The "Sign-in & security" rows, or null to draw none
  */
 @Composable
 fun SettingsScreen(
@@ -78,6 +80,7 @@ fun SettingsScreen(
     onCallForHelp: (String) -> Unit = {},
     language: LanguageChoice? = null,
     onLanguage: (LanguageChoice) -> Unit = {},
+    security: SettingsSecurity? = null,
 ) {
     ScreenScaffold(title = stringResource(R.string.settings_title), onBack = onBack, modifier = modifier) {
         // First, because someone who cannot read the rest needs it most.
@@ -89,6 +92,27 @@ fun SettingsScreen(
                     label = { stringResource(languageLabel(it)) },
                     tag = { TAG_SETTINGS_LANGUAGE + it.name },
                     onSelect = { if (it != current) onLanguage(it) },
+                )
+            }
+        }
+        // **Sign-in & security** (v2): how this account signs in, in one
+        // place, as on the web's Settings.
+        security?.let { rows ->
+            Section(stringResource(R.string.fam_settings_security)) {
+                MenuRow(
+                    title = stringResource(R.string.more_contacts),
+                    onClick = rows.onContacts,
+                    modifier = Modifier.testTag(TAG_SETTINGS_CONTACTS),
+                )
+                MenuRow(
+                    title = stringResource(R.string.more_username),
+                    onClick = rows.onUsername,
+                    modifier = Modifier.testTag(TAG_SETTINGS_USERNAME),
+                )
+                MenuRow(
+                    title = stringResource(R.string.more_two_step),
+                    onClick = rows.onTwoStep,
+                    modifier = Modifier.testTag(TAG_SETTINGS_TWO_STEP),
                 )
             }
         }
@@ -242,3 +266,25 @@ private fun textLabel(choice: TextSizeChoice): Int =
         TextSizeChoice.LARGE -> R.string.settings_text_large
         TextSizeChoice.LARGEST -> R.string.settings_text_largest
     }
+
+/**
+ * Settings' "Sign-in & security" rows.
+ *
+ * @property onContacts Opens Phone and email
+ * @property onUsername Opens the username
+ * @property onTwoStep Opens two-step verification
+ */
+data class SettingsSecurity(
+    val onContacts: () -> Unit,
+    val onUsername: () -> Unit,
+    val onTwoStep: () -> Unit,
+)
+
+/** Settings' Phone and email row. Not user-visible text. */
+const val TAG_SETTINGS_CONTACTS: String = "settings_contacts"
+
+/** Settings' Username row. Not user-visible text. */
+const val TAG_SETTINGS_USERNAME: String = "settings_username"
+
+/** Settings' Two-step row. Not user-visible text. */
+const val TAG_SETTINGS_TWO_STEP: String = "settings_two_step"
