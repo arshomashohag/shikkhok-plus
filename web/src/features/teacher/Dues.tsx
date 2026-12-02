@@ -33,13 +33,15 @@ import {
   Avatar,
   ErrorCard,
   FeeChip,
+  ListRow,
+  ListSection,
   Loading,
   Sheet,
   Snackbar,
   StaleBanner,
   TopBar,
 } from '../../ui/components'
-import { BellIcon, ChevronIcon } from '../../ui/icons'
+import { BellIcon } from '../../ui/icons'
 import { BUCKET_ORDER, duesChip, mapDues, type DuesBucket, type DuesRow } from './mappers'
 import { paths, seatState } from './paths'
 import { sendReminders } from './students/api'
@@ -448,58 +450,52 @@ function RemindSheet({
   )
 }
 
-/** A phone's group: its heading with the server's figures, then a link per seat. */
+/** A phone's group: its heading with the server's figures, then a row per seat. */
 function DuesGroup({ group }: { group: Group }) {
   const { t } = useT()
-  const id = useId()
   return (
-    <section className="section" aria-labelledby={id}>
-      <div className="section-head">
-        <h2 id={id}>{t(BUCKET_LABEL[group.bucket])}</h2>
-        {group.total ? (
+    <ListSection
+      title={t(BUCKET_LABEL[group.bucket])}
+      // The server's count and total for everyone in the group, whatever
+      // the filter, so no count pill: it would sit over fewer rows.
+      action={
+        group.total ? (
           <span className="meta">
             {t('web_dues_group_total', t('dues_students', group.count), group.total.format())}
           </span>
-        ) : null}
-      </div>
-      <ul className="card flush list">
-        {group.rows.map((r) => (
-          <DuesRowItem key={r.enrollmentId} row={r} />
-        ))}
-      </ul>
-    </section>
+        ) : null
+      }
+    >
+      {group.rows.map((r) => (
+        <DuesRowItem key={r.enrollmentId} row={r} />
+      ))}
+    </ListSection>
   )
 }
 
-function remindedLine(row: DuesRow, t: ReturnType<typeof useT>['t']): string | null {
-  if (row.lastRemindedAt) return t('dues_reminded', ago(row.lastRemindedAt, new Date(), t))
-  return row.bucket !== 'not_late' ? t('dues_never_reminded') : null
-}
-
+/**
+ * One seat on a phone: who, in which batch; the amount and how late. One
+ * meta line, the batch, which tells two rows for one student apart; the
+ * months and the last reminder are on the seat, a tap away (declutter).
+ * "Never reminded" on a late row stays, as its exception line.
+ */
 function DuesRowItem({ row }: { row: DuesRow }) {
-  const { t, lang } = useT()
-  const reminded = remindedLine(row, t)
+  const { t } = useT()
   return (
-    <li>
-      <Link
-        className="row"
-        to={paths.seatFees(row.enrollmentId)}
-        state={seatState(row.displayName, row.batchName)}
-      >
-        <Avatar letter={initial(row.displayName)} />
-        <div className="grow">
-          <div className="title">{row.displayName}</div>
-          <div className="meta">
-            {[row.batchName, monthRange(row, lang), reminded].filter(Boolean).join(' · ')}
-          </div>
-        </div>
-        <div className="end">
+    <ListRow
+      to={paths.seatFees(row.enrollmentId)}
+      state={seatState(row.displayName, row.batchName)}
+      leading={<Avatar letter={initial(row.displayName)} />}
+      primary={row.displayName}
+      meta={row.batchName}
+      flag={!row.lastRemindedAt && row.bucket !== 'not_late' ? t('dues_never_reminded') : null}
+      trailing={
+        <>
           <span className="amount">{row.outstanding.format()}</span>
           <FeeChip chip={duesChip(row)} />
-        </div>
-        <ChevronIcon size={20} />
-      </Link>
-    </li>
+        </>
+      }
+    />
   )
 }
 

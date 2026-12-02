@@ -27,6 +27,7 @@ import {
   EmptyState,
   ErrorCard,
   FeeChip,
+  ListRow,
   Loading,
   Sheet,
   Snackbar,
@@ -262,37 +263,21 @@ export function StudentsTab({ batchId, batch }: BatchTabProps) {
                 .join(' · ')
               const canInactive = !seat.declined && seat.inactiveFrom === null
               const hasActions = seat.declined || canInactive || seat.isRemovable
-              const content = (
-                <>
-                  <span className="grow">
-                    <span className="title" style={{ display: 'block' }}>
-                      {label(seat)}
-                    </span>
-                    <span className={seat.declined ? 'meta danger' : 'meta'}>{line}</span>
-                  </span>
-                  {seat.declined ? (
-                    <span className="chip chip-due">{t('batch_declined')}</span>
-                  ) : seat.chip && !feesError ? (
-                    <FeeChip chip={seat.chip} />
-                  ) : null}
-                </>
-              )
               return (
-                <li key={seat.enrollmentId} className="seat">
-                  <div className="seat-line">
-                    {seat.declined ? (
-                      <div className="row seat-main">{content}</div>
-                    ) : (
-                      // The whole row opens the seat: fee history, record a payment.
-                      <Link
-                        className="row seat-main"
-                        to={paths.seatFees(seat.enrollmentId)}
-                        state={seatState(seat.displayName, batch?.name)}
-                      >
-                        {content}
-                      </Link>
-                    )}
-                    {actionable && hasActions ? (
+                <ListRow
+                  key={seat.enrollmentId}
+                  // A declined seat is not a link: its number is what the
+                  // teacher must fix, and its exception line says so.
+                  to={seat.declined ? undefined : paths.seatFees(seat.enrollmentId)}
+                  state={seatState(seat.displayName, batch?.name)}
+                  primary={label(seat)}
+                  meta={seat.declined ? null : line}
+                  flag={seat.declined ? line : null}
+                  trailing={
+                    seat.chip && !feesError && !seat.declined ? <FeeChip chip={seat.chip} /> : null
+                  }
+                  end={
+                    actionable && hasActions ? (
                       <button
                         type="button"
                         className="icon-btn seat-more"
@@ -305,8 +290,9 @@ export function StudentsTab({ batchId, batch }: BatchTabProps) {
                       >
                         <MoreIcon size={22} />
                       </button>
-                    ) : null}
-                  </div>
+                    ) : null
+                  }
+                >
                   {seat.declined ? (
                     <p className="meta seat-help">{t('batch_declined_help')}</p>
                   ) : null}
@@ -332,7 +318,7 @@ export function StudentsTab({ batchId, batch }: BatchTabProps) {
                       ) : null}
                     </div>
                   ) : null}
-                </li>
+                </ListRow>
               )
             })}
           </ul>

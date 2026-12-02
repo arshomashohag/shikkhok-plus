@@ -98,23 +98,25 @@ export function mapSeats(
 export type Phrase = [key: string, ...args: (string | number)[]]
 
 /**
- * The line under a student's name, as `StudentsTab.kt`'s `subline`:
- * a custom fee, the guardian (or that there is none, or that they
- * declined), and whether the student has answered.
+ * The one line under a student's name (declutter), as `StudentsTab.kt`'s
+ * `metaOf`: the thing the teacher may have to act on, else how to reach
+ * the family. In order: the number declined the seat; the student has
+ * left the batch; the student has not answered; the guardian declined;
+ * there is no guardian; otherwise the guardian's contact. A custom fee is
+ * on the seat, a tap away.
+ *
+ * Returned as a one-phrase list so a caller joins it as before.
  *
  * @param formatPhone Renders a phone number; injected so this stays pure
  */
 export function seatLine(seat: Seat, formatPhone: (raw: string) => string): Phrase[] {
   if (seat.declined) return [['batch_declined_by_number']]
-  const parts: Phrase[] = []
-  if (seat.customFee) parts.push(['batch_custom_fee', seat.customFee.format()])
+  if (seat.status === 'inactive') return [['roster_status_inactive']]
+  if (seat.studentState === 'pending') return [['batch_not_answered']]
   const guardian = guardianContact(seat, formatPhone)
-  if (guardian === null) parts.push(['batch_no_guardian'])
-  else if (seat.guardianState === 'declined') parts.push(['batch_guardian_declined'])
-  else parts.push(['batch_guardian', guardian])
-  if (seat.studentState === 'pending') parts.push(['batch_not_answered'])
-  if (seat.status === 'inactive') parts.push(['roster_status_inactive'])
-  return parts
+  if (guardian === null) return [['batch_no_guardian']]
+  if (seat.guardianState === 'declined') return [['batch_guardian_declined']]
+  return [['batch_guardian', guardian]]
 }
 
 /**

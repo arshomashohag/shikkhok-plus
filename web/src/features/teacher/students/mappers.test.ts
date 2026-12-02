@@ -116,18 +116,14 @@ describe('mapSeats', () => {
   })
 })
 
-describe('seatLine — StudentsTab.kt subline', () => {
+describe('seatLine — StudentsTab.kt metaOf, one fact', () => {
   const [base] = mapSeats([row()], null)
   it('names the guardian', () => {
     expect(seatLine(base!, phone)).toEqual([['batch_guardian', 'P(+8801911000003)']])
   })
-  it('leads with a custom fee and says who has not answered', () => {
+  it('puts a student who has not answered first, and leaves a custom fee to the seat', () => {
     const [seat] = mapSeats([row({ fee_amount: '1000.00', student_state: 'pending' })], null)
-    expect(seatLine(seat!, phone)).toEqual([
-      ['batch_custom_fee', '৳1,000'],
-      ['batch_guardian', 'P(+8801911000003)'],
-      ['batch_not_answered'],
-    ])
+    expect(seatLine(seat!, phone)).toEqual([['batch_not_answered']])
   })
   it('says when there is no guardian, or the guardian declined', () => {
     const [none] = mapSeats([row({ guardian_phone: null, guardian_state: 'absent' })], null)
@@ -139,7 +135,7 @@ describe('seatLine — StudentsTab.kt subline', () => {
   })
   it('marks an inactive seat', () => {
     const [seat] = mapSeats([row({ status: 'inactive' })], null)
-    expect(seatLine(seat!, phone).at(-1)).toEqual(['roster_status_inactive'])
+    expect(seatLine(seat!, phone)).toEqual([['roster_status_inactive']])
   })
 })
 

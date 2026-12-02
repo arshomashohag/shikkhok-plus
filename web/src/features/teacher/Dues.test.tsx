@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { json, renderScreen } from '../../test/render'
-import { Dues } from './Dues'
+import { Dues, monthRange } from './Dues'
 import { readSeatNames } from './paths'
 
 const fetchMock = vi.fn()
@@ -88,15 +88,15 @@ function show() {
   )
 }
 
-it('opens the seat from every row, with the months owed and their year', async () => {
+it('opens the seat from every row, each row naming its batch in one meta line', async () => {
   wideWindow(false)
   fetchMock.mockResolvedValue(json(200, dues))
   show()
   const farhan = await screen.findByRole('link', { name: /Farhan/ })
   expect(farhan).toHaveAttribute('href', '/seats/e1/fees')
-  expect(farhan).toHaveTextContent(/Sept?–Nov 2026/)
-  // Across a year boundary both years are named.
-  expect(screen.getByRole('link', { name: /Nafisa/ })).toHaveTextContent('Dec 2025–Jan 2026')
+  expect(farhan).toHaveTextContent('Math B')
+  // The months owed are on the seat and in the wide table, not the phone row (declutter).
+  expect(farhan).not.toHaveTextContent(/Nov 2026/)
   expect(screen.getByRole('link', { name: /Imran/ })).toHaveAttribute('href', '/seats/e3/fees')
   await userEvent.click(farhan)
   expect(await screen.findByText('seat of Farhan · Math B')).toBeInTheDocument()
@@ -159,4 +159,13 @@ it('points to this month when nobody owes', async () => {
     'href',
     '/collections',
   )
+})
+
+it('names the months owed with their year, across a year boundary too', () => {
+  const row = (oldestPeriod: string | null, latestPeriod: string | null) =>
+    ({ oldestPeriod, latestPeriod }) as Parameters<typeof monthRange>[0]
+  expect(monthRange(row('2026-09', '2026-11'), 'en')).toMatch(/^Sept?–Nov 2026$/)
+  expect(monthRange(row('2025-12', '2026-01'), 'en')).toBe('Dec 2025–Jan 2026')
+  expect(monthRange(row('2026-11', '2026-11'), 'en')).toBe('Nov 2026')
+  expect(monthRange(row(null, null), 'en')).toBeNull()
 })

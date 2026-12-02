@@ -126,6 +126,9 @@ export function ListRow({
   trailing,
   to,
   state,
+  end,
+  className,
+  children,
 }: {
   /** What the row is: a name, a batch, a class. */
   primary: ReactNode
@@ -141,6 +144,15 @@ export function ListRow({
   to?: To
   /** Router state for the link. */
   state?: unknown
+  /**
+   * A control beside the row and outside its link, such as a "More"
+   * button: a button inside a link is neither valid nor reachable.
+   */
+  end?: ReactNode
+  /** Classes on the `<li>`, for a screen's own styles. */
+  className?: string
+  /** What shows under the row: help for an exception, the row's actions. */
+  children?: ReactNode
 }) {
   const body = (
     <>
@@ -153,15 +165,25 @@ export function ListRow({
       {trailing ? <div className="end">{trailing}</div> : null}
     </>
   )
+  const row =
+    to !== undefined ? (
+      <Link className="row" to={to} state={state}>
+        {body}
+      </Link>
+    ) : (
+      <div className="row">{body}</div>
+    )
   return (
-    <li>
-      {to !== undefined ? (
-        <Link className="row" to={to} state={state}>
-          {body}
-        </Link>
+    <li className={className}>
+      {end ? (
+        <div className="list-row-line">
+          {row}
+          {end}
+        </div>
       ) : (
-        <div className="row">{body}</div>
+        row
       )}
+      {children}
     </li>
   )
 }
