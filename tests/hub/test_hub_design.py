@@ -88,6 +88,44 @@ def test_tokens_match_the_shipped_v2_values(
     }
 
 
+#: The type scale's five steps, as tokens.css and Android's Type.kt.
+_TYPE_STEPS: Final = {
+    "--fs-meta": "0.8125rem",
+    "--fs-body": "1rem",
+    "--fs-section": "1.25rem",
+    "--fs-title": "1.625rem",
+    "--fs-money": "2rem",
+}
+
+#: The wordmark is a logo lockup, sized as a logo is, not text on the scale.
+_WORDMARK: Final = (".brand",)
+
+
+def test_every_font_size_is_a_step_of_the_type_scale() -> None:
+    """The hub uses the app's five sizes and no others.
+
+    It had grown eleven, several a point apart. A new rule cannot add a
+    sixth by writing ``font-size: 0.875rem``: the web client and Android
+    refuse the same.
+    """
+    css = _hub_css()
+    root = _block(css, ":root")
+    assert {name: root[name] for name in _TYPE_STEPS} == _TYPE_STEPS
+    plain = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    off = []
+    for rule in re.finditer(r"([^{}]+)\{([^{}]*)\}", plain):
+        selector = " ".join(rule.group(1).split())
+        for size in re.finditer(r"font-size:\s*([^;}]+)", rule.group(2)):
+            value = size.group(1).strip()
+            on_scale = re.fullmatch(
+                r"var\(--fs-(meta|body|section|title|money)\)", value
+            )
+            if on_scale or value == "inherit" or selector in _WORDMARK:
+                continue
+            off.append(f"{selector} {{ font-size: {value} }}")
+    assert off == []
+
+
 def _luminance(colour: str) -> float:
     """Compute a colour's WCAG 2.x relative luminance.
 

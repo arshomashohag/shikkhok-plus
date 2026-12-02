@@ -17,7 +17,7 @@
   border-radius: var(--r-pill);
   background: var(--overdue-fill);
   color: var(--on-overdue-fill);
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
   line-height: 18px;
   text-align: center;
@@ -86,7 +86,7 @@
 
 .fees-headline h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--fs-section);
 }
 .fees-seats {
   display: grid;
@@ -108,7 +108,7 @@
 }
 .fees-child-head h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--fs-section);
   overflow-wrap: anywhere;
 }
 .fees-seat {
@@ -135,7 +135,7 @@
 }
 .fees-seat-title {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--fs-body);
   overflow-wrap: anywhere;
 }
 .fees-seat-head .meta {

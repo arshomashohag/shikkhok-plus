@@ -36,7 +36,7 @@
 }
 .fb-month-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -48,7 +48,7 @@
   flex-direction: column;
   width: 64px;
   flex-shrink: 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
 }
 .fb-topic {
   display: block;
@@ -66,12 +66,12 @@
 
 .fb-heading {
   margin: 0 0 var(--s1);
-  font-size: 1.25rem;
+  font-size: var(--fs-section);
   overflow-wrap: anywhere;
 }
 .fb-subheading {
   margin: var(--s4) 0 var(--s1);
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
   color: var(--on-surface-variant);
 }
@@ -79,13 +79,13 @@
   margin: var(--s2) 0 0;
 }
 .fb-mark strong {
-  font-size: 2rem;
+  font-size: var(--fs-money);
 }
 
 .fb-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: var(--fs-body);
 }
 .fb-table th,
 .fb-table td {
@@ -96,7 +96,7 @@
 }
 .fb-table thead th {
   border-top: 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--on-surface-variant);
 }
@@ -116,7 +116,7 @@
 
 .fb-section-title {
   margin: var(--s6) 0 var(--s2);
-  font-size: 1.125rem;
+  font-size: var(--fs-section);
 }
 .progress-chart,
 .progress-attendance {

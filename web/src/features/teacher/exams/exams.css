@@ -37,7 +37,7 @@
 .exam-row-cta {
   color: var(--primary);
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
 }
 .exam-cancelled-chip {
   color: var(--on-surface-variant);
@@ -105,12 +105,12 @@
   background: var(--surface);
   color: var(--on-surface);
   text-align: center;
-  font-size: 1.25rem;
+  font-size: var(--fs-section);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .mark-input::placeholder {
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--on-surface-variant);
 }
@@ -127,14 +127,14 @@
 .mark-value {
   min-width: 64px;
   text-align: center;
-  font-size: 1.125rem;
+  font-size: var(--fs-section);
   font-variant-numeric: tabular-nums;
 }
 .mark-value .meta {
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
 }
 .mark-out-of {
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   color: var(--on-surface-variant);
 }
 .mark-actions {
@@ -151,7 +151,7 @@
   background: var(--surface);
   color: var(--on-surface);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
 .mark-absent[aria-pressed='true'] {
@@ -195,7 +195,7 @@
 }
 .mark-status {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
 }
 .mark-status-ok {
   color: var(--on-paid-container);

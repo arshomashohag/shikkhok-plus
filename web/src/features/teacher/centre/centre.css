@@ -19,13 +19,13 @@
 }
 .centre-month h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--fs-section);
   text-align: center;
 }
 .centre-month .icon-btn {
   min-width: var(--touch);
   min-height: var(--touch);
-  font-size: 1.5rem;
+  font-size: var(--fs-title);
 }
 .centre-week-label {
   text-align: center;
@@ -36,7 +36,7 @@
 }
 .centre-empty .title {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--fs-section);
 }
 .centre-lines {
   display: grid;
@@ -91,7 +91,7 @@
   align-items: center;
   gap: var(--s2);
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--fs-section);
 }
 .centre-step {
   display: inline-grid;
@@ -101,7 +101,7 @@
   border-radius: 50%;
   background: var(--primary-container);
   color: var(--on-primary-container);
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
 }
 .centre-fieldset {
   border: 0;
@@ -128,7 +128,7 @@
 /* Open a coaching centre: what changes, before anything is created. */
 .centre-open-changes h3 {
   margin: var(--s4) 0 0;
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .centre-open-list {
   display: grid;
@@ -222,7 +222,7 @@
   border-radius: var(--r-field);
   background: var(--surface);
   text-align: left;
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
 .centre-class.compact:disabled {
@@ -230,7 +230,7 @@
 }
 .centre-attention .title {
   margin: 0 0 var(--s2);
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .centre-attention .row {
   min-height: var(--touch);

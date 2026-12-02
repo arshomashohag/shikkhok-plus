@@ -32,7 +32,7 @@
 }
 .calendar-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 .calendar-grid {
@@ -47,7 +47,7 @@
 }
 .calendar-weekday {
   text-align: center;
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--on-surface-variant);
 }
@@ -106,7 +106,7 @@ button.calendar-day {
   margin: var(--s3) 0 0;
   padding: 0;
   list-style: none;
-  font-size: 0.8125rem;
+  font-size: var(--fs-meta);
   color: var(--on-surface-variant);
 }
 .calendar-legend li {
@@ -175,7 +175,7 @@ button.calendar-day {
   padding: 0 var(--s3) 0 var(--s2);
   border: 1px solid var(--outline);
   border-radius: var(--r-pill);
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -277,7 +277,7 @@ button.calendar-day {
 .att-avatar {
   width: 32px;
   height: 32px;
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
 }
 .att {
   flex: none;
@@ -382,7 +382,7 @@ button.calendar-day {
   border-top: 1px solid var(--outline-variant);
   background: transparent;
   color: var(--on-surface);
-  font-size: 1rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   text-align: left;
   cursor: pointer;

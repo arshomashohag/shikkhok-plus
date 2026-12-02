@@ -29,12 +29,12 @@
 }
 .hub-status-head .title {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--fs-section);
 }
 .hub-url {
   margin: var(--s2) 0;
   overflow-wrap: anywhere;
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
 }
 .hub-publish {
   display: grid;
@@ -70,7 +70,7 @@
 }
 .hub-section h2 {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--fs-section);
   scroll-margin-top: var(--s6);
 }
 .hub-section {
@@ -88,7 +88,7 @@
 /* The publish sheet's parts: who is named, photos, public, never shown. */
 .hub-publish-part h3 {
   margin: var(--s4) 0 var(--s1);
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .hub-publish-part ul {
   margin: var(--s1) 0 0;

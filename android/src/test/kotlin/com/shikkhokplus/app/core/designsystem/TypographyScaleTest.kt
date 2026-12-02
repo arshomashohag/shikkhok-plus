@@ -39,18 +39,17 @@ class TypographyScaleTest {
         const val MIN_RATIO: Float = 1.6f
 
         /** The caption floor, in sp. */
-        const val FLOOR_SP: Float = 12f
+        const val FLOOR_SP: Float = 13f
     }
 
     /**
-     * The design's seven sizes with their Bangla-safe line heights, in sp:
-     * display 32, heading 1 24, heading 2 20, heading 3 16, body 15,
-     * small 13 and caption 12. Written out here rather than read from
+     * The scale's five sizes with their Bangla-safe line heights, in sp:
+     * money 32, title 26, section 20, body 16 and meta 13. Written out here rather than read from
      * [TypeSteps], so the test is a second statement of the table and not
      * the table checking itself.
      */
     private val designSteps =
-        mapOf(32f to 52f, 24f to 40f, 20f to 32f, 16f to 26f, 15f to 24f, 13f to 21f, 12f to 20f)
+        mapOf(32f to 52f, 26f to 42f, 20f to 32f, 16f to 26f, 13f to 21f)
 
     @Test
     fun `the scale's own table is the design's`() {
@@ -87,7 +86,7 @@ class TypographyScaleTest {
     }
 
     @Test
-    fun `every style is one of the design's seven steps`() {
+    fun `every style is one of the scale's five steps`() {
         // Not merely above the floor: ON the scale. A 14sp slot would
         // pass both tests above and still be a size the design never
         // drew or checked against Bangla.

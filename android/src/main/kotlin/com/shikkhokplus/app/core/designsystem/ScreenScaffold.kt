@@ -29,6 +29,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -287,17 +288,36 @@ private fun ShikkhokTopBar(
     actions: @Composable RowScope.() -> Unit,
     containerColor: Color = MaterialTheme.colorScheme.background,
 ) {
+    // **The title step on a top-level screen, the section step on a
+    // pushed one** (declutter type scale). A tab's title names the place
+    // and leads the screen; a pushed screen's title is usually a batch or
+    // a student's name, which at the title step wraps and crowds the bar.
+    val titleStyle =
+        if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge
+    val subtitleStyle = MaterialTheme.typography.bodySmall
+    // **The bar grows with its text.** M3's 64dp holds a 20sp title, not a
+    // 26sp one with a subtitle under it, and certainly not at the largest
+    // text size. Line heights are in sp, so this follows the phone's font
+    // scale and Settings' text size alike, and never shrinks below M3's.
+    val barHeight =
+        with(LocalDensity.current) {
+            val lines =
+                (if (title.isNotBlank()) titleStyle.lineHeight.toDp() else 0.dp) +
+                    (if (subtitle != null) subtitleStyle.lineHeight.toDp() else 0.dp)
+            maxOf(TopAppBarDefaults.TopAppBarExpandedHeight, lines + BAR_TEXT_PADDING)
+        }
     TopAppBar(
+        expandedHeight = barHeight,
         title = {
             Column {
                 // No title on a screen whose pinned header names it (G1).
                 if (title.isNotBlank()) {
-                    Text(text = title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
+                    Text(text = title, style = titleStyle, modifier = Modifier.asHeading())
                 }
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = subtitleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -478,3 +498,6 @@ internal fun BackArrow(contentDescription: String) {
         tint = MaterialTheme.colorScheme.onSurface,
     )
 }
+
+/** Space above and below the bar's title block. */
+private val BAR_TEXT_PADDING = 12.dp

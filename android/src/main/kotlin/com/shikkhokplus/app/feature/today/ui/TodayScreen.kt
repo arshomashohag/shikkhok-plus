@@ -804,10 +804,10 @@ private const val NEXT_TINT = 0.45f
  */
 @Composable
 private fun Section(text: String) {
+    // The section step, in ink: a heading, not a grey label (declutter).
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(top = 4.dp).asHeading(),
     )
 }
