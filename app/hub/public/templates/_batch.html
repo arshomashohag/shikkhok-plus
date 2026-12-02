@@ -17,7 +17,7 @@
 <p class="line">{{ icon("grad", 16) }}<span>{{ labels("hub_level_", batch.class_levels) }}{% if batch.class_levels and batch.subjects %} · {% endif %}{{ batch.subjects | join(", ") }}</span></p>
 {% endif %}
 {% if batch.schedule %}
-<p class="line">{{ icon("clock", 16) }}<span>{% for slot in batch.schedule %}{{ weekday(slot.weekday) }} {{ slot.start }}–{{ slot.end }}{% if not loop.last %}, {% endif %}{% endfor %}</span></p>
+<p class="line">{{ icon("clock", 16) }}<span>{% for slot in batch.schedule %}{{ weekday(slot.weekday) }} {{ clock(slot.start) }}–{{ clock(slot.end) }}{% if not loop.last %}, {% endif %}{% endfor %}</span></p>
 {% endif %}
 {% if batch.mode and not compact | default(false) %}
 <p class="line">{{ icon("building", 16) }}<span>{{ label("hub_mode_", batch.mode) }}</span></p>

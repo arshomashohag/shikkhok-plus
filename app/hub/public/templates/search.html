@@ -74,8 +74,10 @@
 {%- endif -%}
 {% if view.query %} <span class="results-for">{{ m("results_for", query=view.query) }}</span>{% endif %}</h1>
 <nav class="seg" aria-label="{{ m('search_show') }}">
-<a href="{{ show_href['batches'] }}"{% if view.show == "batches" %} aria-current="page"{% endif %}>{{ m("search_show_batches") }}</a>
+{#- Teachers first, as the search form on the landing page orders them
+    (and as it defaults): swapped here, the two read as different controls. -#}
 <a href="{{ show_href['teachers'] }}"{% if view.show == "teachers" %} aria-current="page"{% endif %}>{{ m("search_show_teachers") }}</a>
+<a href="{{ show_href['batches'] }}"{% if view.show == "batches" %} aria-current="page"{% endif %}>{{ m("search_show_batches") }}</a>
 </nav>
 </div>
 {% if chips %}
