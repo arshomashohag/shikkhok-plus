@@ -144,7 +144,7 @@ class StudentsTabTest {
 
         compose.onNodeWithText("01711-234567", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Rahim", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText("Declined", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Declined by this number", useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -182,7 +182,8 @@ class StudentsTabTest {
     fun `a student who has not answered is named as such`() {
         render(RosterUiState.Loaded("Physics A", listOf(row("Rahim", studentState = LinkState.PENDING)), null))
 
-        compose.onNodeWithText("No guardian added · Not answered yet", useUnmergedTree = true).assertExists()
+        // One meta line: what the teacher may act on comes first (declutter).
+        compose.onNodeWithText("Not answered yet", useUnmergedTree = true).assertExists()
     }
 
     @Test

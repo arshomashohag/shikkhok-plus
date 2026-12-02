@@ -9,6 +9,15 @@ import com.shikkhokplus.app.core.designsystem.GuardianScale
 import com.shikkhokplus.app.core.model.ClaimOutcome
 import com.shikkhokplus.app.core.model.HistoryLine
 import com.shikkhokplus.app.core.model.Money
+import com.shikkhokplus.app.feature.roster.RosterUiState
+import com.shikkhokplus.app.feature.roster.RosterRow
+import com.shikkhokplus.app.core.model.LinkState
+import com.shikkhokplus.app.feature.roster.AcceptedCount
+import com.shikkhokplus.app.feature.batchdetail.ui.StudentsTab
+import com.shikkhokplus.app.feature.batchdetail.FeeChips
+import com.shikkhokplus.app.feature.batchdetail.FeeChipKind
+import com.shikkhokplus.app.feature.batchdetail.FeeChip
+import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.network.DuesGroupDto
 import com.shikkhokplus.app.core.network.DuesResponseDto
 import com.shikkhokplus.app.core.network.DuesRowDto
@@ -261,5 +270,75 @@ class GuardianHomeScreenshot : ScreenshotTest() {
                 bottomBar = { GuardianTabs(selected = 0) },
             )
         }
+    }
+}
+
+/** T7, a batch's Students tab: every kind of seat the roster draws. */
+class BatchStudentsScreenshot : ScreenshotTest() {
+    override val name = "batch-students"
+
+    private fun seat(
+        name: String,
+        student: LinkState = LinkState.ACCEPTED,
+        guardian: LinkState = LinkState.ACCEPTED,
+        phone: String? = "01367992030",
+        declined: Boolean = false,
+    ) = RosterRow(
+        enrollmentId = "e-$name",
+        displayName = name,
+        statusLabel = "roster.status.active",
+        fee = null,
+        guardianPhone = phone,
+        studentState = student,
+        guardianState = guardian,
+        displayLabel = if (declined) "01367992040" else name,
+        isDeclined = declined,
+        isRemovable = declined,
+        guardianContactLine = phone?.let(Numerals::phone),
+    )
+
+    private val rows =
+        listOf(
+            seat("Afia Alam"),
+            seat("Declined seat", declined = true),
+            seat("Anika Siddique", student = LinkState.PENDING),
+            seat("Farhan Sheikh", guardian = LinkState.DECLINED),
+            seat("তাসনিম জাহান"),
+            seat("Ishita Uddin", phone = null),
+            seat("Labib Mia"),
+        )
+
+    private val chips =
+        FeeChips.Loaded(
+            mapOf(
+                "e-Afia Alam" to FeeChip(FeeChipKind.WAIVED),
+                "e-Anika Siddique" to FeeChip(FeeChipKind.DUE, dueDate = "2026-12-15"),
+                "e-Farhan Sheikh" to FeeChip(FeeChipKind.OVERDUE, Money.of("2000.00"), 17),
+                "e-তাসনিম জাহান" to FeeChip(FeeChipKind.VERIFYING, Money.of("1000.00")),
+                "e-Ishita Uddin" to FeeChip(FeeChipKind.PARTIAL, Money.of("400.00")),
+                "e-Labib Mia" to FeeChip(FeeChipKind.PAID),
+            ),
+        )
+
+    @Composable
+    override fun Screen() {
+        StudentsTab(
+            roster =
+                RosterUiState.Loaded(
+                    batchName = "Math Special Care",
+                    rows = rows,
+                    fetchedAtLabel = null,
+                    accepted = AcceptedCount(accepted = 5, total = 7),
+                ),
+            fees = chips,
+            onAddFirst = {},
+            onFeeHistory = {},
+            onMarkInactive = {},
+            onAskRemove = {},
+            onRemove = {},
+            onCancelRemoval = {},
+            onRetry = {},
+            onRetryFees = {},
+        )
     }
 }
