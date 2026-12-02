@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -46,6 +45,11 @@ import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.ScreenScaffold
 import com.shikkhokplus.app.core.designsystem.SecondaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokCard
+import com.shikkhokplus.app.core.designsystem.SectionHeading
+import com.shikkhokplus.app.core.designsystem.SectionAction
+import com.shikkhokplus.app.core.designsystem.RowAvatar
+import com.shikkhokplus.app.core.designsystem.ListSection
+import com.shikkhokplus.app.core.designsystem.ListRow
 import com.shikkhokplus.app.core.designsystem.SkeletonBlock
 import com.shikkhokplus.app.core.designsystem.SkeletonList
 import com.shikkhokplus.app.core.designsystem.Spacing
@@ -57,7 +61,6 @@ import com.shikkhokplus.app.core.designsystem.asHeading
 import com.shikkhokplus.app.core.designsystem.statusColors
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.format.dayHeading
-import com.shikkhokplus.app.core.format.monthYear
 import com.shikkhokplus.app.core.model.Money
 import com.shikkhokplus.app.core.ui.ago
 import com.shikkhokplus.app.core.ui.displayTime
@@ -185,9 +188,9 @@ fun TodayScreen(
         StateFade(state, spacing = Spacing.screen) { shown ->
             when (shown) {
                 TodayUiState.Loading -> {
-                    Section(stringResource(R.string.today_classes))
+                    SectionHeading(stringResource(R.string.today_classes))
                     SkeletonList(rows = 2)
-                    Section(stringResource(R.string.today_to_verify))
+                    SectionHeading(stringResource(R.string.today_to_verify))
                     SkeletonList(rows = 2)
                     // The Outstanding card's place, held at its size (T1).
                     ShikkhokCard {
@@ -250,36 +253,27 @@ private fun ColumnScope.Day(state: TodayUiState.Loaded, pending: Map<String, Str
         )
     }
 
-    Section(stringResource(R.string.today_classes_count, Numerals.count(state.classes.size)))
-    if (state.classes.isEmpty()) {
-        Quiet(stringResource(R.string.today_no_classes))
-    } else {
-        RowCard {
-            state.classes.forEachIndexed { index, row ->
-                if (index > 0) Divider()
-                AgendaRow(row, pending[row.sessionId], actions.onRecord, actions.onMarks)
-            }
-        }
-    }
+    ListSection(
+        title = stringResource(R.string.today_classes),
+        items = state.classes,
+        count = state.classes.size,
+        empty = stringResource(R.string.today_no_classes),
+    ) { row -> AgendaRow(row, pending[row.sessionId], actions.onRecord, actions.onMarks) }
 
-    Section(stringResource(R.string.today_to_verify_count, Numerals.count(state.toVerifyCount)))
-    if (state.toVerify.isEmpty()) {
-        Quiet(stringResource(R.string.today_nothing_to_verify))
-    } else {
-        RowCard {
-            state.toVerify.forEachIndexed { index, card ->
-                if (index > 0) Divider()
-                VerifyPreviewRow(card) { actions.onOpenPayment(card.submissionId) }
-            }
-        }
-    }
-    if (state.toVerifyCount > 0) {
-        SecondaryButton(
-            stringResource(R.string.today_review_payments),
-            actions.onVerifyAll,
-            Modifier.fillMaxWidth().testTag(TAG_TODAY_SEE_ALL),
-        )
-    }
+    // "Review payments" sits in the heading, not in a full-width button
+    // under the list: one action, one fewer box (declutter).
+    ListSection(
+        title = stringResource(R.string.today_to_verify),
+        items = state.toVerify,
+        count = state.toVerifyCount,
+        action =
+            if (state.toVerifyCount > 0) {
+                SectionAction(stringResource(R.string.today_review_payments), actions.onVerifyAll, TAG_TODAY_SEE_ALL)
+            } else {
+                null
+            },
+        empty = stringResource(R.string.today_nothing_to_verify),
+    ) { card -> VerifyPreviewRow(card) { actions.onOpenPayment(card.submissionId) } }
 
     OwedCard(state.owed, state.dues, actions.onOpenDues)
 }
@@ -440,7 +434,7 @@ private fun AgendaRow(row: ClassRow, unsent: String?, onOpen: (ClassRow) -> Unit
         return
     }
     val title = titleOf(row)
-    ListRow(
+    ClassRowFrame(
         Modifier
             .then(
                 if (cancelled) {
@@ -619,32 +613,18 @@ private fun TimeColumn(hhmm: String) {
  */
 @Composable
 private fun VerifyPreviewRow(card: ReviewCard, onOpen: () -> Unit) {
-    ListRow(Modifier.testTag(TAG_TODAY_VERIFY_ROW).clickable(role = Role.Button, onClick = onOpen)) {
-        Box(
-            Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(card.displayName.trim().take(1), style = MaterialTheme.typography.titleMedium)
-        }
-        Column(Modifier.weight(1f)) {
-            // Two lines and an ellipsis, never a silent clip: at the largest
-            // text size a one-line clip dropped a payer's surname whole
-            // ("Rifat Saha" drew as "Rifat"), and the name is what the
-            // teacher checks the payment against. Found by the screenshot
-            // tests (core/screenshot).
-            Text(
-                Numerals.freeText(card.displayName),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                "${methodName(card)} · ${monthYear(card.period)} · ${ago(card.submittedAt)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Column(horizontalAlignment = Alignment.End) {
+    // One meta line: how it was paid and how long it has waited. The
+    // batch and the fee month are on the payment, a tap away, where the
+    // teacher checks them anyway (declutter).
+    ListRow(
+        // Two lines and an ellipsis, never a silent clip: at the largest
+        // text size a one-line clip dropped a payer's surname whole
+        // ("Rifat Saha" drew as "Rifat"). ListRow holds every primary line
+        // to that.
+        primary = Numerals.freeText(card.displayName),
+        meta = "${methodName(card)} · ${ago(card.submittedAt)}",
+        leading = { RowAvatar(card.displayName) },
+        trailing = {
             Text(
                 Numerals.money(card.totalAmount),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -664,8 +644,10 @@ private fun VerifyPreviewRow(card: ReviewCard, onOpen: () -> Unit) {
                     },
                 textAlign = TextAlign.End,
             )
-        }
-    }
+        },
+        onClick = onOpen,
+        modifier = Modifier.testTag(TAG_TODAY_VERIFY_ROW),
+    )
 }
 
 /**
@@ -727,12 +709,12 @@ private fun FirstRun(outstanding: Money?, onCreateBatch: () -> Unit, setup: Toda
             )
         }
     }
-    Section(stringResource(R.string.today_classes))
+    SectionHeading(stringResource(R.string.today_classes))
     Quiet(stringResource(R.string.today_agenda_empty))
-    Section(stringResource(R.string.today_to_verify))
+    SectionHeading(stringResource(R.string.today_to_verify))
     Quiet(stringResource(R.string.today_to_verify_empty))
     outstanding?.let { total ->
-        Section(stringResource(R.string.today_outstanding_title))
+        SectionHeading(stringResource(R.string.today_outstanding_title))
         ShikkhokCard(Modifier.testTag(TAG_TODAY_FIRST_RUN_OUTSTANDING)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.today_total_owed), style = BodyCompact, modifier = Modifier.weight(1f))
@@ -798,21 +780,6 @@ const val TAG_TODAY_FIRST_RUN_OUTSTANDING: String = "today_first_run_outstanding
 private const val NEXT_TINT = 0.45f
 
 /**
- * A section heading.
- *
- * @param text The heading
- */
-@Composable
-private fun Section(text: String) {
-    // The section step, in ink: a heading, not a grey label (declutter).
-    Text(
-        text,
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(top = 4.dp).asHeading(),
-    )
-}
-
-/**
  * A quiet line explaining an empty section.
  *
  * @param text The line
@@ -823,28 +790,14 @@ private fun Quiet(text: String) {
 }
 
 /**
- * A white card holding rows separated by inset dividers.
- *
- * @param content The rows
- */
-@Composable
-private fun RowCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium),
-        content = content,
-    )
-}
-
-/**
- * A 72dp row inside a [RowCard].
+ * A class's 72dp row, for the layouts the shared [ListRow] does not
+ * hold: a time column, and the next class's attendance button.
  *
  * @param modifier The layout modifier
  * @param content The row's contents
  */
 @Composable
-private fun ListRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+private fun ClassRowFrame(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier
             .fillMaxWidth()
@@ -856,8 +809,3 @@ private fun ListRow(modifier: Modifier = Modifier, content: @Composable RowScope
     )
 }
 
-/** The divider between rows, inset from the left as the boards draw it. */
-@Composable
-private fun Divider() {
-    HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh)
-}

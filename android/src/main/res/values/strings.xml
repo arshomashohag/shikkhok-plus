@@ -710,10 +710,8 @@
     <string name="today_outstanding">Outstanding · %1$s batches</string>
     <string name="today_overdue">%1$s overdue · %2$s students</string>
     <string name="today_classes">Classes today</string>
-    <string name="today_classes_count">Classes today · %1$s</string>
     <string name="today_no_classes">No classes today.</string>
     <string name="today_to_verify">To verify</string>
-    <string name="today_to_verify_count">To verify · %1$s</string>
     <string name="today_see_all">See all</string>
     <string name="today_nothing_to_verify">No payments waiting.</string>
     <string name="today_record">Record</string>

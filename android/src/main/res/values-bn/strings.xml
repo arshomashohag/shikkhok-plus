@@ -650,10 +650,8 @@
     <string name="today_outstanding">বকেয়া · %1$s টি ব্যাচ</string>
     <string name="today_overdue">%1$s মেয়াদোত্তীর্ণ · %2$s জন শিক্ষার্থী</string>
     <string name="today_classes">আজকের ক্লাস</string>
-    <string name="today_classes_count">আজকের ক্লাস · %1$s</string>
     <string name="today_no_classes">আজ কোনো ক্লাস নেই।</string>
     <string name="today_to_verify">যাচাই বাকি</string>
-    <string name="today_to_verify_count">যাচাই বাকি · %1$s</string>
     <string name="today_see_all">সব দেখুন</string>
     <string name="today_nothing_to_verify">কোনো পেমেন্ট অপেক্ষায় নেই।</string>
     <string name="today_record">রেকর্ড</string>
