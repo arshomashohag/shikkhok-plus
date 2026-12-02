@@ -108,7 +108,7 @@ a.agenda-row:hover {
   align-items: flex-start;
 }
 .agenda-next-title {
-  font-size: 1.0625rem;
+  font-size: var(--fs-body);
   margin-top: var(--s1);
 }
 .agenda-next-actions {
@@ -169,7 +169,7 @@ a.agenda-row:hover {
 
 .setup h2 {
   margin: 0 0 var(--s1);
-  font-size: 1.125rem;
+  font-size: var(--fs-section);
 }
 .setup-steps {
   margin: var(--s3) 0 0;

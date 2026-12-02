@@ -16,7 +16,7 @@
   background: var(--surface);
   color: var(--on-surface);
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .people-toolbar .search:focus-visible {
   outline: 2px solid var(--primary);
@@ -84,7 +84,7 @@
 }
 .section-label {
   margin: var(--s4) 0 var(--s2);
-  font-size: 0.8rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -100,7 +100,7 @@
   min-width: 0;
 }
 .people-total {
-  font-size: 1.75rem;
+  font-size: var(--fs-money);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -121,7 +121,7 @@
 }
 .people-card-title {
   margin: 0 0 var(--s2);
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .people-add-batch,
 .people-remove {

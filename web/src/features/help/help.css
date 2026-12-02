@@ -33,7 +33,7 @@
   align-items: center;
   gap: 6px;
   color: var(--primary);
-  font-size: 0.8125rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
 }
 .help-ask {
@@ -54,7 +54,7 @@
 }
 .help-count {
   flex-shrink: 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-meta);
   color: var(--on-surface-variant);
   font-variant-numeric: tabular-nums;
 }
@@ -109,7 +109,7 @@
   opacity: 0.85;
 }
 .help-author {
-  font-size: 0.8125rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
   overflow-wrap: anywhere;
 }

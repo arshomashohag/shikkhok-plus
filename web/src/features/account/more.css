@@ -14,7 +14,7 @@
   min-width: 0;
 }
 .more-me .title {
-  font-size: 1.125rem;
+  font-size: var(--fs-section);
   overflow-wrap: anywhere;
 }
 .more-edit {
@@ -83,7 +83,7 @@
 }
 .invite-title {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--fs-section);
   overflow-wrap: anywhere;
 }
 .invite-card .chip {

@@ -81,7 +81,7 @@
   border-radius: var(--r-pill);
   background: transparent;
   color: var(--on-surface);
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
   cursor: pointer;
 }
@@ -101,7 +101,7 @@
   border-radius: var(--r-field);
   background: transparent;
   color: var(--on-surface);
-  font-size: 0.9375rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -127,7 +127,7 @@
 }
 .auth2-card h1 {
   margin: 0;
-  font-size: 1.625rem;
+  font-size: var(--fs-title);
   line-height: 1.3;
 }
 .auth2-lead {
@@ -137,7 +137,7 @@
 }
 .auth2-over {
   margin: 0 0 6px;
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -146,7 +146,7 @@
 :lang(bn) .auth2-over {
   text-transform: none;
   letter-spacing: 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-meta);
 }
 
 /* The step bar: one segment per step, done and current in blue. */
@@ -177,7 +177,7 @@
   border-radius: var(--r-card);
   background: var(--info-container);
   color: var(--on-surface);
-  font-size: 0.9375rem;
+  font-size: var(--fs-body);
   line-height: 1.5;
 }
 .auth2-note.ok {
@@ -197,7 +197,7 @@
 }
 .auth2-small {
   margin: var(--s3) 0 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   line-height: 1.5;
   color: var(--on-surface-variant);
 }
@@ -212,7 +212,7 @@
   gap: var(--s3);
   margin: var(--s6) 0 var(--s4);
   color: var(--on-surface-variant);
-  font-size: 0.8125rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
 }
 .auth2-or::before,
@@ -277,7 +277,7 @@
   border: 1px solid var(--outline);
   border-radius: var(--r-field);
   background: var(--surface);
-  font-size: 1.5rem;
+  font-size: var(--fs-title);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -300,7 +300,7 @@
   padding: 0;
   border: 0;
   opacity: 0;
-  font-size: 16px;
+  font-size: var(--fs-body);
   cursor: text;
 }
 .auth2-otp:focus-within .auth2-otp-cells span.on {
@@ -313,7 +313,7 @@
   justify-content: space-between;
   gap: var(--s3);
   margin-top: var(--s3);
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   color: var(--on-surface-variant);
   font-variant-numeric: tabular-nums;
 }
@@ -370,12 +370,12 @@
 }
 .auth2-role .name,
 .auth2-lens .name {
-  font-size: 1.0625rem;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 .auth2-role .sub,
 .auth2-lens .sub {
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   color: var(--on-surface-variant);
 }
 .auth2-radio {
@@ -401,7 +401,7 @@
   border-radius: var(--r-pill);
   background: var(--info-container);
   color: var(--primary);
-  font-size: 0.8125rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
 }
 .auth2-timer {
@@ -410,7 +410,7 @@
   border-radius: var(--r-pill);
   background: var(--due-container);
   color: var(--on-due-container);
-  font-size: 0.8125rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -432,7 +432,7 @@
 }
 .auth2-who .lbl {
   display: block;
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   color: var(--on-surface-variant);
 }
 
@@ -511,7 +511,7 @@
   font-weight: 600;
 }
 .auth2-help-list .s {
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   color: var(--on-surface-variant);
 }
 
@@ -528,7 +528,7 @@
 }
 .auth2 details.auth2-why p {
   margin: 6px 0 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   color: var(--on-surface-variant);
 }
 .auth2-opt {
@@ -538,7 +538,7 @@
 
 /* A field's label that names a group rather than one input. */
 .field > .label {
-  font-size: 0.875rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
 }
 
@@ -561,7 +561,7 @@
   .auth2-display {
     margin: 0;
     max-width: 440px;
-    font-size: 2rem;
+    font-size: var(--fs-money);
     line-height: 1.25;
     font-weight: 700;
   }
@@ -600,7 +600,7 @@
     font-weight: 600;
   }
   .auth2-points .s {
-    font-size: 0.875rem;
+    font-size: var(--fs-meta);
     color: var(--on-surface-variant);
   }
   .auth2.split .auth2-top .auth2-mark {
@@ -614,6 +614,6 @@
     padding: 48px var(--s8);
   }
   .auth2-card h1 {
-    font-size: 1.75rem;
+    font-size: var(--fs-title);
   }
 }

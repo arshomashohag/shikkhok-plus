@@ -112,6 +112,16 @@
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --text-scale: 1;
 
+  /* Type · five steps, each about 1.25x the one below, as Android's
+     Type.kt. In rem, so Settings' text size (--text-scale on the root)
+     scales every step. The only font sizes the app's CSS may use:
+     webTypeScale.test.ts refuses any other. */
+  --fs-meta: 0.8125rem; /* 13: meta lines, hints, labels, captions */
+  --fs-body: 1rem; /* 16: rows, body, inputs, buttons */
+  --fs-section: 1.25rem; /* 20: section and card titles */
+  --fs-title: 1.625rem; /* 26: page titles, money leads */
+  --fs-money: 2rem; /* 32: the one money total a screen shows */
+
   /* Motion · 150ms fades, no shimmer */
   --fade: 150ms ease-out;
 

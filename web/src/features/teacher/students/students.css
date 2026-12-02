@@ -107,7 +107,7 @@
   margin: 0 0 var(--s2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .composer {
   display: flex;
@@ -169,7 +169,7 @@
 }
 .fees-month-head h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--fs-section);
 }
 .fees-counts {
   display: flex;

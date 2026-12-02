@@ -28,7 +28,7 @@
   border-radius: 50%;
   background: transparent;
   color: inherit;
-  font-size: 1.25rem;
+  font-size: var(--fs-section);
   line-height: 1;
   cursor: pointer;
 }
@@ -106,7 +106,7 @@ fieldset.field {
   border: 1px solid var(--outline);
   border-radius: var(--r-field);
   background: var(--surface);
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .week-day input[aria-invalid='true'] {
   border: 2px solid var(--error);
