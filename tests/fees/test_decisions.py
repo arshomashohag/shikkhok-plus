@@ -1092,10 +1092,14 @@ def test_correcting_a_nothing_owed_payment_leaves_no_stray_credit(
     _reject_as_correction(api_client, owner_session, teacher, submission)
 
     assert _fold(restricted_session, family.tania) == ({}, Money.ZERO)
-    generate_due_cycles(restricted_session, today=bangladesh_today())
+    # The month generated is the month of the date given, so the expected
+    # period comes from the same date. A literal "2026-11" passed only in
+    # the month this test was written and failed from 1 December.
+    today = bangladesh_today()
+    generate_due_cycles(restricted_session, today=today)
     owing, credit = _fold(restricted_session, family.tania)
     assert credit == Money.ZERO
-    assert owing == {NOVEMBER: Money("1500.00")}
+    assert owing == {f"{today:%Y-%m}": Money("1500.00")}
 
 
 def test_correcting_a_two_month_approval_restores_the_fold(
