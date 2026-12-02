@@ -45,38 +45,38 @@ import com.shikkhokplus.app.R
  * **Guardian screens shift one step up the same scale**, so no
  * large-text mode is needed.
  *
- * **The v2 sizes, with Bangla-safe leading.** DS-Foundations sets the
- * sizes (display 32, H1 24, H2 20, H3 16, body 15, small 13, caption
- * 12) and draws the Latin leading tighter (32/40, 24/32 ...). Android
- * has one bundled Noto font for both scripts and one line height per
- * style, and Bangla names sit inside English screens, so every step
- * takes the leading Bangla needs instead: the size is the design's,
- * the line height is at least 1.6x.
+ * **Five steps, each about 1.25x the one below** (declutter, 2026-12).
+ * The v2 scale had seven (32, 24, 20, 16, 15, 13, 12), and the four
+ * between 12 and 16 sat a point apart: a screen measured six or seven
+ * sizes in one view, steps too close to read as hierarchy, so everything
+ * read as one block of text. 15 folds up into 16 and 12 up into 13, so
+ * nothing gets smaller, and the screen title grows to 26 so it leads.
+ * Android has one bundled Noto font for both scripts and one line height
+ * per style, and Bangla names sit inside English screens, so every step
+ * keeps the leading Bangla needs: at least 1.6x.
  *
- * The named steps map onto M3 slots as:
+ * The steps map onto M3 slots as:
  *
- * | Design step | M3 slot        | sp / line | Use                       |
- * |-------------|----------------|-----------|---------------------------|
- * | display     | displaySmall   | 32 / 52   | Money totals              |
- * | heading 1   | headlineMedium | 24 / 40   | Screen and money leads    |
- * | heading 2   | titleLarge     | 20 / 32   | App bar, card titles      |
- * | heading 3   | titleMedium    | 16 / 26   | List titles, section heads|
- * | body        | bodyMedium     | 15 / 24   | Body. Mobile never below. |
- * | small       | bodySmall      | 13 / 21   | Meta lines, hints         |
- * | caption     | labelSmall     | 12 / 20   | The floor. Nothing less.  |
+ * | Step    | M3 slot        | sp / line | Use                              |
+ * |---------|----------------|-----------|----------------------------------|
+ * | money   | displaySmall   | 32 / 52   | The one money total a screen shows|
+ * | title   | headlineMedium | 26 / 42   | Screen titles, money leads       |
+ * | section | titleLarge     | 20 / 32   | Section and card titles          |
+ * | body    | bodyMedium     | 16 / 26   | Rows and body. Mobile never below.|
+ * | meta    | bodySmall      | 13 / 21   | Meta lines, hints, captions. The floor. |
  *
- * `labelLarge` (buttons) is the body step at SemiBold, and `bodyLarge`
- * the heading-3 size at Regular, so the scale has exactly these seven
- * sizes.
+ * `titleMedium` (row titles) and `labelLarge` (buttons) are the body
+ * step at SemiBold; `labelSmall` and `labelMedium` are the meta step at
+ * Medium. The web client and the hub use the same five sizes.
  */
 
 /**
- * The scale's seven steps, size to line height in sp.
+ * The scale's five steps, size to line height in sp.
  *
  * The one table both typography tests hold every slot to.
  */
 internal val TypeSteps: Map<Float, Float> =
-    mapOf(32f to 52f, 24f to 40f, 20f to 32f, 16f to 26f, 15f to 24f, 13f to 21f, 12f to 20f)
+    mapOf(32f to 52f, 26f to 42f, 20f to 32f, 16f to 26f, 13f to 21f)
 
 /**
  * Keeps the leading on the first and last line.
@@ -129,7 +129,7 @@ private fun banglaSafe(
 /**
  * The scale.
  *
- * **Every one of M3's fifteen slots is mapped onto the design's seven
+ * **Every one of M3's fifteen slots is mapped onto the scale's five
  * steps** ([TypeSteps]). None keeps a Material default.
  *
  * This used to override only the seven, leaving the rest at M3's
@@ -146,22 +146,22 @@ private fun banglaSafe(
 internal val ShikkhokTypography: Typography = Typography().let { base ->
     base.copy(
         displaySmall = banglaSafe(32, 52, FontWeight.Bold),
-        headlineMedium = banglaSafe(24, 40, FontWeight.Bold),
+        headlineMedium = banglaSafe(26, 42, FontWeight.Bold),
         titleLarge = banglaSafe(20, 32, FontWeight.SemiBold),
         titleMedium = banglaSafe(16, 26, FontWeight.SemiBold),
-        bodyMedium = banglaSafe(15, 24, FontWeight.Normal),
+        bodyMedium = banglaSafe(16, 26, FontWeight.Normal),
         bodySmall = banglaSafe(13, 21, FontWeight.Normal),
-        labelSmall = banglaSafe(12, 20, FontWeight.Medium),
+        labelSmall = banglaSafe(13, 21, FontWeight.Medium),
         // The slots the design does not name, each onto the step its
         // role matches. Same sizes as a design step, never between.
         displayLarge = banglaSafe(32, 52, FontWeight.Bold),
         displayMedium = banglaSafe(32, 52, FontWeight.Bold),
-        headlineLarge = banglaSafe(24, 40, FontWeight.Bold),
-        headlineSmall = banglaSafe(24, 40, FontWeight.Bold),
-        titleSmall = banglaSafe(15, 24, FontWeight.SemiBold),
+        headlineLarge = banglaSafe(26, 42, FontWeight.Bold),
+        headlineSmall = banglaSafe(26, 42, FontWeight.Bold),
+        titleSmall = banglaSafe(16, 26, FontWeight.SemiBold),
         bodyLarge = banglaSafe(16, 26, FontWeight.Normal),
         // Buttons: the body step at 600, as the web's `.btn` draws it.
-        labelLarge = banglaSafe(15, 24, FontWeight.SemiBold),
+        labelLarge = banglaSafe(16, 26, FontWeight.SemiBold),
         labelMedium = banglaSafe(13, 21, FontWeight.Medium),
     )
 }
@@ -179,7 +179,7 @@ val MoneyTotal: TextStyle
  * An amount that leads a card: Today's outstanding summary, a payment
  * under review, a month's collections.
  *
- * The heading-1 step, 24/40 Bold. A name, not a new size, so call sites
+ * The title step, 26/42 Bold. A name, not a new size, so call sites
  * cannot drift between three headline slots.
  */
 val MoneyLead: TextStyle
@@ -189,19 +189,15 @@ val MoneyLead: TextStyle
  * The guardian's scale (G1–G4): every slot the same or one design step
  * larger, never a size between steps.
  *
- * The v2 guardian boards draw row titles at 16, body at 16, grey lines
- * at 15 and the screen title at 20 Bold. Those are steps of the same
- * seven-step scale, so the larger text keeps the caption floor and the
- * Bangla line-height ratio by construction, and GuardianScaleTest holds
- * it to both, as TypographyScaleTest holds the standard scale.
+ * The guardian boards draw row titles and body at 16, grey lines one
+ * step up from the standard meta, and card titles at 20 Bold. Those are
+ * steps of the same five-step scale, so the larger text keeps the floor
+ * and the Bangla line-height ratio by construction, and GuardianScaleTest
+ * holds it to both, as TypographyScaleTest holds the standard scale.
  */
 internal val GuardianTypography: Typography =
     ShikkhokTypography.copy(
         titleLarge = banglaSafe(20, 32, FontWeight.Bold),
-        titleSmall = banglaSafe(16, 26, FontWeight.SemiBold),
-        bodyMedium = banglaSafe(16, 26, FontWeight.Normal),
-        bodySmall = banglaSafe(15, 24, FontWeight.Normal),
-        labelLarge = banglaSafe(16, 26, FontWeight.SemiBold),
-        labelMedium = banglaSafe(15, 24, FontWeight.Medium),
-        labelSmall = banglaSafe(13, 21, FontWeight.Medium),
+        bodySmall = banglaSafe(16, 26, FontWeight.Normal),
+        labelMedium = banglaSafe(16, 26, FontWeight.Medium),
     )

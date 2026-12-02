@@ -584,10 +584,10 @@ private fun BatchRow(batch: ChildBatch, onOpen: () -> Unit) {
  */
 @Composable
 private fun Section(text: String) {
+    // The section step, in ink: a heading, not a grey label (declutter).
     Text(
         text,
-        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.padding(top = 4.dp).asHeading(),
     )
 }
