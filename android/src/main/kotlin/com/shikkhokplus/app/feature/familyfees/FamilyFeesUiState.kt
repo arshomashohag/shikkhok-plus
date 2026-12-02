@@ -137,6 +137,27 @@ sealed interface SeatFees {
  */
 data class FeeGroup(val key: String, val name: String?, val seats: List<SeatFees>)
 
+/**
+ * The line that heads the family Fees tab.
+ *
+ * **Three cases cover every seat that loaded.** A seat the family accepted
+ * that still owes money is either listed as payable or listed as waiting,
+ * because a payment for it is already being checked; the server never
+ * leaves it as neither (app/fees/payables.py). So "nothing due" is said
+ * only when neither list holds anything, and a seat whose payment is being
+ * checked is never headed "nothing due" while its money is still owed.
+ */
+enum class FeesHeadline {
+    /** Something is payable: "Fees due". */
+    DUE,
+
+    /** Nothing is payable because payments are being checked. */
+    CHECKING,
+
+    /** Nothing payable and nothing being checked. */
+    NOTHING_DUE,
+}
+
 /** Everything the family Fees tab renders. */
 sealed interface FamilyFeesUiState {
     /** Reading. */

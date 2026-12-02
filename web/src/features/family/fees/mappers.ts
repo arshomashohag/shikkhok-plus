@@ -180,3 +180,26 @@ export function waitingCount(rows: readonly SeatRow[]): number {
 export function anyPayable(rows: readonly SeatRow[]): boolean {
   return rows.some((r) => !isUnavailable(r) && r.payable !== null)
 }
+
+/**
+ * The line that heads the tab, as Android's `FamilyFeesMapper.headline`.
+ *
+ * **Three cases cover every seat that loaded.** A seat the family accepted
+ * that still owes is either payable or waiting on a payment being checked;
+ * the server never leaves it as neither (app/fees/payables.py). So
+ * "nothing due" is said only when neither holds anything, and a seat whose
+ * payment is being checked is never headed "nothing due" while it still
+ * owes.
+ *
+ * **None when a seat failed to load** and nothing else is payable or being
+ * checked: that seat may owe, so "Nothing due now" would claim what nobody
+ * knows, beside the seat's own "couldn't load" notice.
+ */
+export type FeesHeadline = 'due' | 'checking' | 'nothing_due'
+
+export function headline(rows: readonly SeatRow[]): FeesHeadline | null {
+  if (anyPayable(rows)) return 'due'
+  if (waitingCount(rows) > 0) return 'checking'
+  if (rows.some(isUnavailable)) return null
+  return 'nothing_due'
+}

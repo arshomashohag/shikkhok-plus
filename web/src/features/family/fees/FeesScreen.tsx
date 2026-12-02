@@ -26,7 +26,7 @@ import {
   readSeatExtraFees,
 } from '../pay/api'
 import {
-  anyPayable,
+  headline,
   isUnavailable,
   payablesBySeat,
   seatDues,
@@ -206,14 +206,24 @@ export function FeesScreen({ reader }: { reader: Reader }) {
   )
 }
 
-/** "Fees due" or "Nothing due now", and how many payments are being checked. */
+/**
+ * "Fees due", "Nothing to pay until the teacher checks" or "Nothing due
+ * now" (`headline`), and how many payments are being checked.
+ */
 function Headline({ rows }: { rows: SeatRow[] }) {
   const { t } = useT()
-  const due = anyPayable(rows)
+  const shown = headline(rows)
   const checking = waitingCount(rows)
+  if (shown === null) return null
+  const title =
+    shown === 'due'
+      ? t('web_fees_due_title')
+      : shown === 'checking'
+        ? t('fam_fees_checking_title')
+        : t('payments_nothing_due')
   return (
     <section className="card fees-headline" aria-labelledby="fees-headline">
-      <h2 id="fees-headline">{due ? t('web_fees_due_title') : t('payments_nothing_due')}</h2>
+      <h2 id="fees-headline">{title}</h2>
       {checking > 0 ? (
         <p className="meta" style={{ marginBottom: 0 }}>
           {t('web_fees_checking_count', checking)}

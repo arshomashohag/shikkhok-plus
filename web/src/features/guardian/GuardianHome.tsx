@@ -196,8 +196,13 @@ function ChildView({ child, fresh }: { child: Child; fresh: boolean }) {
             </section>
           ) : (
             <section className="card" aria-labelledby="child-due">
+              {/* Nothing payable while a payment is checked is not "nothing
+                  due": the seat still owes until the teacher approves it,
+                  and the waiting payment is listed just below. */}
               <h2 id="child-due" className="title" style={{ margin: 0 }}>
-                {t('payments_nothing_due')}
+                {(child.waiting ?? []).length > 0
+                  ? t('fam_fees_checking_title')
+                  : t('payments_nothing_due')}
               </h2>
               <div className="button-row">
                 <Link className="btn btn-outline" to={FAMILY_FEES}>

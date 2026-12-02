@@ -44,6 +44,7 @@ import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.familyfees.FamilyFeesMapper
 import com.shikkhokplus.app.feature.familyfees.FamilyFeesUiState
 import com.shikkhokplus.app.feature.familyfees.FeeGroup
+import com.shikkhokplus.app.feature.familyfees.FeesHeadline
 import com.shikkhokplus.app.feature.familyfees.MonthPayment
 import com.shikkhokplus.app.feature.familyfees.SeatFees
 
@@ -146,14 +147,23 @@ private fun ColumnScope.Loaded(state: FamilyFeesUiState.Loaded, actions: FamilyF
     )
 }
 
-/** "Fees due" or "Nothing due now", and how many payments are being checked. */
+/**
+ * "Fees due", "Nothing to pay until the teacher checks" or "Nothing due
+ * now" ([FamilyFeesMapper.headline]), and how many payments are being
+ * checked.
+ */
 @Composable
 private fun Headline(seats: List<SeatFees>) {
+    val headline = FamilyFeesMapper.headline(seats) ?: return
     val checking = FamilyFeesMapper.waitingCount(seats)
     ShikkhokCard(modifier = Modifier.testTag(TAG_FEES_HEADLINE)) {
         Text(
             stringResource(
-                if (FamilyFeesMapper.anyPayable(seats)) R.string.fam_fees_due_title else R.string.payments_nothing_due,
+                when (headline) {
+                    FeesHeadline.DUE -> R.string.fam_fees_due_title
+                    FeesHeadline.CHECKING -> R.string.fam_fees_checking_title
+                    FeesHeadline.NOTHING_DUE -> R.string.payments_nothing_due
+                },
             ),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.asHeading(),

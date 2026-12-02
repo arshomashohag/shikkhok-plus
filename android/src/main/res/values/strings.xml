@@ -2632,6 +2632,7 @@
     <!-- Family Fees tab. -->
     <string name="fam_fees_sub_children">Your children</string>
     <string name="fam_fees_due_title">Fees due</string>
+    <string name="fam_fees_checking_title">Nothing to pay until the teacher checks</string>
     <string name="fam_fees_checking_count">Payments waiting to be checked: %1$s</string>
     <string name="fam_fees_verifying_note">A payment you send shows under its batch as Verifying until the teacher checks it.</string>
     <string name="fam_fees_seat_failed">This batch\'s fees couldn\'t load. Please don\'t pay again until they do.</string>
