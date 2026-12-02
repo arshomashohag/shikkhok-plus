@@ -6,7 +6,7 @@
  * [TC-9] — nothing here compares an amount or a date.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, type To } from 'react-router'
 import type { ApiError } from '../api/errors'
 import { useT } from '../i18n/i18n'
 import type { Money } from '../core/money'
@@ -100,6 +100,135 @@ export function Section({
         {aside}
       </div>
       {children}
+    </section>
+  )
+}
+
+// ------------------------------------------------------------- lists
+
+/**
+ * One row of a list: the shared row most screens are built from, as
+ * Android's `ListRow` (declutter, step two).
+ *
+ * **What it allows is the point.** A primary line (two lines at most, then
+ * an ellipsis), at most ONE meta line, an optional exception line, and a
+ * value at the end. Rows had grown three and four facts joined by " · "
+ * under every name; one meta line makes each screen choose the fact that
+ * matters there and leave the rest to the detail screen a tap away.
+ *
+ * Renders its own `<li>`, so it goes straight inside a {@link ListSection}.
+ */
+export function ListRow({
+  primary,
+  meta,
+  flag,
+  leading,
+  trailing,
+  to,
+  state,
+}: {
+  /** What the row is: a name, a batch, a class. */
+  primary: ReactNode
+  /** The one fact under it that matters on this screen. One line. */
+  meta?: string | null
+  /** Something unusual worth the eye, in the error ink. Never a second meta line. */
+  flag?: string | null
+  /** An avatar, a time or an icon. */
+  leading?: ReactNode
+  /** The value at the end: an amount over a short status. */
+  trailing?: ReactNode
+  /** Where a tap goes; without it the row is not a link. */
+  to?: To
+  /** Router state for the link. */
+  state?: unknown
+}) {
+  const body = (
+    <>
+      {leading}
+      <div className="grow">
+        <div className="title list-row-title">{primary}</div>
+        {meta ? <div className="meta list-row-meta">{meta}</div> : null}
+        {flag ? <div className="meta danger list-row-flag">{flag}</div> : null}
+      </div>
+      {trailing ? <div className="end">{trailing}</div> : null}
+    </>
+  )
+  return (
+    <li>
+      {to !== undefined ? (
+        <Link className="row" to={to} state={state}>
+          {body}
+        </Link>
+      ) : (
+        <div className="row">{body}</div>
+      )}
+    </li>
+  )
+}
+
+/**
+ * A section of rows: a heading at the section step with its count in a
+ * pill and an action at the end, then the rows, or `empty` when there are
+ * none. As Android's `ListSection`.
+ *
+ * The count sits beside the title rather than in it ("To verify · 8"), so
+ * the heading reads as a heading and the number as a number; it is inside
+ * the `<h2>`, so a screen reader says both together.
+ */
+export function ListSection({
+  title,
+  count,
+  action,
+  empty,
+  ordered,
+  listClassName,
+  className,
+  children,
+}: {
+  title: ReactNode
+  /** How many there are; left out, no pill. */
+  count?: number | null
+  /** A link or button at the heading's end, such as "Review all". */
+  action?: ReactNode
+  /** What to say when there are no rows. */
+  empty?: ReactNode
+  /** An `<ol>` rather than a `<ul>`, when the order is the point (a day's classes). */
+  ordered?: boolean
+  /** Extra classes on the list, for a screen's own row layout. */
+  listClassName?: string
+  /** Extra classes on the section. */
+  className?: string
+  /** The rows: {@link ListRow}s, or a screen's own `<li>`s. */
+  children?: ReactNode
+}) {
+  const id = useId()
+  const rows = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : []
+  const List = ordered ? 'ol' : 'ul'
+  return (
+    <section
+      className={['card flush list-section', className].filter(Boolean).join(' ')}
+      aria-labelledby={id}
+    >
+      <div className="panel-head">
+        <h2 id={id}>
+          {title}
+          {/* The space keeps the title and count two words to a screen reader. */}
+          {count !== undefined && count !== null ? (
+            <>
+              {' '}
+              <span className="count-pill">{count}</span>
+            </>
+          ) : null}
+        </h2>
+        {action}
+      </div>
+      {rows.length === 0 ? (
+        empty ? (
+          <p className="meta list-empty">{empty}</p>
+        ) : null
+      ) : (
+        <List className={['list', listClassName].filter(Boolean).join(' ')}>{rows}</List>
+      )}
     </section>
   )
 }
