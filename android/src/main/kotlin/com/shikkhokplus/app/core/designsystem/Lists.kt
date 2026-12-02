@@ -26,7 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.core.format.Numerals
-import java.text.BreakIterator
+import android.icu.text.BreakIterator
 
 /*
  * The list row and the section that holds rows: the two pieces most
@@ -143,6 +143,10 @@ fun RowAvatar(name: String) {
 
 /**
  * The first user-perceived letter of [name], or "?" for a blank one.
+ *
+ * ICU's iterator, not `java.text`'s: before JDK 20 the latter splits a
+ * Bangla consonant from its vowel sign, so "তা" would come out as "ত" in
+ * a JVM test while passing on a phone.
  *
  * @param name The name
  * @return One grapheme
