@@ -1695,6 +1695,7 @@
   "pay_sent_title": "পেমেন্ট পাঠানো হয়েছে",
   "pay_status_row": "অবস্থা",
   "pay_teacher_fallback": "আপনার শিক্ষক",
+  "pay_teacher_fallback_in_sentence": "আপনার শিক্ষক",
   "pay_title": "টাকা পাঠান",
   "pay_txn_label": "ট্রানজেকশন আইডি",
   "pay_txn_short": "আইডিটি খুব ছোট মনে হচ্ছে। {1} এসএমএস-এ আইডিটি আবার দেখুন।",

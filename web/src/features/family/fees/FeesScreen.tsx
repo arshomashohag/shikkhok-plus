@@ -285,7 +285,9 @@ function SeatCard({
 function SeatBody({ reader, row, fresh }: { reader: Reader; row: SeatDues; fresh: boolean }) {
   const { t, lang } = useT()
   const online = useOnline()
+  // "Your teacher did not accept…" opens a sentence; "Waiting for your teacher…" does not.
   const teacher = row.teacherName ?? t('pay_teacher_fallback')
+  const teacherInSentence = row.teacherName ?? t('pay_teacher_fallback_in_sentence')
   const nothing =
     row.owed.length === 0 &&
     row.waiting.length === 0 &&
@@ -336,7 +338,7 @@ function SeatBody({ reader, row, fresh }: { reader: Reader; row: SeatDues; fresh
       ))}
 
       {row.waiting.map((w) => (
-        <PaymentNote key={`w-${w.period}`} kind="waiting" item={w} teacher={teacher} />
+        <PaymentNote key={`w-${w.period}`} kind="waiting" item={w} teacher={teacherInSentence} />
       ))}
       {row.rejected.map((r) => (
         <PaymentNote key={`r-${r.period}`} kind="rejected" item={r} teacher={teacher} />

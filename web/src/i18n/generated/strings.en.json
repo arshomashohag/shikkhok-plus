@@ -1695,6 +1695,7 @@
   "pay_sent_title": "Payment sent",
   "pay_status_row": "Status",
   "pay_teacher_fallback": "Your teacher",
+  "pay_teacher_fallback_in_sentence": "your teacher",
   "pay_title": "Send money",
   "pay_txn_label": "Transaction ID",
   "pay_txn_short": "This looks too short. Check the ID in the {1} SMS again.",

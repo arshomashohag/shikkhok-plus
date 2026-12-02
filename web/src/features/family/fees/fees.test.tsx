@@ -376,6 +376,23 @@ describe('FeesScreen', () => {
     expect(screen.queryByRole('heading', { name: 'Nothing due now' })).toBeNull()
   })
 
+  it('names a teacher with no name in lower case inside a sentence', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith('/v1/me/enrollments'))
+        return json(200, [
+          { enrollment_id: 'e1', batch_name: 'Physics A', teacher_display_name: null },
+        ])
+      if (url.endsWith('/v1/me/payables')) return json(200, { payable: [] })
+      if (url.includes('enrollment_id=e1')) return json(200, physics)
+      if (url.includes('/extra-fees')) return json(200, { fees: [] })
+      return json(404, {})
+    })
+    show('me')
+    expect(
+      await screen.findByText("Waiting for your teacher to check it. Please don't pay this again."),
+    ).toBeInTheDocument()
+  })
+
   it('says nothing is due when the server lists nothing payable', async () => {
     fetchMock.mockImplementation(async (url: string) => {
       if (url.endsWith('/v1/me/enrollments'))

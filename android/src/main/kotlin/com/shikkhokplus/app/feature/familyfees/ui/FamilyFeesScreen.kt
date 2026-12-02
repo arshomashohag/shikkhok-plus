@@ -259,6 +259,10 @@ private fun SeatCard(seat: SeatFees, actions: FamilyFeesActions, online: Boolean
 @Composable
 private fun ColumnScope.SeatBody(seat: SeatFees.Loaded, actions: FamilyFeesActions, online: Boolean) {
     val teacher = seat.teacherName?.let(Numerals::freeText) ?: stringResource(R.string.pay_teacher_fallback)
+    // "Waiting for your teacher to check it" puts the fallback mid-sentence;
+    // "Your teacher did not accept…" opens one.
+    val teacherInSentence =
+        seat.teacherName?.let(Numerals::freeText) ?: stringResource(R.string.pay_teacher_fallback_in_sentence)
     seat.owed.forEach { month ->
         FeeRow(
             title = monthYear(month.period),
@@ -288,7 +292,7 @@ private fun ColumnScope.SeatBody(seat: SeatFees.Loaded, actions: FamilyFeesActio
             }
         }
     }
-    seat.waiting.forEach { PaymentNote(it, waiting = true, teacher = teacher) }
+    seat.waiting.forEach { PaymentNote(it, waiting = true, teacher = teacherInSentence) }
     seat.rejected.forEach { PaymentNote(it, waiting = false, teacher = teacher) }
     if (seat.quiet) {
         Text(

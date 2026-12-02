@@ -125,6 +125,11 @@ class FamilyFeesScreenTest {
             .assert(hasAnyDescendant(hasText("Nothing to pay until the teacher checks")))
         compose.onNodeWithText("Payments waiting to be checked: 1").assertExists()
         compose.onNodeWithText("Nothing due now").assertDoesNotExist()
+        // A teacher with no name, inside a sentence: lower case.
+        compose
+            .onNodeWithText("Waiting for your teacher to check it. Please don't pay this again.")
+            .performScrollTo()
+            .assertExists()
     }
 
     @Test

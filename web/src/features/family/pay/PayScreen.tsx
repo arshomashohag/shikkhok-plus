@@ -444,7 +444,8 @@ function MethodStep({
   const { t } = useT()
   const mobile = scope.methods.filter((m) => m.kind === 'mobile')
   const bank = scope.methods.filter((m) => m.kind === 'bank')
-  const teacher = scope.teacherName ?? t('pay_teacher_fallback')
+  // Mid-sentence only: "Ask your teacher how to pay…".
+  const teacher = scope.teacherName ?? t('pay_teacher_fallback_in_sentence')
   const ready = picked !== null && owed.state !== 'loading'
   return (
     <>
@@ -786,7 +787,9 @@ function TellStep({
   const [failed, setFailed] = useState<ApiError | null>(null)
   const kind = choiceKind(choice)
   const provider = choice.kind === 'method' ? (choice.method.provider ?? '') : ''
+  // "Your teacher checks…" opens a sentence; "Bring ৳1,500 to your teacher" does not.
   const teacher = scope.teacherName ?? t('pay_teacher_fallback')
+  const teacherInSentence = scope.teacherName ?? t('pay_teacher_fallback_in_sentence')
 
   const { request, problem } = useMemo(
     () => requestOf(scope.selected, choice, form, forFee),
@@ -955,8 +958,8 @@ function TellStep({
           <ol className="pay-how">
             <li>
               {amount
-                ? t('web_pay_cash_1', amount.format(), teacher)
-                : t('web_pay_cash_1_any', teacher)}
+                ? t('web_pay_cash_1', amount.format(), teacherInSentence)
+                : t('web_pay_cash_1_any', teacherInSentence)}
             </li>
             <li>{t('web_pay_cash_2')}</li>
             <li>{t('web_pay_cash_3')}</li>
@@ -1071,7 +1074,9 @@ function BankDetails({
 
 function SentStep({ reader, scope, sent }: { reader: Reader; scope: Scope; sent: Sent }) {
   const { t, lang } = useT()
+  // "Your teacher will check…" opens a sentence; "…and your teacher has approved it" does not.
   const teacher = scope.teacherName ?? t('pay_teacher_fallback')
+  const teacherInSentence = scope.teacherName ?? t('pay_teacher_fallback_in_sentence')
   const amount = Money.fromWire(sent.payment.total_amount).format()
   const names = joinNames(
     [...new Set(sent.payment.claims.map((c) => c.display_name))],
@@ -1079,8 +1084,8 @@ function SentStep({ reader, scope, sent }: { reader: Reader; scope: Scope; sent:
   )
   const { choice, outcome, reference } = sent
   let body: string
-  if (outcome === 'approved') body = t('pay_recorded_body_approved', amount, teacher)
-  else if (outcome === 'rejected') body = t('pay_recorded_body_rejected', amount, teacher)
+  if (outcome === 'approved') body = t('pay_recorded_body_approved', amount, teacherInSentence)
+  else if (outcome === 'rejected') body = t('pay_recorded_body_rejected', amount, teacherInSentence)
   else if (choice.kind === 'cash') body = t('pay_sent_body_cash', teacher, amount)
   else if (choice.method.kind === 'bank')
     body = t('pay_sent_body_bank', teacher, amount, reference ?? '')

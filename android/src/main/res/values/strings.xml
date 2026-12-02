@@ -1095,6 +1095,8 @@
     <string name="pay_offline_body">Your details are kept. Tap send again when you\'re back online.</string>
     <string name="pay_sent_title">Payment sent</string>
     <string name="pay_teacher_fallback">Your teacher</string>
+    <!-- The fallback inside a sentence ("Bring ৳1,500 to your teacher."); pay_teacher_fallback opens one. -->
+    <string name="pay_teacher_fallback_in_sentence">your teacher</string>
     <string name="pay_sent_body_mobile">%1$s will check %2$s by %3$s against TrxID %4$s. You\'ll get a notification when it\'s approved or rejected.</string>
     <string name="pay_sent_body_bank">%1$s will check %2$s sent from account %3$s. You\'ll get a notification when it\'s approved or rejected.</string>
     <string name="pay_sent_body_cash">%1$s will check the %2$s you handed over. You\'ll get a notification when it\'s approved or rejected.</string>
