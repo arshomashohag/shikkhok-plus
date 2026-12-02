@@ -436,6 +436,13 @@ tasks.withType<Test>().configureEach {
         "robolectric.dependency.dir",
         robolectricJarDir.get().asFile.absolutePath,
     )
+    // **Where the screenshot tests write their images** (core/screenshot).
+    // Declared as an output so Gradle never reports the task up to date
+    // with the folder missing, and one folder per test task so the debug
+    // and release runs never overwrite each other's images.
+    val screenshots = layout.buildDirectory.dir("screenshots/$name")
+    systemProperty("shikkhok.screenshots.dir", screenshots.get().asFile.absolutePath)
+    outputs.dir(screenshots)
 }
 
 // The two release-build gates team.md requires: the merged-manifest

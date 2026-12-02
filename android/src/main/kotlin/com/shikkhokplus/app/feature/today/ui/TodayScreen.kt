@@ -464,7 +464,12 @@ private fun AgendaRow(row: ClassRow, unsent: String?, onOpen: (ClassRow) -> Unit
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (unsent.isNotBlank()) {
-                    Text(Numerals.freeText(unsent), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    Text(
+                        Numerals.freeText(unsent),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             } else {
                 ClassStatusLine(row, cancelled)
@@ -622,7 +627,17 @@ private fun VerifyPreviewRow(card: ReviewCard, onOpen: () -> Unit) {
             Text(card.displayName.trim().take(1), style = MaterialTheme.typography.titleMedium)
         }
         Column(Modifier.weight(1f)) {
-            Text(Numerals.freeText(card.displayName), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            // Two lines and an ellipsis, never a silent clip: at the largest
+            // text size a one-line clip dropped a payer's surname whole
+            // ("Rifat Saha" drew as "Rifat"), and the name is what the
+            // teacher checks the payment against. Found by the screenshot
+            // tests (core/screenshot).
+            Text(
+                Numerals.freeText(card.displayName),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 "${methodName(card)} · ${monthYear(card.period)} · ${ago(card.submittedAt)}",
                 style = MaterialTheme.typography.bodySmall,

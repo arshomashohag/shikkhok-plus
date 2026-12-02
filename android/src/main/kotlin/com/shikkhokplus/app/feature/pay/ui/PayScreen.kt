@@ -579,7 +579,7 @@ private fun ColumnScope.MethodStep(state: PayUiState.Methods, actions: PayAction
             body =
                 stringResource(
                     R.string.fam_pay_no_methods_body,
-                    teacher ?: stringResource(R.string.pay_teacher_fallback),
+                    teacher ?: stringResource(R.string.pay_teacher_fallback_in_sentence),
                 ),
             tone = BannerTone.NEUTRAL,
         )
@@ -929,7 +929,9 @@ private fun Numbered(n: Int, text: String) {
 
 @Composable
 private fun ColumnScope.CashStep(state: PayUiState.Filling, actions: PayActions) {
-    val teacher = state.scope.teacherName?.let(Numerals::freeText) ?: stringResource(R.string.pay_teacher_fallback)
+    // Mid-sentence in both lines below ("Bring ৳1,500 to your teacher.").
+    val teacher =
+        state.scope.teacherName?.let(Numerals::freeText) ?: stringResource(R.string.pay_teacher_fallback_in_sentence)
     val amount = PayMapper.shownAmount(state.form.amount, state.owed?.owedTogether)
     ShikkhokCard {
         Text(
@@ -1145,8 +1147,11 @@ private fun DateField(paidOn: String, todayIso: String, enabled: Boolean, onPick
 @Composable
 private fun ColumnScope.Sent(state: PayUiState.Sent) {
     val teacher = state.teacherName?.let { Numerals.freeText(it) } ?: stringResource(R.string.pay_teacher_fallback)
+    // "…and your teacher has approved it": the same fallback, inside a sentence.
+    val teacherInSentence =
+        state.teacherName?.let { Numerals.freeText(it) } ?: stringResource(R.string.pay_teacher_fallback_in_sentence)
     val amount = Numerals.money(state.payment.totalAmount)
-    val body = sentBody(state, teacher, amount)
+    val body = sentBody(state, teacher, teacherInSentence, amount)
     ShikkhokCard(
         modifier = Modifier.testTag(TAG_PAY_SENT).semantics { liveRegion = LiveRegionMode.Polite },
     ) {
@@ -1240,12 +1245,16 @@ private fun NextStep(n: Int, title: String, sub: String?) {
  * A resend the teacher already decided says so, rather than "will
  * check": the server answers a replay with the original submission and
  * its stored status.
+ *
+ * Two forms of the teacher's name because the fallback has two: "Your
+ * teacher will check…" opens a sentence, "…and your teacher has approved
+ * it" does not. Bangla has no case, so both read the same there.
  */
 @Composable
-private fun sentBody(state: PayUiState.Sent, teacher: String, amount: String): String =
+private fun sentBody(state: PayUiState.Sent, teacher: String, teacherInSentence: String, amount: String): String =
     when (state.outcome) {
-        SentOutcome.APPROVED -> stringResource(R.string.pay_recorded_body_approved, amount, teacher)
-        SentOutcome.REJECTED -> stringResource(R.string.pay_recorded_body_rejected, amount, teacher)
+        SentOutcome.APPROVED -> stringResource(R.string.pay_recorded_body_approved, amount, teacherInSentence)
+        SentOutcome.REJECTED -> stringResource(R.string.pay_recorded_body_rejected, amount, teacherInSentence)
         SentOutcome.PENDING ->
             when (val choice = state.choice) {
                 PayChoice.Cash -> stringResource(R.string.pay_sent_body_cash, teacher, amount)

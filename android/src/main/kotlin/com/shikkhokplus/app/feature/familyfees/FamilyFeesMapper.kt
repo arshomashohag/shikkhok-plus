@@ -115,4 +115,23 @@ object FamilyFeesMapper {
      * @return Whether "Fees due" heads the tab
      */
     fun anyPayable(seats: List<SeatFees>): Boolean = seats.any { (it as? SeatFees.Loaded)?.payable != null }
+
+    /**
+     * Which line heads the tab, from what the server listed: payable
+     * seats first, then payments being checked.
+     *
+     * **None when a seat failed to load** and nothing else is payable or
+     * being checked: that seat may owe, so "Nothing due now" would claim
+     * what nobody knows, beside the seat's own "couldn't load" notice.
+     *
+     * @param seats Every seat
+     * @return The headline, or null to draw none
+     */
+    fun headline(seats: List<SeatFees>): FeesHeadline? =
+        when {
+            anyPayable(seats) -> FeesHeadline.DUE
+            waitingCount(seats) > 0 -> FeesHeadline.CHECKING
+            seats.any { it is SeatFees.Unavailable } -> null
+            else -> FeesHeadline.NOTHING_DUE
+        }
 }

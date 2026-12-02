@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Schemas } from '../../../api/endpoints'
 import { json, renderScreen } from '../../../test/render'
 import { FeesScreen } from './FeesScreen'
-import { isUnavailable, payablesBySeat, seatDues, waitingCount } from './mappers'
+import { headline, isUnavailable, payablesBySeat, seatDues, waitingCount } from './mappers'
 
 const fetchMock = vi.fn()
 beforeEach(() => vi.stubGlobal('fetch', fetchMock))
@@ -355,6 +355,44 @@ describe('FeesScreen', () => {
     )
   })
 
+  it('heads a seat whose payment is being checked with nothing to pay, not nothing due', async () => {
+    // Physics still owes November while its payment waits: the server
+    // lists the seat as waiting, not payable.
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith('/v1/me/enrollments'))
+        return json(200, [
+          { enrollment_id: 'e1', batch_name: 'Physics A', teacher_display_name: 'Mahfuz' },
+        ])
+      if (url.endsWith('/v1/me/payables')) return json(200, { payable: [] })
+      if (url.includes('enrollment_id=e1')) return json(200, physics)
+      if (url.includes('/extra-fees')) return json(200, { fees: [] })
+      return json(404, {})
+    })
+    show('me')
+    expect(
+      await screen.findByRole('heading', { name: 'Nothing to pay until the teacher checks' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Payments waiting to be checked: 1')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Nothing due now' })).toBeNull()
+  })
+
+  it('names a teacher with no name in lower case inside a sentence', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith('/v1/me/enrollments'))
+        return json(200, [
+          { enrollment_id: 'e1', batch_name: 'Physics A', teacher_display_name: null },
+        ])
+      if (url.endsWith('/v1/me/payables')) return json(200, { payable: [] })
+      if (url.includes('enrollment_id=e1')) return json(200, physics)
+      if (url.includes('/extra-fees')) return json(200, { fees: [] })
+      return json(404, {})
+    })
+    show('me')
+    expect(
+      await screen.findByText("Waiting for your teacher to check it. Please don't pay this again."),
+    ).toBeInTheDocument()
+  })
+
   it('says nothing is due when the server lists nothing payable', async () => {
     fetchMock.mockImplementation(async (url: string) => {
       if (url.endsWith('/v1/me/enrollments'))
@@ -369,6 +407,48 @@ describe('FeesScreen', () => {
     show('me')
     expect(await screen.findByRole('heading', { name: 'Nothing due now' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Notifications/ })).toHaveAttribute('href', '/inbox')
+  })
+})
+
+describe('headline', () => {
+  const payable = payablesBySeat({
+    payable: [
+      {
+        enrollment_id: 'e1',
+        batch_name: 'Physics',
+        period: '2026-11',
+        amount_due: '1200.00',
+        total_due: '1800.00',
+        later_periods: 0,
+        days_late: null,
+        due_date: '2026-11-10',
+      },
+    ],
+  }).get('e1')!
+  const waiting = seatDues(seat('e1', 'Physics'), physics, null, null)
+  const settled = seatDues(seat('e2', 'Chemistry'), { ...chemistry, month_states: [] }, null, null)
+  const failed = {
+    enrollmentId: 'e9',
+    batchName: 'Biology',
+    childName: null,
+    failed: true as const,
+  }
+
+  it('is fees due when anything is payable, even beside a payment being checked', () => {
+    expect(headline([seatDues(seat('e1', 'Physics'), physics, payable, null), waiting])).toBe('due')
+  })
+
+  it('is checking, never nothing due, when the only owed seat waits on a payment', () => {
+    expect(headline([waiting])).toBe('checking')
+  })
+
+  it('is nothing due only when nothing is payable and nothing is being checked', () => {
+    expect(headline([settled])).toBe('nothing_due')
+  })
+
+  it('draws none when a seat failed to load and nothing else is known', () => {
+    expect(headline([settled, failed])).toBeNull()
+    expect(headline([waiting, failed])).toBe('checking')
   })
 })
 

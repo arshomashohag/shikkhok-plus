@@ -22,6 +22,7 @@ from markupsafe import escape
 
 from app.hub.public import render
 from app.hub.public.messages import LOCALES, MESSAGES, t
+from app.hub.public.queries import in_week_order
 from app.hub.public.settings import HUB_MAP_ENV, WEB_APP_URL_ENV
 from app.hub.public.views import (
     AreaNames,
@@ -341,10 +342,99 @@ def test_batch_page_reads_in_visual_order_and_shows_each_fact_once(
         assert str(escape(t("join_note", locale))) in join
         assert body.count("/ui/hub-enquiry?") == 1
         assert body.count(t("seats_free_of", locale, free=6, total=24)) == 1
-        assert body.count("16:00–17:30") == 1  # noqa: RUF001 -- the page's en dash
+        assert body.count("4:00 pm–5:30 pm") == 1  # noqa: RUF001 -- the page's en dash
         assert 'class="badge adm-open"' in body
         assert t("admissions_open", locale) in body
         assert "paid" not in body
+
+
+def test_class_times_run_saturday_first_in_twelve_hours() -> None:
+    """The week the app shows: Saturday to Friday, ``7:00 pm`` not ``19:00``.
+
+    The order is the reader's, not the storage's: ``weekday`` counts
+    Monday as 0, and a batch's times arrive in whatever order they were
+    saved.
+    """
+    stored = [
+        PublicSlot(weekday=4, start="07:30", end="09:00"),  # Fri
+        PublicSlot(weekday=0, start="19:00", end="20:00"),  # Mon
+        PublicSlot(weekday=5, start="12:00", end="13:30"),  # Sat
+        PublicSlot(weekday=6, start="00:15", end="01:00"),  # Sun
+        PublicSlot(weekday=0, start="06:00", end="07:00"),  # Mon, earlier
+    ]
+    ordered = in_week_order(stored)
+    assert [(s.weekday, s.start) for s in ordered] == [
+        (5, "12:00"),
+        (6, "00:15"),
+        (0, "06:00"),
+        (0, "19:00"),
+        (4, "07:30"),
+    ]
+    batch = _batch("a").model_copy(update={"schedule": ordered})
+    view = HubBatchPage(
+        owner=_owner("one"),
+        batch=batch,
+        description=None,
+        syllabus=None,
+        images=[],
+        enquiry_open=False,
+        interest_open=False,
+    )
+    body = _main(render.page(view, "batch.html", "en"))
+    slots = re.findall(r'<span class="slot">([^<]*)</span>', body)
+    assert slots == [
+        "Sat 12:00 pm–1:30 pm",  # noqa: RUF001 -- the page's en dash
+        "Sun 12:15 am–1:00 am",  # noqa: RUF001
+        "Mon 6:00 am–7:00 am",  # noqa: RUF001
+        "Mon 7:00 pm–8:00 pm",  # noqa: RUF001
+        "Fri 7:30 am–9:00 am",  # noqa: RUF001
+    ]
+
+
+def test_the_days_filter_and_the_results_switch_read_as_the_landing_does() -> None:
+    """Days run Saturday first; teachers come before batches, as on the landing."""
+    view = _search(
+        show="batches",
+        filters=HubSearchFilters(
+            district=None, upazila=None, subject=None, level="hsc"
+        ),
+        batch_results=[HubBatchResult(owner=_owner("one"), batch=_batch("a"))],
+        total=1,
+    )
+    body = _main(render.page(view, "search.html", "en"))
+    days = re.findall(r'name="day" value="([a-z]+)"', body)
+    assert days == ["sat", "sun", "mon", "tue", "wed", "thu", "fri"]
+    switch = body.split('<nav class="seg"', 1)[1].split("</nav>", 1)[0]
+    assert switch.index(t("search_show_teachers", "en")) < switch.index(
+        t("search_show_batches", "en")
+    )
+    landing = _main(render.page(_search(), "search.html", "en"))
+    form = landing.split('<fieldset class="seg seg-radio">', 1)[1].split(
+        "</fieldset>", 1
+    )[0]
+    assert form.index('value="teachers"') < form.index('value="batches"')
+
+
+def test_the_runs_classes_badge_never_hangs_off_a_dot() -> None:
+    """On its own line, as on the owner page.
+
+    Joined to the line above by " · ", it wrapped on a phone and left the
+    dot hanging.
+    """
+    owner = _owner("one").model_copy(update={"runs_classes": True})
+    view = HubBatchPage(
+        owner=owner,
+        batch=_batch("a"),
+        description=None,
+        syllabus=None,
+        images=[],
+        enquiry_open=False,
+        interest_open=False,
+    )
+    for locale in LOCALES:
+        body = _main(render.page(view, "batch.html", locale))
+        assert t("runs_classes", locale) in body
+        assert '· <span class="badge' not in body
 
 
 def test_header_and_404_share_one_chrome() -> None:

@@ -26,7 +26,7 @@ import {
   readSeatExtraFees,
 } from '../pay/api'
 import {
-  anyPayable,
+  headline,
   isUnavailable,
   payablesBySeat,
   seatDues,
@@ -206,14 +206,24 @@ export function FeesScreen({ reader }: { reader: Reader }) {
   )
 }
 
-/** "Fees due" or "Nothing due now", and how many payments are being checked. */
+/**
+ * "Fees due", "Nothing to pay until the teacher checks" or "Nothing due
+ * now" (`headline`), and how many payments are being checked.
+ */
 function Headline({ rows }: { rows: SeatRow[] }) {
   const { t } = useT()
-  const due = anyPayable(rows)
+  const shown = headline(rows)
   const checking = waitingCount(rows)
+  if (shown === null) return null
+  const title =
+    shown === 'due'
+      ? t('web_fees_due_title')
+      : shown === 'checking'
+        ? t('fam_fees_checking_title')
+        : t('payments_nothing_due')
   return (
     <section className="card fees-headline" aria-labelledby="fees-headline">
-      <h2 id="fees-headline">{due ? t('web_fees_due_title') : t('payments_nothing_due')}</h2>
+      <h2 id="fees-headline">{title}</h2>
       {checking > 0 ? (
         <p className="meta" style={{ marginBottom: 0 }}>
           {t('web_fees_checking_count', checking)}
@@ -275,7 +285,9 @@ function SeatCard({
 function SeatBody({ reader, row, fresh }: { reader: Reader; row: SeatDues; fresh: boolean }) {
   const { t, lang } = useT()
   const online = useOnline()
+  // "Your teacher did not accept…" opens a sentence; "Waiting for your teacher…" does not.
   const teacher = row.teacherName ?? t('pay_teacher_fallback')
+  const teacherInSentence = row.teacherName ?? t('pay_teacher_fallback_in_sentence')
   const nothing =
     row.owed.length === 0 &&
     row.waiting.length === 0 &&
@@ -326,7 +338,7 @@ function SeatBody({ reader, row, fresh }: { reader: Reader; row: SeatDues; fresh
       ))}
 
       {row.waiting.map((w) => (
-        <PaymentNote key={`w-${w.period}`} kind="waiting" item={w} teacher={teacher} />
+        <PaymentNote key={`w-${w.period}`} kind="waiting" item={w} teacher={teacherInSentence} />
       ))}
       {row.rejected.map((r) => (
         <PaymentNote key={`r-${r.period}`} kind="rejected" item={r} teacher={teacher} />

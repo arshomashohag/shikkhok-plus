@@ -474,6 +474,18 @@ jobs:
           path: android/build/test-results/testDebugUnitTest/
           if-no-files-found: warn
 
+      # The screenshot tests' images (android/src/test/.../core/screenshot):
+      # each screen in English, Bangla, Bangla dark and Bangla at the
+      # largest text size, with a report beside each image. Uploaded on
+      # failure too, because a clipped-text failure is read off the image.
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-screenshots
+          path: android/build/screenshots/testDebugUnitTest/
+          if-no-files-found: warn
+
   web:
     name: web
     runs-on: ubuntu-latest

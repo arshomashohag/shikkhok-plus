@@ -56,10 +56,10 @@ const home = {
   ],
 }
 
-function show() {
+function show(body: typeof home = home) {
   mockSignedIn(
     (_method, url) => {
-      if (url.endsWith('/v1/guardian/home')) return json(200, home)
+      if (url.endsWith('/v1/guardian/home')) return json(200, body)
       if (url.includes('/v1/me/hub/reviews')) return json(200, { batches: [] })
       return undefined
     },
@@ -89,10 +89,21 @@ describe('GuardianHome', () => {
     expect(screen.getByText(/Mahfuz · next: /)).toBeInTheDocument()
   })
 
+  it('says nothing is due only when nothing is payable and nothing is being checked', async () => {
+    show({ ...home, children: home.children.map((c) => ({ ...c, waiting: [] })) })
+    await userEvent.click(await screen.findByRole('radio', { name: /নাফিসা/ }))
+    expect(screen.getByRole('heading', { name: 'Nothing due now' })).toBeInTheDocument()
+  })
+
   it('switching child shows that child’s fees, and a waiting payment opens Fees', async () => {
     show()
     await userEvent.click(await screen.findByRole('radio', { name: /নাফিসা/ }))
-    expect(screen.getByRole('heading', { name: 'Nothing due now' })).toBeInTheDocument()
+    // Her payment is being checked, so there is nothing to pay — and
+    // "Nothing due now" would contradict the waiting payment below it.
+    expect(
+      screen.getByRole('heading', { name: 'Nothing to pay until the teacher checks' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Nothing due now' })).toBeNull()
     expect(screen.queryByRole('link', { name: /^Pay ৳/ })).toBeNull()
     expect(screen.getByText(/ইংরেজি D · /).closest('a')).toHaveAttribute('href', '/fees')
   })

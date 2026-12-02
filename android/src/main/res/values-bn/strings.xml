@@ -1035,6 +1035,7 @@
     <string name="pay_offline_body">আপনার তথ্য রাখা আছে। অনলাইনে ফিরে আবার পাঠান চাপুন।</string>
     <string name="pay_sent_title">পেমেন্ট পাঠানো হয়েছে</string>
     <string name="pay_teacher_fallback">আপনার শিক্ষক</string>
+    <string name="pay_teacher_fallback_in_sentence">আপনার শিক্ষক</string>
     <string name="pay_sent_body_mobile">%1$s %3$s-এ পাঠানো %2$s ট্রানজেকশন আইডি %4$s-এর সাথে মিলিয়ে দেখবেন। অনুমোদন বা প্রত্যাখ্যান হলে আপনি নোটিফিকেশন পাবেন।</string>
     <string name="pay_sent_body_bank">%1$s অ্যাকাউন্ট %3$s থেকে পাঠানো %2$s মিলিয়ে দেখবেন। অনুমোদন বা প্রত্যাখ্যান হলে আপনি নোটিফিকেশন পাবেন।</string>
     <string name="pay_sent_body_cash">%1$s আপনার হাতে দেওয়া %2$s মিলিয়ে দেখবেন। অনুমোদন বা প্রত্যাখ্যান হলে আপনি নোটিফিকেশন পাবেন।</string>
@@ -2561,6 +2562,7 @@
     <!-- Family Fees tab. -->
     <string name="fam_fees_sub_children">আপনার সন্তানেরা</string>
     <string name="fam_fees_due_title">বকেয়া ফি</string>
+    <string name="fam_fees_checking_title">শিক্ষক যাচাই না করা পর্যন্ত কিছু পাঠাতে হবে না</string>
     <string name="fam_fees_checking_count">যাচাইয়ের অপেক্ষায় পেমেন্ট: %1$sটি</string>
     <string name="fam_fees_verifying_note">আপনার পাঠানো পেমেন্ট শিক্ষক যাচাই না করা পর্যন্ত সেই ব্যাচের নিচে “যাচাই চলছে” হিসেবে দেখায়।</string>
     <string name="fam_fees_seat_failed">এই ব্যাচের ফি লোড হয়নি। লোড না হওয়া পর্যন্ত আবার টাকা পাঠাবেন না।</string>

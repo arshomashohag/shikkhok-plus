@@ -1,6 +1,9 @@
 package com.shikkhokplus.app.feature.familyfees
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,6 +17,7 @@ import com.shikkhokplus.app.core.model.Money
 import com.shikkhokplus.app.feature.familyfees.ui.FamilyFeesActions
 import com.shikkhokplus.app.feature.familyfees.ui.FamilyFeesScreen
 import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_ERROR
+import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_HEADLINE
 import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_PAY
 import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_REJECTED
 import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_WAITING
@@ -95,7 +99,70 @@ class FamilyFeesScreenTest {
         }
 
         compose.onNodeWithText("Tasnim").assertExists()
-        compose.onNodeWithText("Nothing due now").assertExists()
+    }
+
+    @Test
+    fun `a payment being checked heads the tab with nothing to pay, never nothing due`() {
+        // The seat still owes December while its payment waits. "Nothing
+        // due now" above "Unpaid ৳1,500" told a guardian the opposite of
+        // the seat underneath it.
+        val owing =
+            chemistry.copy(
+                outstanding = Money.of("1500.00"),
+                owed = listOf(OwedMonth("2026-12", false, Money.of("1500.00"), Money.of("1500.00"), "2026-12-10")),
+            )
+        compose.setContent {
+            ShikkhokTheme {
+                FamilyFeesScreen(
+                    FamilyFeesUiState.Loaded(listOf(FeeGroup("c-1", "Tasnim", listOf(owing))), guardian = true),
+                    FamilyFeesActions(),
+                )
+            }
+        }
+
+        compose
+            .onNodeWithTag(TAG_FEES_HEADLINE)
+            .assert(hasAnyDescendant(hasText("Nothing to pay until the teacher checks")))
+        compose.onNodeWithText("Payments waiting to be checked: 1").assertExists()
+        compose.onNodeWithText("Nothing due now").assertDoesNotExist()
+        // A teacher with no name, inside a sentence: lower case.
+        compose
+            .onNodeWithText("Waiting for your teacher to check it. Please don't pay this again.")
+            .performScrollTo()
+            .assertExists()
+    }
+
+    @Test
+    fun `nothing payable and nothing being checked is nothing due`() {
+        val settled = chemistry.copy(waiting = emptyList())
+        compose.setContent {
+            ShikkhokTheme {
+                FamilyFeesScreen(
+                    FamilyFeesUiState.Loaded(listOf(FeeGroup("me", null, listOf(settled))), guardian = false),
+                    FamilyFeesActions(),
+                )
+            }
+        }
+
+        compose.onNodeWithTag(TAG_FEES_HEADLINE).assert(hasAnyDescendant(hasText("Nothing due now")))
+    }
+
+    @Test
+    fun `a seat that failed to load leaves the tab without a headline`() {
+        compose.setContent {
+            ShikkhokTheme {
+                FamilyFeesScreen(
+                    FamilyFeesUiState.Loaded(
+                        listOf(FeeGroup("me", null, listOf(SeatFees.Unavailable("e-3", "Biology")))),
+                        guardian = false,
+                    ),
+                    FamilyFeesActions(),
+                )
+            }
+        }
+
+        compose.onNodeWithTag(TAG_FEES_HEADLINE).assertDoesNotExist()
+        compose.onNodeWithText("Nothing due now").assertDoesNotExist()
     }
 
     @Test

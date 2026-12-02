@@ -1625,6 +1625,24 @@ a.tile:hover {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--s4);
   }
+  /* Each amount under its own label. Pushed to the cell's right edge, it
+     sat beside the NEXT group's swatch and read as that group's figure
+     ("৳0 ■ 1–30 days late"). */
+  .dues-summary .legend li {
+    flex-wrap: wrap;
+    align-items: baseline;
+    row-gap: 2px;
+  }
+  .dues-summary .legend .grow {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .dues-summary .legend .amount {
+    flex-basis: 100%;
+    padding-left: calc(12px + var(--s2));
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Sign-up's account type: three large tiles, one chosen. */

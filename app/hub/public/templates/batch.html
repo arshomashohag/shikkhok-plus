@@ -14,7 +14,12 @@
 <header class="detail-head">
 <p class="kicker">{{ m("batch_kicker") }}{% if batch.class_levels %} · {{ labels("hub_level_", batch.class_levels) }}{% endif %}</p>
 <h1>{{ title(batch) }}</h1>
-<p class="meta"><a href="/hub/{{ locale }}/t/{{ owner.slug }}">{{ owner.public_name }}</a> · {{ m("kind_" ~ owner.kind) }}{% if owner.runs_classes %} · <span class="badge badge-info">{{ m("runs_classes") }}</span>{% endif %}</p>
+<p class="meta"><a href="/hub/{{ locale }}/t/{{ owner.slug }}">{{ owner.public_name }}</a> · {{ m("kind_" ~ owner.kind) }}</p>
+{#- The badge on its own line, as on the owner page: joined to the line
+    above by " · ", it wrapped on a phone and left the dot hanging. -#}
+{% if owner.runs_classes %}
+<p><span class="badge badge-info">{{ m("runs_classes") }}</span></p>
+{% endif %}
 {% with rating = batch.rating %}{% include "_rating.html" %}{% endwith %}
 </header>
 <aside class="side" aria-labelledby="join-heading">
@@ -53,7 +58,7 @@
 <dl class="kv">
 {% if batch.schedule %}
 <dt>{{ m("batch_schedule") }}</dt>
-<dd>{% for slot in batch.schedule %}<span class="slot">{{ weekday(slot.weekday) }} {{ slot.start }}–{{ slot.end }}</span>{% endfor %}</dd>
+<dd>{% for slot in batch.schedule %}<span class="slot">{{ weekday(slot.weekday) }} {{ clock(slot.start) }}–{{ clock(slot.end) }}</span>{% endfor %}</dd>
 {% endif %}
 {% if batch.class_levels %}
 <dt>{{ m("batch_levels") }}</dt>

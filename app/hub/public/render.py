@@ -43,7 +43,6 @@ from app.hub.public.queries import (
     DISTANCES_KM,
     FEE_LIMITS,
     TIMES_OF_DAY,
-    WEEKDAYS,
 )
 from app.hub.public.ratings import month_label
 from app.hub.public.registry import registered_views
@@ -128,6 +127,11 @@ _PAGE_TEMPLATES: Final[dict[type[BaseModel], str]] = {
 
 #: Weekday keys, Monday first, as ``PublicSlot.weekday`` counts.
 _WEEKDAYS: Final[tuple[str, ...]] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+#: The same keys in the order a reader meets them: the Bangladeshi week,
+#: Saturday to Friday, as the app's own schedules run. Display order only;
+#: the ``day`` filter's values are :data:`WEEKDAYS` whatever the order.
+_WEEK_SHOWN: Final[tuple[str, ...]] = ("sat", "sun", "mon", "tue", "wed", "thu", "fri")
 
 #: The class levels the landing page offers as one-tap links, each a
 #: ``level`` search: the levels families search by most often in the
@@ -646,6 +650,19 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         """
         return ", ".join(label(prefix, value) for value in values)
 
+    def clock(hhmm: str) -> str:
+        """Say a class time as the app does: ``7:00 pm``.
+
+        Twelve-hour with ``am``/``pm`` in both locales, the rule the app
+        and the web client follow (``Numerals``, ``formatClock``), so a
+        time on the hub reads the same as on the batch's own screen.
+
+        :param hhmm: ``HH:MM``
+        :return: The time
+        """
+        hour, minute = int(hhmm[:2]), hhmm[3:5]
+        return f"{hour % 12 or 12}:{minute} {'pm' if hour >= 12 else 'am'}"
+
     def weekday(number: int) -> str:
         """Name a weekday, Monday as 0.
 
@@ -811,6 +828,7 @@ def _helpers(locale: Locale) -> dict[str, Any]:
         "label": label,
         "labels": labels,
         "weekday": weekday,
+        "clock": clock,
         "area": area,
         "area_name": area_name,
         "by_name": by_name,
@@ -1239,7 +1257,7 @@ def _search_context(view: HubSearchPage, locale: Locale) -> dict[str, Any]:
     return {
         "hidden_filters": hidden,
         "filtered": bool(applied or batch_filters),
-        "weekdays": WEEKDAYS,
+        "weekdays": _WEEK_SHOWN,
         "times_of_day": TIMES_OF_DAY,
         "fee_limits": FEE_LIMITS,
         "distances_km": DISTANCES_KM,

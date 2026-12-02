@@ -37,7 +37,7 @@ import functools
 import math
 import re
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Final, Literal
 
 import sqlalchemy as sa
@@ -89,6 +89,7 @@ __all__ = [
     "TIMES_OF_DAY",
     "WEEKDAYS",
     "batch_page",
+    "in_week_order",
     "owner_page",
     "search",
     "sitemap",
@@ -122,6 +123,9 @@ AREA_CODE: Final[re.Pattern[str]] = re.compile(r"[A-Z]{2}[0-9]{2,10}")
 #: The longest subject a filter reads: the listing editor's tag limit, so
 #: a longer one could match no tag and is ignored rather than echoed.
 MAX_SUBJECT_LENGTH: Final[int] = 40
+
+#: ``PublicSlot.weekday`` for Saturday, where the Bangladeshi week starts.
+_SATURDAY: Final = 5
 
 #: The ``day`` filter's keys, Monday first as ``PublicSlot.weekday`` counts.
 WEEKDAYS: Final[tuple[str, ...]] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -558,6 +562,19 @@ def _teacher_names(
     return names
 
 
+def in_week_order(slots: Iterable[PublicSlot]) -> list[PublicSlot]:
+    """Order class times as a reader meets them: Saturday first.
+
+    The Bangladeshi week runs Saturday to Friday, and so do the app's own
+    schedules. ``weekday`` counts Monday as 0, so Saturday sorts first and
+    Friday last; times on one day run earliest first.
+
+    :param slots: A batch's weekly class times, in any order
+    :return: The same times, Saturday first
+    """
+    return sorted(slots, key=lambda slot: ((slot.weekday - _SATURDAY) % 7, slot.start))
+
+
 def _batch_card(
     row: Any,
     owner: HubOwnerCard,
@@ -582,7 +599,7 @@ def _batch_card(
     schedule = (
         None
         if row.schedule is None
-        else [PublicSlot.model_validate(slot) for slot in row.schedule]
+        else in_week_order(PublicSlot.model_validate(slot) for slot in row.schedule)
     )
     return HubBatchCard(
         report_id=row.batch_id,
