@@ -1,0 +1,100 @@
+{
+  "path": "/children",
+  "capturedAt": "2026-12-03T00:43:27.740Z",
+  "routes": {
+    "/v1/me": {
+      "status": 200,
+      "body": {
+        "lenses": [
+          {
+            "kind": "guardian",
+            "count": 1
+          }
+        ],
+        "workspaces": [],
+        "self_name": "Shahidul Rahman",
+        "address": null,
+        "address_house": "House 45, Flat C",
+        "address_road": "Road 17, Mirpur 9",
+        "address_city": "Dhaka",
+        "address_postcode": "1216",
+        "phone": "+8801700000021",
+        "email": null,
+        "has_password": true,
+        "username": "demo992000",
+        "username_required": false
+      }
+    },
+    "/v1/me/mfa": {
+      "status": 200,
+      "body": {
+        "enabled": false,
+        "enabled_at": null,
+        "recovery_codes_left": 0,
+        "recommended": false,
+        "required": false
+      }
+    },
+    "/v1/guardian/home": {
+      "status": 200,
+      "body": {
+        "children": [
+          {
+            "key": "4f0bbb0a-216e-49f7-9ca8-2acc85f9152d",
+            "display_name": "Sadia Rahman",
+            "batch_count": 1,
+            "next_payment": null,
+            "waiting": [
+              {
+                "batch_name": "SSC 2027 Science - Morning",
+                "period": "2026-12",
+                "amount": "1500.00",
+                "channel": "Nagad",
+                "submitted_at": "2026-12-02T04:08:25.277968Z"
+              }
+            ],
+            "latest_results": [
+              {
+                "enrollment_id": "4f0bbb0a-216e-49f7-9ca8-2acc85f9152d",
+                "batch_name": "SSC 2027 Science - Morning",
+                "title": "Weekly Test - Physics (05 Nov)",
+                "date": "2026-11-05",
+                "marks": 16.5,
+                "total_marks": 25,
+                "previous_marks": 16.5,
+                "trend": "same"
+              }
+            ],
+            "batches": [
+              {
+                "enrollment_id": "4f0bbb0a-216e-49f7-9ca8-2acc85f9152d",
+                "batch_name": "SSC 2027 Science - Morning",
+                "teacher_display_name": null,
+                "next_session": {
+                  "date": "2026-12-03",
+                  "start_time": "07:30:00",
+                  "end_time": "08:30:00",
+                  "starts_in_minutes": 47,
+                  "moved": false,
+                  "subject_name": null
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/hub/reviewable": {
+      "status": 200,
+      "body": [
+        {
+          "batch_id": "e395aea3-0d4b-469c-9514-ef60b9269be5",
+          "batch_title": "SSC 2027 Science - Morning",
+          "owner_public_name": "Farzana Haque",
+          "state": "eligible",
+          "eligible_from": null
+        }
+      ]
+    }
+  }
+}

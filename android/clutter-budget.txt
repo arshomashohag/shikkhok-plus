@@ -1,0 +1,14 @@
+# Clutter budget: each screenshot test's first screen, in English and
+# Bangla at the default text size. Written by
+#   ./gradlew :android:writeClutterBudget
+# screen variant words pieces sizes
+batch-students bn 73 24 2
+batch-students en 69 24 2
+guardian-fees bn 79 20 4
+guardian-fees en 79 20 4
+guardian-home bn 65 29 5
+guardian-home en 63 29 5
+teacher-dues bn 86 37 5
+teacher-dues en 85 37 5
+teacher-today bn 88 38 4
+teacher-today en 81 38 4

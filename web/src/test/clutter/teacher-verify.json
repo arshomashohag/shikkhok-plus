@@ -1,0 +1,467 @@
+{
+  "path": "/verify",
+  "capturedAt": "2026-12-03T00:43:25.364Z",
+  "routes": {
+    "/v1/me": {
+      "status": 200,
+      "body": {
+        "lenses": [
+          {
+            "kind": "teacher",
+            "count": 3
+          }
+        ],
+        "workspaces": [
+          {
+            "owner_id": "144b6a1b-476f-42e9-b7c6-4d36a8b1253e",
+            "kind": "solo",
+            "name": null
+          }
+        ],
+        "self_name": null,
+        "address": null,
+        "address_house": null,
+        "address_road": null,
+        "address_city": null,
+        "address_postcode": null,
+        "phone": "+8801700000000",
+        "email": null,
+        "has_password": true,
+        "username": "demo333333",
+        "username_required": false
+      }
+    },
+    "/v1/claims/queue": {
+      "status": 200,
+      "body": {
+        "pending": [
+          {
+            "submission_id": "cfe87a79-4d92-401b-be31-7fcfa1da9276",
+            "batch_name": "SSC 2027 Science - Evening",
+            "children": [
+              {
+                "claim_id": "dbcd894b-a948-4b05-a850-89ec72775b4d",
+                "enrollment_id": "8093d6be-9b6e-4374-bd27-53ac52184445",
+                "display_name": "Rifat Saha",
+                "period": "2026-12",
+                "owed": "1200.00",
+                "approved_amount": null
+              }
+            ],
+            "owed_together": "1200.00",
+            "total_amount": "1200.00",
+            "comparison": "matches",
+            "difference": "0.00",
+            "method": {
+              "kind": "mobile",
+              "channel": null,
+              "method_id": "80495c3a-8f15-40f0-ac64-110f5d3f9724",
+              "provider": "bKash",
+              "mobile_number": "01700000000",
+              "account_number": null,
+              "account_name": null,
+              "branch_name": null,
+              "note": "Personal number. Use Send Money."
+            },
+            "transaction_id": "F2YVFHKTNA",
+            "from_account": null,
+            "paid_on": "2026-12-01",
+            "submitted_at": "2026-12-01T14:18:00Z",
+            "submitted_by": "guardian",
+            "submitter_phone": "+8801700000022",
+            "payer_note": null,
+            "status": "pending",
+            "decision_note": null,
+            "decided_at": null,
+            "duplicate_of": null,
+            "purpose": "monthly",
+            "extra_fee": null,
+            "requested_purpose": "monthly",
+            "requested_extra_fee": null,
+            "extra_fee_options": [
+              {
+                "extra_fee_id": "1af7f1e4-5dcd-42bf-999c-b9ff676eca50",
+                "purpose": "exam",
+                "label": "Model test fee",
+                "due_on": "2026-10-30"
+              }
+            ]
+          },
+          {
+            "submission_id": "e27c33f3-9e21-4b57-88b7-0f1d69071c81",
+            "batch_name": "SSC 2027 Science - Evening",
+            "children": [
+              {
+                "claim_id": "7b0a9265-1514-4d32-b789-8e60f9c210eb",
+                "enrollment_id": "8093d6be-9b6e-4374-bd27-53ac52184445",
+                "display_name": "Rifat Saha",
+                "period": "2026-12",
+                "owed": "1200.00",
+                "approved_amount": null
+              }
+            ],
+            "owed_together": "1200.00",
+            "total_amount": "1200.00",
+            "comparison": "matches",
+            "difference": "0.00",
+            "method": {
+              "kind": "mobile",
+              "channel": null,
+              "method_id": "80495c3a-8f15-40f0-ac64-110f5d3f9724",
+              "provider": "bKash",
+              "mobile_number": "01700000000",
+              "account_number": null,
+              "account_name": null,
+              "branch_name": null,
+              "note": "Personal number. Use Send Money."
+            },
+            "transaction_id": "WYWNUKCKJU",
+            "from_account": null,
+            "paid_on": "2026-12-01",
+            "submitted_at": "2026-12-01T15:07:00Z",
+            "submitted_by": "guardian",
+            "submitter_phone": "+8801700000022",
+            "payer_note": null,
+            "status": "pending",
+            "decision_note": null,
+            "decided_at": null,
+            "duplicate_of": null,
+            "purpose": "monthly",
+            "extra_fee": null,
+            "requested_purpose": "monthly",
+            "requested_extra_fee": null,
+            "extra_fee_options": [
+              {
+                "extra_fee_id": "1af7f1e4-5dcd-42bf-999c-b9ff676eca50",
+                "purpose": "exam",
+                "label": "Model test fee",
+                "due_on": "2026-10-30"
+              }
+            ]
+          },
+          {
+            "submission_id": "99294db5-5325-426a-bfbd-73af36aaf49e",
+            "batch_name": "SSC 2027 Science - Evening",
+            "children": [
+              {
+                "claim_id": "d876e2e2-4da7-4900-8fca-add4fe876019",
+                "enrollment_id": "41643f31-5634-4d2b-b577-f79d64340425",
+                "display_name": "Shihab Sheikh",
+                "period": "2026-12",
+                "owed": "1800.00",
+                "approved_amount": null
+              }
+            ],
+            "owed_together": "1800.00",
+            "total_amount": "1800.00",
+            "comparison": "matches",
+            "difference": "0.00",
+            "method": {
+              "kind": "mobile",
+              "channel": null,
+              "method_id": "80495c3a-8f15-40f0-ac64-110f5d3f9724",
+              "provider": "bKash",
+              "mobile_number": "01700000000",
+              "account_number": null,
+              "account_name": null,
+              "branch_name": null,
+              "note": "Personal number. Use Send Money."
+            },
+            "transaction_id": "NKX2U5P9MM",
+            "from_account": null,
+            "paid_on": "2026-12-01",
+            "submitted_at": "2026-12-01T16:50:00Z",
+            "submitted_by": "guardian",
+            "submitter_phone": "+8801700000023",
+            "payer_note": "Paid for this month.",
+            "status": "pending",
+            "decision_note": null,
+            "decided_at": null,
+            "duplicate_of": null,
+            "purpose": "monthly",
+            "extra_fee": null,
+            "requested_purpose": "monthly",
+            "requested_extra_fee": null,
+            "extra_fee_options": [
+              {
+                "extra_fee_id": "1af7f1e4-5dcd-42bf-999c-b9ff676eca50",
+                "purpose": "exam",
+                "label": "Model test fee",
+                "due_on": "2026-10-30"
+              }
+            ]
+          },
+          {
+            "submission_id": "c245bd9e-5712-43be-b5a3-6c2f7db47c92",
+            "batch_name": "SSC 2027 Science - Evening",
+            "children": [
+              {
+                "claim_id": "897265e0-7993-4635-b613-7b41f66a721f",
+                "enrollment_id": "718a3e69-a3cf-40c8-9186-6354ed3a6c3f",
+                "display_name": "Junaid Roy",
+                "period": "2026-12",
+                "owed": "1800.00",
+                "approved_amount": null
+              }
+            ],
+            "owed_together": "1800.00",
+            "total_amount": "1800.00",
+            "comparison": "matches",
+            "difference": "0.00",
+            "method": {
+              "kind": "mobile",
+              "channel": null,
+              "method_id": "0f1c330b-7ed5-4476-9985-5be27a917e4c",
+              "provider": "Nagad",
+              "mobile_number": "01700000000",
+              "account_number": null,
+              "account_name": null,
+              "branch_name": null,
+              "note": null
+            },
+            "transaction_id": "QU9UXM68",
+            "from_account": null,
+            "paid_on": "2026-12-01",
+            "submitted_at": "2026-12-01T17:13:00Z",
+            "submitted_by": "guardian",
+            "submitter_phone": "+8801700000024",
+            "payer_note": "Paid for this month.",
+            "status": "pending",
+            "decision_note": null,
+            "decided_at": null,
+            "duplicate_of": null,
+            "purpose": "monthly",
+            "extra_fee": null,
+            "requested_purpose": "monthly",
+            "requested_extra_fee": null,
+            "extra_fee_options": [
+              {
+                "extra_fee_id": "1af7f1e4-5dcd-42bf-999c-b9ff676eca50",
+                "purpose": "exam",
+                "label": "Model test fee",
+                "due_on": "2026-10-30"
+              }
+            ]
+          },
+          {
+            "submission_id": "033bcb85-14b5-4055-99a8-68cd61b4ea59",
+            "batch_name": "SSC 2027 Science - Evening",
+            "children": [
+              {
+                "claim_id": "79e60978-bbad-4c17-bd51-261127f12e05",
+                "enrollment_id": "a21f506a-85ac-43f7-befc-e70db8709c8c",
+                "display_name": "Tasnim Rahman",
+                "period": "2026-12",
+                "owed": "1800.00",
+                "approved_amount": null
+              }
+            ],
+            "owed_together": "1800.00",
+            "total_amount": "1800.00",
+            "comparison": "matches",
+            "difference": "0.00",
+            "method": {
+              "kind": "mobile",
+              "channel": null,
+              "method_id": "80495c3a-8f15-40f0-ac64-110f5d3f9724",
+              "provider": "bKash",
+              "mobile_number": "01700000000",
+              "account_number": null,
+              "account_name": null,
+              "branch_name": null,
+              "note": "Personal number. Use Send Money."
+            },
+            "transaction_id": "88M4KWTQ2V",
+            "from_account": null,
+            "paid_on": "2026-12-01",
+            "submitted_at": "2026-12-01T17:20:00Z",
+            "submitted_by": "guardian",
+            "submitter_phone": "+8801700000025",
+            "payer_note": null,
+            "status": "pending",
+            "decision_note": null,
+            "decided_at": null,
+            "duplicate_of": null,
+            "purpose": "monthly",
+            "extra_fee": null,
+            "requested_purpose": "monthly",
+            "requested_extra_fee": null,
+            "extra_fee_options": [
+              {
+                "extra_fee_id": "1af7f1e4-5dcd-42bf-999c-b9ff676eca50",
+                "purpose": "exam",
+                "label": "Model test fee",
+                "due_on": "2026-10-30"
+              }
+            ]
+          },
+          {
+            "submission_id": "567bb680-7e6e-45cc-923b-4ce87810287a",
+            "batch_name": "SSC 2027 Science - Morning",
+            "children": [
+              {
+                "claim_id": "8a976a51-ff39-4db8-9243-9ddc30188e62",
+                "enrollment_id": "4f0bbb0a-216e-49f7-9ca8-2acc85f9152d",
+                "display_name": "Sadia Rahman",
+                "period": "2026-12",
+                "owed": "1500.00",
+                "approved_amount": null
+              }
+            ],
+            "owed_together": "1500.00",
+            "total_amount": "1500.00",
+            "comparison": "matches",
+            "difference": "0.00",
+            "method": {
+              "kind": "mobile",
+              "channel": null,
+              "method_id": "0f1c330b-7ed5-4476-9985-5be27a917e4c",
+              "provider": "Nagad",
+              "mobile_number": "01700000000",
+              "account_number": null,
+              "account_name": null,
+              "branch_name": null,
+              "note": null
+            },
+            "transaction_id": "KEQW4BBT",
+            "from_account": null,
+            "paid_on": "2026-12-02",
+            "submitted_at": "2026-12-02T04:08:25.277968Z",
+            "submitted_by": "guardian",
+            "submitter_phone": "+8801700000021",
+            "payer_note": null,
+            "status": "pending",
+            "decision_note": null,
+            "decided_at": null,
+            "duplicate_of": null,
+            "purpose": "monthly",
+            "extra_fee": null,
+            "requested_purpose": "monthly",
+            "requested_extra_fee": null,
+            "extra_fee_options": [
+              {
+                "extra_fee_id": "e730e00c-bbc6-4287-a834-1ecf3d2a5053",
+                "purpose": "exam",
+                "label": "Model test fee",
+                "due_on": "2026-10-30"
+              }
+            ]
+          },
+          {
+            "submission_id": "6f10cf04-be8d-4937-9e3f-261d6d39549e",
+            "batch_name": "SSC 2027 Science - Morning",
+            "children": [
+              {
+                "claim_id": "42d822e8-d3fa-44e7-8d69-58ccbc9db90f",
+                "enrollment_id": "013f3513-efa8-49a1-9577-bc1ed9175958",
+                "display_name": "Ritu Sarkar",
+                "period": "2026-12",
+                "owed": "1500.00",
+                "approved_amount": null
+              }
+            ],
+            "owed_together": "1500.00",
+            "total_amount": "1500.00",
+            "comparison": "matches",
+            "difference": "0.00",
+            "method": {
+              "kind": "mobile",
+              "channel": null,
+              "method_id": "80495c3a-8f15-40f0-ac64-110f5d3f9724",
+              "provider": "bKash",
+              "mobile_number": "01700000000",
+              "account_number": null,
+              "account_name": null,
+              "branch_name": null,
+              "note": "Personal number. Use Send Money."
+            },
+            "transaction_id": "PJPE7REWH9",
+            "from_account": null,
+            "paid_on": "2026-12-02",
+            "submitted_at": "2026-12-02T04:08:25.277968Z",
+            "submitted_by": "guardian",
+            "submitter_phone": "+8801700000026",
+            "payer_note": null,
+            "status": "pending",
+            "decision_note": null,
+            "decided_at": null,
+            "duplicate_of": null,
+            "purpose": "monthly",
+            "extra_fee": null,
+            "requested_purpose": "monthly",
+            "requested_extra_fee": null,
+            "extra_fee_options": [
+              {
+                "extra_fee_id": "e730e00c-bbc6-4287-a834-1ecf3d2a5053",
+                "purpose": "exam",
+                "label": "Model test fee",
+                "due_on": "2026-10-30"
+              }
+            ]
+          },
+          {
+            "submission_id": "f372a4a8-8baa-4a68-bbf1-d7953a6e3a0d",
+            "batch_name": "SSC 2027 Science - Morning",
+            "children": [
+              {
+                "claim_id": "4e1ea306-1762-4c1b-9f4c-7329493d0481",
+                "enrollment_id": "113adef8-8651-4822-aa40-31e634e4e685",
+                "display_name": "Nafis Biswas",
+                "period": "2026-12",
+                "owed": "1200.00",
+                "approved_amount": null
+              },
+              {
+                "claim_id": "ff3a9589-85b5-4796-8fd2-db9a3ec2faf0",
+                "enrollment_id": "f0ba4160-8c56-44b7-97b0-36b4e9715fa8",
+                "display_name": "Orin Biswas",
+                "period": "2026-12",
+                "owed": "1200.00",
+                "approved_amount": null
+              }
+            ],
+            "owed_together": "2400.00",
+            "total_amount": "2400.00",
+            "comparison": "matches",
+            "difference": "0.00",
+            "method": {
+              "kind": "mobile",
+              "channel": null,
+              "method_id": "0f1c330b-7ed5-4476-9985-5be27a917e4c",
+              "provider": "Nagad",
+              "mobile_number": "01700000000",
+              "account_number": null,
+              "account_name": null,
+              "branch_name": null,
+              "note": null
+            },
+            "transaction_id": "2S46KMY8",
+            "from_account": null,
+            "paid_on": "2026-12-02",
+            "submitted_at": "2026-12-02T04:08:25.277968Z",
+            "submitted_by": "guardian",
+            "submitter_phone": "+8801700000027",
+            "payer_note": null,
+            "status": "pending",
+            "decision_note": null,
+            "decided_at": null,
+            "duplicate_of": null,
+            "purpose": "monthly",
+            "extra_fee": null,
+            "requested_purpose": "monthly",
+            "requested_extra_fee": null,
+            "extra_fee_options": [
+              {
+                "extra_fee_id": "e730e00c-bbc6-4287-a834-1ecf3d2a5053",
+                "purpose": "exam",
+                "label": "Model test fee",
+                "due_on": "2026-10-30"
+              }
+            ]
+          }
+        ],
+        "decided_recently": []
+      }
+    }
+  }
+}
