@@ -872,6 +872,21 @@ a.card-link:hover {
   background: var(--surface-container);
 }
 
+/* InfoButton: the "i", and the explanation it shows under its row. */
+.info {
+  display: contents;
+}
+.info-btn {
+  margin: -8px -8px -8px 0;
+  color: var(--on-surface-variant);
+}
+.info-text {
+  flex-basis: 100%;
+  margin-top: var(--s2);
+  color: var(--on-surface-variant);
+  font-size: var(--fs-meta);
+}
+
 .fab {
   position: fixed;
   right: var(--s4);

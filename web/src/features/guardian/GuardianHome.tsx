@@ -134,12 +134,10 @@ function ChildView({ child, fresh }: { child: Child; fresh: boolean }) {
 
   return (
     <div>
+      {/* The name only: the batches are listed below, so a count here was
+          the same fact twice (declutter). */}
       <p className="meta" style={{ margin: '0 0 12px' }}>
         <strong>{name}</strong>
-        {' · '}
-        {child.batch_count === 1
-          ? t('guardian_one_batch')
-          : t('guardian_batch_count', child.batch_count)}
       </p>
 
       <div className={wide ? 'dash dash-2' : undefined}>
@@ -221,18 +219,22 @@ function ChildView({ child, fresh }: { child: Child; fresh: boolean }) {
               to={FAMILY_FEES}
               style={{ display: 'flex', gap: 12, alignItems: 'center' }}
             >
+              {/* One row: what it was for and when it was sent, then the
+                  amount over the chip that says it is being checked. */}
               <div className="grow">
                 <div className="title">
                   {w.batch_name} · {formatMonthYear(w.period, lang)}
                 </div>
-                <div className="amount">{Money.fromWire(w.amount).format()}</div>
                 {w.submitted_at ? (
                   <div className="meta">
                     {t('guardian_sent_checking', formatShortDate(w.submitted_at, lang))}
                   </div>
                 ) : null}
               </div>
-              <FeeChip chip={{ kind: 'verifying', amount: null }} />
+              <div className="end">
+                <span className="amount">{Money.fromWire(w.amount).format()}</span>
+                <FeeChip chip={{ kind: 'verifying', amount: null }} />
+              </div>
             </Link>
           ))}
         </div>

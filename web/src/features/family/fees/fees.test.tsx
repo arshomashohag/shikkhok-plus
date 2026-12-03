@@ -5,6 +5,7 @@
  * seat the server did not list, is a money error).
  */
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Schemas } from '../../../api/endpoints'
@@ -234,13 +235,14 @@ describe('FeesScreen', () => {
     const chemistryCard = screen.getByRole('heading', { name: 'Chemistry C' }).closest('section')!
 
     expect(screen.getByRole('heading', { name: 'Fees due' })).toBeInTheDocument()
-    expect(screen.getByText('Payments waiting to be checked: 1')).toBeInTheDocument()
+    // How checking works is behind the info icon, not on the screen (declutter).
+    expect(screen.getByRole('button', { name: 'About payments being checked' })).toBeInTheDocument()
     expect(within(physicsCard).getByRole('link', { name: 'Pay ৳1,800' })).toHaveAttribute(
       'href',
       '/my/e1/pay',
     )
     expect(within(physicsCard).getByText('50 days late')).toBeInTheDocument()
-    expect(within(physicsCard).getByText(/waiting for Mahfuz to check it/i)).toBeInTheDocument()
+    expect(within(physicsCard).getByText("Please don't pay this again.")).toBeInTheDocument()
     expect(within(physicsCard).getByText('৳600 left')).toBeInTheDocument()
     expect(within(chemistryCard).queryByRole('link', { name: /^Pay/ })).toBeNull()
     expect(within(chemistryCard).queryByText(/Wrong TrxID/)).toBeNull()
@@ -372,11 +374,19 @@ describe('FeesScreen', () => {
     expect(
       await screen.findByRole('heading', { name: 'Nothing to pay until the teacher checks' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Payments waiting to be checked: 1')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Nothing due now' })).toBeNull()
+    const info = screen.getByRole('button', { name: 'About payments being checked' })
+    expect(screen.queryByText(/A payment you send shows/)).toBeNull()
+    await userEvent.click(info)
+    expect(info).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByText(
+        'A payment you send shows under its batch as Verifying until the teacher checks it.',
+      ),
+    ).toBeInTheDocument()
   })
 
-  it('names a teacher with no name in lower case inside a sentence', async () => {
+  it('keeps only "don\'t pay this again" on a payment being checked', async () => {
     fetchMock.mockImplementation(async (url: string) => {
       if (url.endsWith('/v1/me/enrollments'))
         return json(200, [
@@ -388,9 +398,9 @@ describe('FeesScreen', () => {
       return json(404, {})
     })
     show('me')
-    expect(
-      await screen.findByText("Waiting for your teacher to check it. Please don't pay this again."),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Please don't pay this again.")).toBeInTheDocument()
+    // The chip says it is being checked; the sentence no longer repeats it.
+    expect(screen.queryByText(/Waiting for/)).toBeNull()
   })
 
   it('says nothing is due when the server lists nothing payable', async () => {
