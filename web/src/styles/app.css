@@ -567,6 +567,42 @@ button.row {
   gap: var(--s1);
   text-align: right;
 }
+/* The shared row (ListRow): a primary line of at most two lines, one meta
+   line, and an exception line, each cut with an ellipsis rather than
+   wrapping into a paragraph. */
+.list-row-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.list-row-meta,
+.list-row-flag {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.list-empty {
+  margin: 0;
+  padding: var(--s4) 20px;
+}
+/* A section heading's count, beside the title rather than in it. */
+.count-pill {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin-inline-start: var(--s2);
+  padding: 0 var(--s2);
+  border-radius: var(--r-pill);
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
 .row.highlight {
   background: var(--surface-container);
 }

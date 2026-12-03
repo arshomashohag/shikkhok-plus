@@ -167,8 +167,9 @@ describe('Today on a wide window', () => {
     })
     renderScreen(<Today />)
     expect(await screen.findByText('৳48,600')).toBeInTheDocument()
-    expect(screen.getByText('Verify payments')).toBeInTheDocument()
-    expect(screen.getByText('4')).toBeInTheDocument()
+    // The tile's figure; the To verify section repeats the count in its pill.
+    const tile = screen.getByText('Verify payments').closest('.kpi') as HTMLElement
+    expect(within(tile).getByText('4')).toBeInTheDocument()
     expect(screen.getByText('Next: Physics · Batch A in 35 min')).toBeInTheDocument()
   })
 })

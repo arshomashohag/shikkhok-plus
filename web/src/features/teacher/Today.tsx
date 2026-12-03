@@ -15,12 +15,14 @@
 import { Link, useNavigate } from 'react-router'
 import { readDues, readToday } from '../../api/endpoints'
 import type { ApiError } from '../../api/errors'
-import { ago, formatClock, formatLongDay, formatShortMonth, initial } from '../../core/format'
+import { ago, formatClock, formatLongDay, initial } from '../../core/format'
 import { useResource } from '../../core/useResource'
 import { useWide } from '../../core/useWide'
 import { useT } from '../../i18n/i18n'
 import {
   Avatar,
+  ListRow,
+  ListSection,
   ErrorCard,
   Loading,
   Section,
@@ -216,22 +218,17 @@ function TodayLoaded({
       ) : null}
 
       <div className="dash dash-3-2 today-grid">
-        <section className="card flush" aria-labelledby="today-classes">
-          <div className="panel-head">
-            <h2 id="today-classes">{t('today_classes_count', model.classes.length)}</h2>
-          </div>
-          {model.classes.length === 0 ? (
-            <div className="meta" style={{ padding: '16px 20px' }}>
-              {t('today_no_classes')}
-            </div>
-          ) : (
-            <ol className="list agenda">
-              {model.classes.map((c) => (
-                <AgendaRow key={c.sessionId} item={c} date={model.date} />
-              ))}
-            </ol>
-          )}
-        </section>
+        <ListSection
+          title={t('today_classes')}
+          count={model.classes.length}
+          empty={t('today_no_classes')}
+          ordered
+          listClassName="agenda"
+        >
+          {model.classes.map((c) => (
+            <AgendaRow key={c.sessionId} item={c} date={model.date} />
+          ))}
+        </ListSection>
 
         <div className="today-side">
           <ToVerifyCard model={model} />
@@ -400,58 +397,46 @@ function AgendaRow({ item, date }: { item: TodayClass; date: string }) {
 }
 
 function ToVerifyCard({ model }: { model: TodayModel }) {
-  const { t, lang } = useT()
+  const { t } = useT()
   return (
-    <section className="card flush" aria-labelledby="today-verify">
-      <div className="panel-head">
-        <h2 id="today-verify">{t('today_to_verify_count', model.toVerifyCount)}</h2>
+    <ListSection
+      title={t('today_to_verify')}
+      count={model.toVerifyCount}
+      action={
         <Link to={paths.verify()} className="btn btn-text btn-small">
           {t('web_today_review_all')}
         </Link>
-      </div>
-      {model.toVerify.length === 0 ? (
-        <div className="meta" style={{ padding: '16px 20px' }}>
-          {t('today_nothing_to_verify')}
-        </div>
-      ) : (
-        <ul className="list">
-          {model.toVerify.map((r) => {
-            const name = reviewName(r)
-            const period = r.children[0]?.period
-            return (
-              <li key={r.submissionId}>
-                <Link className="row" to={paths.payment(r.submissionId)}>
-                  <Avatar letter={initial(name)} />
-                  <div className="grow">
-                    <div className="title">{name}</div>
-                    <div className="meta">
-                      {[
-                        r.batchName,
-                        r.channelLabel,
-                        period ? formatShortMonth(period, lang) : null,
-                        ago(r.submittedAt, new Date(), t),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </div>
-                  </div>
-                  <div className="end">
-                    <span className="amount">{r.totalAmount.format()}</span>
-                    <span className="meta">
-                      {r.comparison === 'matches'
-                        ? t('today_matches_fee')
-                        : r.comparison === 'short'
-                          ? t('verify_line_short', r.difference.format())
-                          : t('verify_line_over', r.difference.format())}
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
+      }
+      empty={t('today_nothing_to_verify')}
+    >
+      {model.toVerify.map((r) => {
+        const name = reviewName(r)
+        return (
+          <ListRow
+            key={r.submissionId}
+            to={paths.payment(r.submissionId)}
+            leading={<Avatar letter={initial(name)} />}
+            primary={name}
+            // One meta line: how it was paid and how long it has waited.
+            // The batch and the fee month are on the payment, a tap away,
+            // where the teacher checks them anyway (declutter).
+            meta={[r.channelLabel, ago(r.submittedAt, new Date(), t)].filter(Boolean).join(' · ')}
+            trailing={
+              <>
+                <span className="amount">{r.totalAmount.format()}</span>
+                <span className="meta">
+                  {r.comparison === 'matches'
+                    ? t('today_matches_fee')
+                    : r.comparison === 'short'
+                      ? t('verify_line_short', r.difference.format())
+                      : t('verify_line_over', r.difference.format())}
+                </span>
+              </>
+            }
+          />
+        )
+      })}
+    </ListSection>
   )
 }
 
