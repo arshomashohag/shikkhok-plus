@@ -1,58 +1,49 @@
 package com.shikkhokplus.app.feature.verify.ui
 
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
-import com.shikkhokplus.app.core.designsystem.Reach
-import com.shikkhokplus.app.core.designsystem.asHeading
-import com.shikkhokplus.app.feature.verify.MethodKind
-import com.shikkhokplus.app.feature.verify.PrimaryAction
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
-import com.shikkhokplus.app.core.designsystem.EmptyState
-import com.shikkhokplus.app.core.designsystem.BannerTone
 import com.shikkhokplus.app.core.designsystem.Banner
-import com.shikkhokplus.app.core.designsystem.TextAction
-import com.shikkhokplus.app.core.designsystem.SecondaryButton
-import com.shikkhokplus.app.core.designsystem.PrimaryButton
+import com.shikkhokplus.app.core.designsystem.BannerTone
+import com.shikkhokplus.app.core.designsystem.EmptyState
 import com.shikkhokplus.app.core.designsystem.ErrorCard
+import com.shikkhokplus.app.core.designsystem.InlineErrorBanner
+import com.shikkhokplus.app.core.designsystem.ListRow
 import com.shikkhokplus.app.core.designsystem.ListScreenScaffold
+import com.shikkhokplus.app.core.designsystem.ListSection
 import com.shikkhokplus.app.core.designsystem.PaymentState
 import com.shikkhokplus.app.core.designsystem.PaymentStateChip
-import com.shikkhokplus.app.core.designsystem.ShikkhokCard
+import com.shikkhokplus.app.core.designsystem.PrimaryButton
+import com.shikkhokplus.app.core.designsystem.RowAvatar
+import com.shikkhokplus.app.core.designsystem.SectionHeading
 import com.shikkhokplus.app.core.designsystem.SkeletonList
 import com.shikkhokplus.app.core.designsystem.Spacing
 import com.shikkhokplus.app.core.designsystem.StateFade
+import com.shikkhokplus.app.core.designsystem.statusColors
+import com.shikkhokplus.app.core.designsystem.listSection
 import com.shikkhokplus.app.core.format.Numerals
 import com.shikkhokplus.app.core.ui.ago
 import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.verify.Comparison
+import com.shikkhokplus.app.feature.verify.MethodKind
+import com.shikkhokplus.app.feature.verify.PrimaryAction
 import com.shikkhokplus.app.feature.verify.RecentRow
 import com.shikkhokplus.app.feature.verify.ReviewCard
 import com.shikkhokplus.app.feature.verify.VerifyUiState
@@ -67,7 +58,11 @@ const val TAG_VERIFY_ALL_CAUGHT_UP: String = "verify_all_caught_up"
  * R1: payments waiting for the teacher to check.
  *
  * Every amount and comparison is the server's; a row names them and
- * opens the payment [TC-9]. **A stale queue keeps its cards** — a
+ * opens the payment [TC-9]. **One row per payment** (declutter): who,
+ * the method and TrxID to match against the teacher's own SMS, the
+ * amount and the server's verdict on it. Approve sits under a row only
+ * when the payment matches exactly and its TrxID is new; anything else
+ * is decided on the payment, a tap away. **A stale queue keeps its cards** — a
  * refresh that failed says so above them — but holds Approve back and
  * says why, because a decision must never be made against figures that
  * may have moved (v2).
@@ -82,7 +77,6 @@ const val TAG_VERIFY_ALL_CAUGHT_UP: String = "verify_all_caught_up"
  * @param decisions What the cards' own buttons do (T4)
  * @param header Fixed above the queue: the Money tab's segments when this
  *   is that tab's first view (v2); nothing by default
- * @param onChange Called with a decided payment to change its decision
  * @param snackbarHostState Where a decision's result toast appears
  * @param selected The payment open beside the queue on a tablet, or null
  */
@@ -97,7 +91,6 @@ fun VerifyScreen(
     onRefresh: (() -> Unit)? = null,
     decisions: QueueDecisions = QueueDecisions(),
     header: @Composable ColumnScope.() -> Unit = {},
-    onChange: (String) -> Unit = onOpen,
     snackbarHostState: SnackbarHostState? = null,
     selected: String? = null,
 ) {
@@ -116,7 +109,7 @@ fun VerifyScreen(
                 VerifyUiState.Loading -> SkeletonList(rows = 3)
 
                 is VerifyUiState.Waiting ->
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LazyColumn {
                         shown.staleKey?.let { key ->
                             item {
                                 InlineErrorBanner(
@@ -125,28 +118,45 @@ fun VerifyScreen(
                                         stringResource(MessageKeys.resolve(key)) + " " +
                                             stringResource(R.string.verify_stale_note),
                                     onRetry = onRefresh,
-                                    modifier = Modifier.testTag(TAG_VERIFY_STALE),
+                                    modifier = Modifier.padding(bottom = 12.dp).testTag(TAG_VERIFY_STALE),
                                 )
                             }
                         }
                         decisions.errorKey?.let { key ->
-                            item { Banner(title = stringResource(MessageKeys.resolve(key)), tone = BannerTone.ERROR) }
+                            item {
+                                Banner(
+                                    title = stringResource(MessageKeys.resolve(key)),
+                                    tone = BannerTone.ERROR,
+                                    modifier = Modifier.padding(bottom = 12.dp),
+                                )
+                            }
                         }
-                        items(shown.pending, key = { it.submissionId }) { card ->
-                            // Keyed rows animate when the queue changes in
-                            // place — a pull that finds a new payment, or
-                            // one already decided dropping out — so the
-                            // teacher sees what changed rather than a list
-                            // that silently became a different list.
+                        listSection(
+                            key = "waiting",
+                            items = shown.pending,
+                            itemKey = { it.submissionId },
+                            heading = {},
+                        ) { card ->
                             QueueRow(
                                 card = card,
                                 decisions = decisions,
                                 stale = shown.stale,
                                 selected = card.submissionId == selected,
-                                modifier = Modifier.animateItem(),
                             ) { onOpen(card.submissionId) }
                         }
-                        if (shown.recent.isNotEmpty()) item { RecentList(shown.recent, onOpen, onChange) }
+                        if (shown.recent.isNotEmpty()) {
+                            listSection(
+                                key = "decided",
+                                items = shown.recent,
+                                itemKey = { it.submissionId },
+                                heading = {
+                                    SectionHeading(
+                                        stringResource(R.string.verify_decided_today),
+                                        count = shown.recent.size,
+                                    )
+                                },
+                            ) { row -> RecentRowItem(row) { onOpen(row.submissionId) } }
+                        }
                     }
 
                 // Scrollable so a pull works here: "all caught up" is the
@@ -161,7 +171,13 @@ fun VerifyScreen(
                             body = stringResource(R.string.verify_all_caught_up_body),
                             modifier = Modifier.testTag(TAG_VERIFY_ALL_CAUGHT_UP),
                         )
-                        if (shown.recent.isNotEmpty()) RecentList(shown.recent, onOpen, onChange)
+                        if (shown.recent.isNotEmpty()) {
+                            ListSection(
+                                title = stringResource(R.string.verify_decided_today),
+                                items = shown.recent,
+                                count = shown.recent.size,
+                            ) { row -> RecentRowItem(row) { onOpen(row.submissionId) } }
+                        }
                     }
 
                 is VerifyUiState.Failed ->
@@ -182,9 +198,6 @@ const val TAG_VERIFY_STALE: String = "verify_stale"
 /** Why a stale card's Approve is off. Not user-visible text. */
 const val TAG_VERIFY_CARD_STALE_REASON: String = "verify_card_stale_reason"
 
-/** A decided row's "Change decision…". Not user-visible text. */
-const val TAG_VERIFY_RECENT_CHANGE: String = "verify_recent_change"
-
 /**
  * The bar's subtitle: how many wait, or that nothing does.
  *
@@ -201,19 +214,20 @@ private fun subtitleOf(state: VerifyUiState): String? =
     }
 
 /**
- * One waiting payment (v2): who, how much and for which months, the one
- * check that matters, the TrxID, and the next step.
+ * One waiting payment as a list row: who, how it came and its TrxID, the
+ * amount and the server's verdict in Today's words, with Approve under it when that is
+ * the whole decision.
  *
- * The filled button follows the server's flags: "Approve ৳1,200" decides
- * a match here; "Approve part ৳800…" and "Approve ৳1,500…" open the
- * approval sheet on the payment; a reused TrxID offers only "Review
- * payment", so it can never be approved from the list.
+ * The meta line leads with the TrxID because it is what the teacher checks
+ * against their own bKash or Nagad SMS before approving from the list;
+ * cash has none, so it says when the payment was reported instead. A
+ * reused TrxID is the row's exception line, in the error colour, and
+ * such a payment is never approved from the list.
  *
  * @param card The payment
- * @param decisions What the buttons do
+ * @param decisions What Approve does
  * @param stale Whether the queue failed to refresh
  * @param selected Whether it is the payment open beside the queue
- * @param modifier Carries the list's item animation
  * @param onClick Called to open it
  */
 @Composable
@@ -222,287 +236,137 @@ private fun QueueRow(
     decisions: QueueDecisions,
     stale: Boolean,
     selected: Boolean,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    // **A reused transaction ID is flagged on the queue, not only in
-    // the detail** (T4 "Error · duplicate"): the red outline is what
-    // stops a teacher approving it from the list without opening it.
-    val outline =
-        when {
-            card.duplicate != null ->
-                Modifier.border(1.5.dp, MaterialTheme.colorScheme.error, MaterialTheme.shapes.medium)
-            selected -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
-            else -> Modifier
-        }
-    val check = checkLine(card)
-    val spoken =
-        stringResource(
-            R.string.verify_card_spoken,
-            Numerals.freeText(card.displayName),
-            Numerals.money(card.totalAmount),
-            check,
+    val shade = if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier
+    val verdict = verdictOf(card)
+    val verdictInk =
+        if (card.comparison == Comparison.SHORT) MaterialTheme.statusColors.partialInk
+        else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(shade) {
+        ListRow(
+            modifier = Modifier.testTag(TAG_VERIFY_CARD),
+            primary = Numerals.freeText(card.displayName),
+            meta = queueMeta(card),
+            flag = checkLine(card).takeIf { card.duplicate != null },
+            leading = { RowAvatar(card.displayName) },
+            trailing = {
+                Text(
+                    Numerals.money(card.totalAmount),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                )
+                verdict?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = verdictInk, textAlign = TextAlign.End)
+                }
+            },
+            onClick = onClick,
+            onClickLabel = stringResource(R.string.verify_review_payment),
         )
-    ShikkhokCard(
-        modifier
-            .testTag(TAG_VERIFY_CARD)
-            .then(outline)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.verify_review_payment),
-                onClick = onClick,
-            ),
-    ) {
-        Row(
-            Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Initial(card.displayName)
-            Column(Modifier.weight(1f)) {
-                Text(Numerals.freeText(card.displayName), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    listOfNotNull(
-                        Numerals.freeText(card.batchName),
-                        channelOf(card),
-                        ago(card.submittedAt),
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        val approve = decisions.onApprove
+        if (card.primaryAction == PrimaryAction.APPROVE && approve != null) {
+            Column(
+                Modifier.padding(start = APPROVE_INSET, end = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                PrimaryButton(
+                    text = primaryLabel(card),
+                    onClick = { approve(card) },
+                    enabled = decisions.deciding == null && !stale,
+                    compact = true,
+                    modifier = Modifier.testTag(TAG_VERIFY_CARD_APPROVE),
                 )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(Numerals.money(card.totalAmount), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    coveredMonths(card),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (stale) {
+                    Text(
+                        stringResource(R.string.verify_needs_connection),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag(TAG_VERIFY_CARD_STALE_REASON),
+                    )
+                }
             }
         }
-        CheckChip(card, check)
-        // TrxID and the account it came from (T4), so the teacher can
-        // match the payment against their bKash or Nagad SMS from the
-        // list. Both are absent for cash.
-        trxLine(card)?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag(TAG_VERIFY_CARD_TRX),
-            )
-        }
-        QueueActions(card, decisions, stale, onClick)
     }
 }
 
+/** Approve lines up under the name: the row's start padding, the avatar and its gap. */
+private val APPROVE_INSET = 68.dp
+
 /**
- * The one check as a chip: matches, short, over or a reused TrxID.
+ * The meta line: the TrxID, then how the payment came; with no TrxID
+ * (cash), how it came and when it was reported. "TrxID BJK40OQ1IL ·
+ * bKash", "Cash · 1 d ago". The TrxID leads so that a line cut short at
+ * the largest text size still keeps it.
  *
  * @param card The payment
- * @param words The check, in words
+ * @return The line
  */
 @Composable
-private fun CheckChip(card: ReviewCard, words: String) {
-    val state =
-        when {
-            card.duplicate != null -> PaymentState.OVERDUE
-            card.comparison == Comparison.MATCHES -> PaymentState.PAID
-            else -> PaymentState.PARTIAL
+private fun queueMeta(card: ReviewCard): String {
+    val method =
+        when (card.method.kind) {
+            MethodKind.CASH -> stringResource(R.string.verify_method_cash)
+            else -> card.method.provider?.let(Numerals::freeText)
         }
-    PaymentStateChip(state, words, compact = true)
+    val trx = card.transactionId?.let { stringResource(R.string.verify_queue_trx, Numerals.transactionId(it)) }
+    val parts = if (trx != null) listOf(trx, method) else listOf(method, ago(card.submittedAt))
+    return parts.filterNotNull().joinToString(" · ")
 }
 
 /**
- * The provider a payment went through, such as "bKash", or null.
+ * The server's verdict under the amount, as Today words it: "matches
+ * fee", "৳400 short", "৳300 over"; none for a reused TrxID, whose
+ * exception line says it.
  *
  * @param card The payment
- * @return The provider's name
+ * @return The words, or null
  */
 @Composable
-private fun channelOf(card: ReviewCard): String? =
-    when (card.method.kind) {
-        MethodKind.CASH -> stringResource(R.string.verify_method_cash)
-        else -> card.method.provider?.let(Numerals::freeText)
+private fun verdictOf(card: ReviewCard): String? =
+    when {
+        card.duplicate != null -> null
+        card.comparison == Comparison.MATCHES -> stringResource(R.string.today_matches_fee)
+        card.comparison == Comparison.SHORT ->
+            stringResource(R.string.verify_line_short, Numerals.money(card.difference))
+        else -> stringResource(R.string.verify_line_over, Numerals.money(card.difference))
     }
 
 /**
- * What a queue card's buttons do (T4).
+ * What Approve does on a matching row (T4).
  *
  * @property onApprove Approves a payment as reported, from the queue
  * @property deciding The payment whose approval is in flight, or null
  * @property errorKey Why the last inline approval failed, or null
- * @property onOpenApprove Opens a payment with its approval sheet up;
- *   null opens it plainly
  */
 data class QueueDecisions(
     val onApprove: ((ReviewCard) -> Unit)? = null,
     val deciding: String? = null,
     val errorKey: String? = null,
-    val onOpenApprove: ((String) -> Unit)? = null,
 )
-
-/**
- * Review and the filled button on the card itself (v2).
- *
- * **Approve decides here only when nothing else needs deciding**: the
- * server says the payment matches what is owed and its transaction ID
- * was not used before, and the queue is fresh. A short or over payment's
- * button opens the approval sheet; a reused ID offers only "Review
- * payment"; a stale queue keeps Approve off and says why.
- *
- * @param card The payment
- * @param decisions What the buttons do
- * @param stale Whether the queue failed to refresh
- * @param onOpen Opens the review
- */
-@Composable
-private fun QueueActions(card: ReviewCard, decisions: QueueDecisions, stale: Boolean, onOpen: () -> Unit) {
-    val busy = decisions.deciding != null
-    if (card.primaryAction == PrimaryAction.REJECT_DUPLICATE) {
-        SecondaryButton(
-            text = stringResource(R.string.verify_review_payment),
-            onClick = onOpen,
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_VERIFY_CARD_REVIEW),
-        )
-        return
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SecondaryButton(
-            text = stringResource(R.string.verify_review),
-            onClick = onOpen,
-            enabled = !busy,
-            modifier = Modifier.testTag(TAG_VERIFY_CARD_REVIEW),
-        )
-        val approve = decisions.onApprove
-        if (card.primaryAction == PrimaryAction.APPROVE && approve != null) {
-            PrimaryButton(
-                text = primaryLabel(card),
-                onClick = { approve(card) },
-                enabled = !busy && !stale,
-                compact = true,
-                modifier = Modifier.weight(1f).testTag(TAG_VERIFY_CARD_APPROVE),
-            )
-        } else {
-            val openApprove = decisions.onOpenApprove
-            val tag = if (card.comparison == Comparison.SHORT) TAG_VERIFY_CARD_PARTIAL else TAG_VERIFY_CARD_OPEN_APPROVE
-            PrimaryButton(
-                text = primaryLabel(card),
-                onClick = { openApprove?.invoke(card.submissionId) ?: onOpen() },
-                enabled = !busy,
-                compact = true,
-                modifier = Modifier.weight(1f).testTag(tag),
-            )
-        }
-    }
-    if (stale && card.primaryAction == PrimaryAction.APPROVE) {
-        Text(
-            stringResource(R.string.verify_needs_connection),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(TAG_VERIFY_CARD_STALE_REASON),
-        )
-    }
-}
-
-/** An over payment's "Approve ৳1,500…", which opens the approval sheet. */
-const val TAG_VERIFY_CARD_OPEN_APPROVE: String = "verify_card_open_approve"
-
-/** A short payment's Partial, which opens the approval sheet. */
-const val TAG_VERIFY_CARD_PARTIAL: String = "verify_card_partial"
 
 /** A matching payment's one-tap Approve. */
 const val TAG_VERIFY_CARD_APPROVE: String = "verify_card_approve"
 
-/** Review, for a payment over the fee or with a reused ID. */
-const val TAG_VERIFY_CARD_REVIEW: String = "verify_card_review"
-
 /**
- * "TrxID BJK40OQ1IL · From 01712-345678", or null when neither is known.
+ * One of today's decisions: who, the batch and amount, and the decision.
+ * It opens the payment, which offers "Change decision…".
  *
- * @param card The payment
- * @return The line, or null
+ * @param row The decision
+ * @param onOpen Called to open the payment
  */
 @Composable
-private fun trxLine(card: ReviewCard): String? {
-    val parts =
-        listOfNotNull(
-            card.transactionId?.let { stringResource(R.string.verify_queue_trx, Numerals.transactionId(it)) },
-            card.fromAccount?.let { stringResource(R.string.verify_queue_from, Numerals.phone(it)) },
-        )
-    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-}
-
-/** The TrxID and sender line on a queue card. */
-const val TAG_VERIFY_CARD_TRX: String = "verify_card_trx"
-
-/**
- * A 40dp circle with a name's first letter.
- *
- * @param name The name
- */
-@Composable
-private fun Initial(name: String) {
-    Box(
-        Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            name.trim().take(1),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/**
- * The last day's decisions (v2), each open to "Change decision…".
- *
- * @param rows The decisions, newest first
- * @param onOpen Called with a decided payment to look at again
- * @param onChange Called with a decided payment to change its decision
- */
-@Composable
-private fun RecentList(rows: List<RecentRow>, onOpen: (String) -> Unit, onChange: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.verify_decided_count, Numerals.count(rows.size)),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.asHeading(),
-        )
-        ShikkhokCard {
-            rows.forEach { row ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = Reach.touch)
-                        .clickable(role = Role.Button) { onOpen(row.submissionId) },
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(Numerals.freeText(row.displayName), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "${Numerals.freeText(row.batchName)} · ${Numerals.money(row.amount)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    PaymentStateChip(
-                        if (row.statusKey == "verify.decision.approved") PaymentState.PAID else PaymentState.DUE,
-                        stringResource(recentLabel(row.statusKey)),
-                        compact = true,
-                    )
-                }
-                TextAction(
-                    stringResource(R.string.verify_change_decision),
-                    { onChange(row.submissionId) },
-                    Modifier.testTag(TAG_VERIFY_RECENT_CHANGE),
-                )
-            }
-        }
-    }
+private fun RecentRowItem(row: RecentRow, onOpen: () -> Unit) {
+    ListRow(
+        primary = Numerals.freeText(row.displayName),
+        meta = "${Numerals.freeText(row.batchName)} · ${Numerals.money(row.amount)}",
+        trailing = {
+            PaymentStateChip(
+                if (row.statusKey == "verify.decision.approved") PaymentState.PAID else PaymentState.DUE,
+                stringResource(recentLabel(row.statusKey)),
+                compact = true,
+            )
+        },
+        onClick = onOpen,
+    )
 }
 
 /**

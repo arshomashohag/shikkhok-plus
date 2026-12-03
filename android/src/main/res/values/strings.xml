@@ -1292,7 +1292,6 @@
     <string name="today_total_owed">Total owed across all batches</string>
     <string name="progress_of_child">%1$s\'s progress</string>
     <string name="verify_queue_trx">TrxID %1$s</string>
-    <string name="verify_queue_from">From %1$s</string>
     <!-- Settings (2026-11-05). -->
     <string name="settings_title">Settings</string>
     <string name="settings_section_notifications">NOTIFICATIONS</string>
@@ -2491,9 +2490,7 @@
     <string name="verify_keep_rejected">Keep it rejected</string>
     <string name="verify_toast_approved">Approved %1$s for %2$s · %3$s</string>
     <string name="verify_toast_rejected">Rejected %1$s\'s %2$s</string>
-    <string name="verify_decided_count">Decided today (%1$s)</string>
     <string name="verify_status_rejected">Rejected</string>
-    <string name="verify_card_spoken">%1$s, %2$s, %3$s</string>
     <string name="verify_pane_empty">Choose a payment</string>
     <string name="verify_pane_empty_body">Pick one on the left to check it here, beside the list.</string>
     <string name="dues_open_seat">Open seat</string>

@@ -660,7 +660,7 @@
     <string name="today_exam">পরীক্ষা · %1$s</string>
     <string name="today_next_in">পরের ক্লাস · %1$s মিনিট পরে</string>
     <string name="today_not_recorded">এখনও রেকর্ড হয়নি</string>
-    <string name="today_matches_fee">বেতনের সাথে মিলেছে</string>
+    <string name="today_matches_fee">ফি মিলেছে</string>
     <string name="today_of_fee">%1$s এর মধ্যে</string>
     <string name="today_first_run_title">প্রথম ব্যাচ তৈরি করুন</string>
     <string name="today_step_one">ব্যাচের নাম দিন, ক্লাসের দিন, সময় আর মাসিক বেতন ঠিক করুন।</string>
@@ -1231,7 +1231,6 @@
     <string name="today_total_owed">সব ব্যাচ মিলিয়ে মোট বাকি</string>
     <string name="progress_of_child">%1$s-এর অগ্রগতি</string>
     <string name="verify_queue_trx">TrxID %1$s</string>
-    <string name="verify_queue_from">%1$s থেকে</string>
     <!-- Settings (2026-11-05). -->
     <string name="settings_title">সেটিংস</string>
     <string name="settings_section_notifications">নোটিফিকেশন</string>
@@ -2419,9 +2418,7 @@
     <string name="verify_keep_rejected">প্রত্যাখ্যাতই থাকুক</string>
     <string name="verify_toast_approved">%2$s-এর %1$s অনুমোদিত · %3$s</string>
     <string name="verify_toast_rejected">%1$s-এর %2$s প্রত্যাখ্যাত</string>
-    <string name="verify_decided_count">আজকের সিদ্ধান্ত (%1$s)</string>
     <string name="verify_status_rejected">প্রত্যাখ্যাত</string>
-    <string name="verify_card_spoken">%1$s, %2$s, %3$s</string>
     <string name="verify_pane_empty">একটি পেমেন্ট বেছে নিন</string>
     <string name="verify_pane_empty_body">তালিকার পাশে এখানে যাচাই করতে বাঁ দিক থেকে একটি বেছে নিন।</string>
     <string name="dues_open_seat">আসন খুলুন</string>

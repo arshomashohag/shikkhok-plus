@@ -20,11 +20,9 @@ import com.shikkhokplus.app.core.network.RecentDecisionDto
 import com.shikkhokplus.app.core.network.VerificationQueueDto
 import com.shikkhokplus.app.feature.auth.AuthResult
 import com.shikkhokplus.app.feature.verify.ui.QueueDecisions
+import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_CARD
 import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_CARD_APPROVE
-import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_CARD_OPEN_APPROVE
-import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_CARD_REVIEW
 import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_CARD_STALE_REASON
-import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_RECENT_CHANGE
 import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_STALE
 import com.shikkhokplus.app.feature.verify.ui.VerifyScreen
 import com.shikkhokplus.app.feature.verify.ui.coveredMonths
@@ -233,16 +231,15 @@ class VerifyV2Test {
         assertEquals(Money.of("2000.00"), assertNotNull(model.result.value).approved)
     }
 
-    private fun showQueue(state: VerifyUiState, decisions: QueueDecisions, onChange: (String) -> Unit = {}) {
+    private fun showQueue(state: VerifyUiState, decisions: QueueDecisions, onOpen: (String) -> Unit = {}) {
         compose.setContent {
             ShikkhokTheme {
                 VerifyScreen(
                     state = state,
                     onBack = null,
-                    onOpen = {},
+                    onOpen = onOpen,
                     onRetry = {},
                     decisions = decisions,
-                    onChange = onChange,
                 )
             }
         }
@@ -261,27 +258,32 @@ class VerifyV2Test {
     }
 
     @Test
-    fun `a reused TrxID offers only review, and an over payment opens the sheet`() {
+    fun `a reused TrxID or an over payment has no Approve on the list, and its row opens it`() {
         val opened = mutableListOf<String>()
         showQueue(
             VerifyUiState.Waiting(
-                listOf(card(review().copy(duplicateOf = earlier)), card(review(comparison = "over", id = "s-2"))),
+                listOf(
+                    card(review().copy(duplicateOf = earlier)),
+                    card(review(comparison = "over", difference = "300.00", id = "s-2")),
+                ),
                 emptyList(),
             ),
-            QueueDecisions(onApprove = {}, onOpenApprove = { opened += it }),
+            QueueDecisions(onApprove = {}),
+            onOpen = { opened += it },
         )
 
         compose.onAllNodesWithTag(TAG_VERIFY_CARD_APPROVE).assertCountEquals(0)
+        // The reused TrxID is the row's exception line; the over payment says by how much.
         compose.onNodeWithText("TrxID used before · 12 Oct 2026", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithTag(TAG_VERIFY_CARD_REVIEW).assertCountEquals(2)
-        compose.onNodeWithTag(TAG_VERIFY_CARD_OPEN_APPROVE).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("৳300 over", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithTag(TAG_VERIFY_CARD)[1].performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf("s-2"), opened)
     }
 
     @Test
-    fun `a decision from today offers change decision`() {
-        val changed = mutableListOf<String>()
+    fun `a decision from today opens its payment, where it can be changed`() {
+        val opened = mutableListOf<String>()
         val recent =
             RecentDecisionDto("s-9", "Nabil", "Physics A", "approved", Money.of("1200.00"), "2026-11-30T08:00:00Z")
         showQueue(
@@ -289,12 +291,12 @@ class VerifyV2Test {
                 VerifyStateMapper.afterLoad(VerificationQueueDto(decidedRecently = listOf(recent))),
             ),
             QueueDecisions(),
-            onChange = { changed += it },
+            onOpen = { opened += it },
         )
 
-        compose.onNodeWithText("Decided today (1)").assertExists()
-        compose.onNodeWithTag(TAG_VERIFY_RECENT_CHANGE).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Decided today", substring = true).assertExists()
+        compose.onNodeWithText("Nabil").performSemanticsAction(SemanticsActions.OnClick)
 
-        assertEquals(listOf("s-9"), changed)
+        assertEquals(listOf("s-9"), opened)
     }
 }

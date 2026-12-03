@@ -43,7 +43,13 @@ import com.shikkhokplus.app.feature.guardian.ui.GuardianActions
 import com.shikkhokplus.app.feature.guardian.ui.GuardianHomeScreen
 import com.shikkhokplus.app.feature.today.TodayStateMapper
 import com.shikkhokplus.app.feature.today.ui.TodayScreen
+import com.shikkhokplus.app.core.network.RecentDecisionDto
+import com.shikkhokplus.app.core.network.ReviewMethodDto
+import com.shikkhokplus.app.core.network.VerificationQueueDto
+import com.shikkhokplus.app.feature.verify.VerifyStateMapper
 import com.shikkhokplus.app.feature.verify.review
+import com.shikkhokplus.app.feature.verify.ui.QueueDecisions
+import com.shikkhokplus.app.feature.verify.ui.VerifyScreen
 import com.shikkhokplus.app.feature.verify.reviewChild
 import com.shikkhokplus.app.navigation.navDestinationsFor
 
@@ -339,6 +345,64 @@ class BatchStudentsScreenshot : ScreenshotTest() {
             onCancelRemoval = {},
             onRetry = {},
             onRetryFees = {},
+        )
+    }
+}
+
+/** R1, the payments waiting for the teacher to check. */
+class TeacherVerifyScreenshot : ScreenshotTest() {
+    override val name = "teacher-verify"
+
+    private fun decided(id: String, name: String, batch: String, status: String, amount: String) =
+        RecentDecisionDto(id, name, batch, status, Money.of(amount), "2026-12-02T08:00:00Z")
+
+    private val queue =
+        VerificationQueueDto(
+            pending =
+                listOf(
+                    review(
+                        id = "s-1",
+                        total = "1200.00",
+                        owedTogether = "1200.00",
+                        children = listOf(reviewChild("e-1", "Rifat Saha", "1200.00")),
+                    ).copy(batchName = EVENING),
+                    review(
+                        id = "s-2",
+                        comparison = "short",
+                        total = "1000.00",
+                        owedTogether = "1500.00",
+                        difference = "500.00",
+                        children = listOf(reviewChild("e-2", "তাসনিম জাহান", "1500.00")),
+                    ).copy(batchName = MORNING),
+                    review(
+                        id = "s-3",
+                        total = "2000.00",
+                        owedTogether = "2000.00",
+                        children = listOf(reviewChild("e-3", "Nafis Alam"), reviewChild("e-4", "Afia Alam")),
+                    ).copy(batchName = SPECIAL),
+                    review(
+                        id = "s-4",
+                        total = "1500.00",
+                        owedTogether = "1500.00",
+                        children = listOf(reviewChild("e-5", "Prova Saha", "1500.00")),
+                        method = ReviewMethodDto(kind = "cash"),
+                    ).copy(batchName = MORNING, transactionId = null),
+                ),
+            decidedRecently =
+                listOf(
+                    decided("s-9", "Ishita Uddin", EVENING, "approved", "1200.00"),
+                    decided("s-8", "Rashed Chowdhury", MORNING, "rejected", "1500.00"),
+                ),
+        )
+
+    @Composable
+    override fun Screen() {
+        VerifyScreen(
+            state = VerifyStateMapper.afterLoad(queue),
+            onBack = null,
+            onOpen = {},
+            onRetry = {},
+            decisions = QueueDecisions(onApprove = {}),
         )
     }
 }
