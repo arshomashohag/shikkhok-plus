@@ -71,7 +71,6 @@
   "web_dues_batch_filter": "ব্যাচ",
   "web_dues_search": "নাম দিয়ে খুঁজুন",
   "web_dues_totals_note": "দলের মোট হিসাব দলের সবার, শুধু এই ফিল্টারে দেখানো সারির নয়।",
-  "web_dues_remind_where": "রিমাইন্ডার অ্যাপে দেখা যায়, কত বকেয়া সহ। কখনও SMS-এ নয়।",
   "web_dues_remind_reach": "কারা পাবে",
   "web_dues_remind_channel": "তারা নোটিফিকেশনে দেখবে, আর নোটিফিকেশন চালু থাকলে ফোনেও। কখনও SMS নয়।",
   "web_dues_not_now": "এখন নয়",

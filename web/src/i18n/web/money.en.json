@@ -71,7 +71,6 @@
   "web_dues_batch_filter": "Batch",
   "web_dues_search": "Search by name",
   "web_dues_totals_note": "Group totals are for everyone in the group, not only the rows this filter shows.",
-  "web_dues_remind_where": "Reminders appear in the app, with what they owe. Never by SMS.",
   "web_dues_remind_reach": "Who it reaches",
   "web_dues_remind_channel": "They'll see it in Notifications, and on their phone if notifications are on. Never an SMS.",
   "web_dues_not_now": "Not now",

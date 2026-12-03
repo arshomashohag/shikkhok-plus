@@ -183,7 +183,7 @@ class StudentsTabTest {
         render(RosterUiState.Loaded("Physics A", listOf(row("Rahim", studentState = LinkState.PENDING)), null))
 
         // One meta line: what the teacher may act on comes first (declutter).
-        compose.onNodeWithText("Not answered yet", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Hasn't accepted yet", useUnmergedTree = true).assertExists()
     }
 
     @Test

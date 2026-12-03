@@ -173,7 +173,7 @@
          describes it. -->
     <string name="roster_link_student">Student</string>
     <string name="roster_link_guardian">Guardian</string>
-    <string name="roster_link_pending">Not answered yet</string>
+    <string name="roster_link_pending">Hasn\'t accepted yet</string>
     <string name="roster_link_accepted">Joined</string>
     <string name="roster_link_declined">Declined</string>
     <!-- `absent` is a fourth VALUE, not a null: a seat with no guardian
@@ -770,7 +770,7 @@
     <string name="batch_no_guardian">No guardian added</string>
     <string name="batch_guardian_declined">Guardian declined</string>
     <string name="batch_guardian">Guardian %1$s</string>
-    <string name="batch_not_answered">Not answered yet</string>
+    <string name="batch_not_answered">Hasn\'t accepted yet</string>
     <string name="batch_fee_verifying">Verifying %1$s</string>
     <string name="batch_fee_overdue">%1$s · %2$s days</string>
     <string name="batch_fee_left">%1$s left</string>
@@ -2786,4 +2786,6 @@
     <!-- Fees: the info icon beside the headline, and the one line kept on a payment being checked (declutter). -->
     <string name="fam_fees_checking_info">About payments being checked</string>
     <string name="fam_fees_waiting_short">Please don\'t pay this again.</string>
+    <!-- Dues: the info icon beside Remind (declutter). -->
+    <string name="dues_remind_info">About reminders</string>
 </resources>

@@ -45,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
 import com.shikkhokplus.app.core.ui.agoMillis
@@ -58,6 +57,7 @@ import com.shikkhokplus.app.core.designsystem.ListScreenScaffold
 import com.shikkhokplus.app.core.designsystem.MoneyTotal
 import com.shikkhokplus.app.core.designsystem.PaymentState
 import com.shikkhokplus.app.core.designsystem.PaymentStateChip
+import com.shikkhokplus.app.core.designsystem.InfoButton
 import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokCard
 import com.shikkhokplus.app.core.designsystem.listSection
@@ -573,23 +573,24 @@ private fun RemindBar(count: Int, sending: Boolean, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
-        PrimaryButton(
-            text = stringResource(R.string.dues_remind_button, Numerals.count(count)),
-            onClick = onClick,
-            enabled = !sending,
-            modifier = Modifier.fillMaxWidth().testTag(TAG_DUES_REMIND),
-            leading = {
-                Icon(painterResource(R.drawable.ic_bell), contentDescription = null, Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-            },
-        )
-        Text(
-            stringResource(R.string.dues_remind_where),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        // Where a reminder goes is one tap away beside the button
+        // (declutter); the confirmation says it again before anything is sent.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PrimaryButton(
+                text = stringResource(R.string.dues_remind_button, Numerals.count(count)),
+                onClick = onClick,
+                enabled = !sending,
+                modifier = Modifier.weight(1f).testTag(TAG_DUES_REMIND),
+                leading = {
+                    Icon(painterResource(R.drawable.ic_bell), contentDescription = null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                },
+            )
+            InfoButton(
+                text = stringResource(R.string.dues_remind_where),
+                label = stringResource(R.string.dues_remind_info),
+            )
+        }
     }
 }
 

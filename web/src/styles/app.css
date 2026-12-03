@@ -912,6 +912,15 @@ a.card-link:hover {
      above; the fade is drawn above the bar instead. */
   background: var(--background);
 }
+.remind-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.remind-row > .btn {
+  flex: 1;
+}
 .action-bar::before {
   content: '';
   position: absolute;
