@@ -912,7 +912,7 @@
     <string name="guardian_due_on">due %1$s</string>
     <string name="guardian_more_owed">%1$s later month(s) also owed · %2$s in all</string>
     <string name="guardian_pay_amount">Pay %1$s</string>
-    <string name="guardian_sent_checking">Sent %1$s, teacher checking</string>
+    <string name="guardian_sent_checking">Sent %1$s</string>
     <string name="guardian_up_from">up from %1$s</string>
     <string name="guardian_down_from">down from %1$s</string>
     <string name="guardian_same_as_last">same as last</string>
@@ -2628,12 +2628,10 @@
     <string name="fam_fees_sub_children">Your children</string>
     <string name="fam_fees_due_title">Fees due</string>
     <string name="fam_fees_checking_title">Nothing to pay until the teacher checks</string>
-    <string name="fam_fees_checking_count">Payments waiting to be checked: %1$s</string>
     <string name="fam_fees_verifying_note">A payment you send shows under its batch as Verifying until the teacher checks it.</string>
     <string name="fam_fees_seat_failed">This batch\'s fees couldn\'t load. Please don\'t pay again until they do.</string>
     <string name="fam_fees_sent_line">%1$s by %2$s on %3$s, for %4$s</string>
     <string name="fam_fees_rejected">Not accepted</string>
-    <string name="fam_fees_waiting_body">Waiting for %1$s to check it. Please don\'t pay this again.</string>
     <string name="fam_fees_rejected_body">%1$s did not accept this payment, so nothing from it counted. If you did send the money, check the transaction ID in the SMS before paying again.</string>
     <string name="fam_fees_reason">Teacher\'s reason: “%1$s”</string>
     <!-- Pay flow: three steps. -->
@@ -2785,4 +2783,7 @@
     <string name="fam_delete_hint_email">Type the email address on this account. Delete is ready once it matches.</string>
     <string name="fam_delete_nomatch_email">That doesn\'t match the email address on this account yet.</string>
     <!-- /Family, account and sign-in (redesign v2). -->
+    <!-- Fees: the info icon beside the headline, and the one line kept on a payment being checked (declutter). -->
+    <string name="fam_fees_checking_info">About payments being checked</string>
+    <string name="fam_fees_waiting_short">Please don\'t pay this again.</string>
 </resources>

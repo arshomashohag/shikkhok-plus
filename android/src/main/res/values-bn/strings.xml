@@ -852,7 +852,7 @@
     <string name="guardian_due_on">%1$s-এর মধ্যে</string>
     <string name="guardian_more_owed">পরের %1$s মাসও বকেয়া · মোট %2$s</string>
     <string name="guardian_pay_amount">%1$s দিন</string>
-    <string name="guardian_sent_checking">%1$s পাঠানো হয়েছে, শিক্ষক যাচাই করছেন</string>
+    <string name="guardian_sent_checking">%1$s পাঠানো হয়েছে</string>
     <string name="guardian_up_from">%1$s থেকে বেড়েছে</string>
     <string name="guardian_down_from">%1$s থেকে কমেছে</string>
     <string name="guardian_same_as_last">আগের মতোই</string>
@@ -2556,12 +2556,10 @@
     <string name="fam_fees_sub_children">আপনার সন্তানেরা</string>
     <string name="fam_fees_due_title">বকেয়া ফি</string>
     <string name="fam_fees_checking_title">শিক্ষক যাচাই না করা পর্যন্ত কিছু পাঠাতে হবে না</string>
-    <string name="fam_fees_checking_count">যাচাইয়ের অপেক্ষায় পেমেন্ট: %1$sটি</string>
     <string name="fam_fees_verifying_note">আপনার পাঠানো পেমেন্ট শিক্ষক যাচাই না করা পর্যন্ত সেই ব্যাচের নিচে “যাচাই চলছে” হিসেবে দেখায়।</string>
     <string name="fam_fees_seat_failed">এই ব্যাচের ফি লোড হয়নি। লোড না হওয়া পর্যন্ত আবার টাকা পাঠাবেন না।</string>
     <string name="fam_fees_sent_line">%3$s তারিখে %2$s-এ %1$s, %4$s-এর জন্য</string>
     <string name="fam_fees_rejected">গ্রহণ করা হয়নি</string>
-    <string name="fam_fees_waiting_body">%1$s যাচাই করার অপেক্ষায়। দয়া করে এটি আবার পাঠাবেন না।</string>
     <string name="fam_fees_rejected_body">%1$s এই পেমেন্ট গ্রহণ করেননি, তাই এর কোনো টাকা জমা হয়নি। টাকা সত্যিই পাঠিয়ে থাকলে আবার পাঠানোর আগে SMS-এ ট্রানজেকশন আইডি মিলিয়ে নিন।</string>
     <string name="fam_fees_reason">শিক্ষকের কারণ: “%1$s”</string>
     <!-- Pay flow: three steps. -->
@@ -2713,4 +2711,7 @@
     <string name="fam_delete_hint_email">এই অ্যাকাউন্টের ইমেইল ঠিকানাটি লিখুন। মিললে মোছার বোতাম চালু হবে।</string>
     <string name="fam_delete_nomatch_email">এই অ্যাকাউন্টের ইমেইল ঠিকানার সঙ্গে এখনো মেলেনি।</string>
     <!-- /Family, account and sign-in (redesign v2). -->
+    <!-- Fees: the info icon beside the headline, and the one line kept on a payment being checked (declutter). -->
+    <string name="fam_fees_checking_info">যাচাই হওয়া পেমেন্ট সম্পর্কে</string>
+    <string name="fam_fees_waiting_short">দয়া করে এটি আবার পাঠাবেন না।</string>
 </resources>
