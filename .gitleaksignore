@@ -1,0 +1,29 @@
+# Gitleaks findings accepted by fingerprint, one exact commit:file:rule:line
+# each. A fingerprint matches only that occurrence, so the same text in a
+# new commit, file or line still fails the scan.
+#
+# Every entry below is a made-up value in a test, reviewed 2026-12-03 when a
+# manually dispatched run scanned the whole history and reported them:
+#   ASIAEXAMPLEEXAMPLE01, ASIASECONDKEY0000000  fake AWS key ids (storage, infra gate)
+#   0123456789abcdef..., ABCDEF0123456789...     fake keys (media path, migration, library)
+#   "s3cret-jwt-material-" + "x" * 20            a test JWT secret (startup configuration)
+#
+# Add a line only for a value that is fake, with its reason above.
+135960fababc9fff87a75240a103780fee28cced:tests/db/test_startup_configuration.py:generic-api-key:22
+19e4525e0b667376303ac6eb788f6aabc3eb7b2f:tests/db/test_migration_0043.py:generic-api-key:245
+57f9f9d9940d6b05cc04e7db4fe67f272f041492:infra/modules/site/functions/media-path.test.mjs:generic-api-key:14
+57f9f9d9940d6b05cc04e7db4fe67f272f041492:tests/db/test_migration_0043.py:generic-api-key:292
+57f9f9d9940d6b05cc04e7db4fe67f272f041492:tests/gates/test_media_infra.py:aws-access-token:558
+57f9f9d9940d6b05cc04e7db4fe67f272f041492:tests/gates/test_media_infra.py:aws-access-token:620
+57f9f9d9940d6b05cc04e7db4fe67f272f041492:tests/hub/media/test_library.py:generic-api-key:339
+57f9f9d9940d6b05cc04e7db4fe67f272f041492:tests/hub/media/test_storage.py:aws-access-token:84
+57f9f9d9940d6b05cc04e7db4fe67f272f041492:tests/hub/media/test_storage.py:aws-access-token:88
+57f9f9d9940d6b05cc04e7db4fe67f272f041492:tests/hub/media/test_storage.py:aws-access-token:89
+8049207115a6d12c5dd6ae0f342436ca862b3256:tests/db/test_startup_configuration.py:generic-api-key:22
+83faea02bd9d7fe9440d80fce6348a847fa96888:tests/hub/media/test_storage.py:aws-access-token:79
+83faea02bd9d7fe9440d80fce6348a847fa96888:tests/hub/media/test_storage.py:aws-access-token:83
+83faea02bd9d7fe9440d80fce6348a847fa96888:tests/hub/media/test_storage.py:aws-access-token:84
+aba159c626d533db39f939de55ac464876409906:infra/modules/site/functions/media-path.test.mjs:generic-api-key:14
+aba159c626d533db39f939de55ac464876409906:tests/gates/test_media_infra.py:aws-access-token:502
+aba159c626d533db39f939de55ac464876409906:tests/gates/test_media_infra.py:aws-access-token:564
+bef4233a8f462d3dc4a127b6fad8bc9b2638c78a:tests/hub/media/test_library.py:generic-api-key:336
