@@ -27,6 +27,7 @@ import com.shikkhokplus.app.R
 import com.shikkhokplus.app.core.designsystem.BadgeTone
 import com.shikkhokplus.app.core.designsystem.EmptyState
 import com.shikkhokplus.app.core.designsystem.ErrorCard
+import com.shikkhokplus.app.core.designsystem.InfoButton
 import com.shikkhokplus.app.core.designsystem.PaymentState
 import com.shikkhokplus.app.core.designsystem.PaymentStateChip
 import com.shikkhokplus.app.core.designsystem.PrimaryButton
@@ -71,6 +72,9 @@ const val TAG_FEES_REJECTED: String = "family_fees_rejected"
 
 /** The failure card. Not user-visible text. */
 const val TAG_FEES_ERROR: String = "family_fees_error"
+
+/** A seat's total, shown only when it owes more than one thing. Not user-visible text. */
+const val TAG_FEES_TOTAL: String = "family_fees_total"
 
 /**
  * What the Fees tab's buttons do.
@@ -140,40 +144,37 @@ private fun ColumnScope.Loaded(state: FamilyFeesUiState.Loaded, actions: FamilyF
     }
     Headline(seats)
     state.groups.forEach { group -> Group(group, state.guardian, actions, online) }
-    Text(
-        stringResource(R.string.fam_fees_verifying_note),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 /**
  * "Fees due", "Nothing to pay until the teacher checks" or "Nothing due
- * now" ([FamilyFeesMapper.headline]), and how many payments are being
- * checked.
+ * now" ([FamilyFeesMapper.headline]). While a payment is being checked,
+ * how that works is one tap away behind the info icon (declutter); the
+ * payment itself shows under its batch as Verifying.
  */
 @Composable
 private fun Headline(seats: List<SeatFees>) {
     val headline = FamilyFeesMapper.headline(seats) ?: return
     val checking = FamilyFeesMapper.waitingCount(seats)
     ShikkhokCard(modifier = Modifier.testTag(TAG_FEES_HEADLINE)) {
-        Text(
-            stringResource(
-                when (headline) {
-                    FeesHeadline.DUE -> R.string.fam_fees_due_title
-                    FeesHeadline.CHECKING -> R.string.fam_fees_checking_title
-                    FeesHeadline.NOTHING_DUE -> R.string.payments_nothing_due
-                },
-            ),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.asHeading(),
-        )
-        if (checking > 0) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.fam_fees_checking_count, Numerals.count(checking)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                stringResource(
+                    when (headline) {
+                        FeesHeadline.DUE -> R.string.fam_fees_due_title
+                        FeesHeadline.CHECKING -> R.string.fam_fees_checking_title
+                        FeesHeadline.NOTHING_DUE -> R.string.payments_nothing_due
+                    },
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f).asHeading(),
             )
+            if (checking > 0) {
+                InfoButton(
+                    text = stringResource(R.string.fam_fees_verifying_note),
+                    label = stringResource(R.string.fam_fees_checking_info),
+                )
+            }
         }
     }
 }
@@ -258,28 +259,9 @@ private fun SeatCard(seat: SeatFees, actions: FamilyFeesActions, online: Boolean
 
 @Composable
 private fun ColumnScope.SeatBody(seat: SeatFees.Loaded, actions: FamilyFeesActions, online: Boolean) {
+    // "Your teacher did not accept…" opens a sentence with the fallback.
     val teacher = seat.teacherName?.let(Numerals::freeText) ?: stringResource(R.string.pay_teacher_fallback)
-    // "Waiting for your teacher to check it" puts the fallback mid-sentence;
-    // "Your teacher did not accept…" opens one.
-    val teacherInSentence =
-        seat.teacherName?.let(Numerals::freeText) ?: stringResource(R.string.pay_teacher_fallback_in_sentence)
-    seat.owed.forEach { month ->
-        FeeRow(
-            title = monthYear(month.period),
-            detail =
-                stringResource(
-                    R.string.fees_outstanding_of_charged,
-                    Numerals.money(month.outstanding),
-                    Numerals.money(month.charged),
-                ) + " · " + stringResource(R.string.fees_due_on, shortDate(month.dueDate)),
-        ) {
-            if (month.partlyPaid) {
-                PaymentStateChip(PaymentState.PARTIAL, stringResource(R.string.fees_status_partly_paid), compact = true)
-            } else {
-                PaymentStateChip(PaymentState.DUE, stringResource(R.string.fees_status_unpaid), compact = true)
-            }
-        }
-    }
+    OwedMonths(seat)
     seat.extra.forEach { fee ->
         FeeRow(
             title = Numerals.freeText(fee.label),
@@ -292,7 +274,7 @@ private fun ColumnScope.SeatBody(seat: SeatFees.Loaded, actions: FamilyFeesActio
             }
         }
     }
-    seat.waiting.forEach { PaymentNote(it, waiting = true, teacher = teacherInSentence) }
+    seat.waiting.forEach { PaymentNote(it, waiting = true, teacher = teacher) }
     seat.rejected.forEach { PaymentNote(it, waiting = false, teacher = teacher) }
     if (seat.quiet) {
         Text(
@@ -301,12 +283,7 @@ private fun ColumnScope.SeatBody(seat: SeatFees.Loaded, actions: FamilyFeesActio
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
-    Text(
-        seat.outstanding?.let { stringResource(R.string.fees_total_outstanding, Numerals.money(it)) }
-            ?: stringResource(R.string.fees_empty),
-        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-    )
+    SeatTotal(seat)
     seat.payable?.let { payable ->
         PrimaryButton(
             text =
@@ -327,6 +304,58 @@ private fun ColumnScope.SeatBody(seat: SeatFees.Loaded, actions: FamilyFeesActio
     )
 }
 
+/**
+ * The months a seat owes, each with its amount and due date.
+ *
+ * @param seat The seat
+ */
+@Composable
+private fun OwedMonths(seat: SeatFees.Loaded) {
+    seat.owed.forEach { month ->
+        // A month nothing was paid on says its amount once; "৳500 of
+        // ৳1,500 outstanding" is for one partly paid, as the server flags it.
+        val owed =
+            if (month.partlyPaid) {
+                stringResource(
+                    R.string.fees_outstanding_of_charged,
+                    Numerals.money(month.outstanding),
+                    Numerals.money(month.charged),
+                )
+            } else {
+                Numerals.money(month.outstanding)
+            }
+        FeeRow(
+            title = monthYear(month.period),
+            detail = owed + " · " + stringResource(R.string.fees_due_on, shortDate(month.dueDate)),
+        ) {
+            if (month.partlyPaid) {
+                PaymentStateChip(PaymentState.PARTIAL, stringResource(R.string.fees_status_partly_paid), compact = true)
+            } else {
+                PaymentStateChip(PaymentState.DUE, stringResource(R.string.fees_status_unpaid), compact = true)
+            }
+        }
+    }
+}
+
+/**
+ * The seat's total, only where it adds something: one owed row already
+ * says it, and the Pay button carries the amount to pay.
+ *
+ * @param seat The seat
+ */
+@Composable
+private fun SeatTotal(seat: SeatFees.Loaded) {
+    if (seat.owed.size + seat.extra.size != 1) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+        Text(
+            seat.outstanding?.let { stringResource(R.string.fees_total_outstanding, Numerals.money(it)) }
+                ?: stringResource(R.string.fees_empty),
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.testTag(TAG_FEES_TOTAL),
+        )
+    }
+}
+
 @Composable
 private fun FeeRow(title: String, detail: String, chip: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -341,6 +370,10 @@ private fun FeeRow(title: String, detail: String, chip: @Composable () -> Unit) 
 /**
  * A payment being checked, or one the teacher did not accept, on its
  * seat, with the teacher's reason when they gave one.
+ *
+ * @param item The payment
+ * @param waiting Whether it is being checked rather than not accepted
+ * @param teacher The teacher's name, or the fallback, for a refusal
  */
 @Composable
 private fun PaymentNote(item: MonthPayment, waiting: Boolean, teacher: String) {
@@ -377,8 +410,14 @@ private fun PaymentNote(item: MonthPayment, waiting: Boolean, teacher: String) {
                 StatusBadge(stringResource(R.string.fam_fees_rejected), BadgeTone.DANGER)
             }
         }
+        // Waiting: the chip says it is being checked, so the line keeps only
+        // what prevents a costly mistake, paying twice.
         Text(
-            stringResource(if (waiting) R.string.fam_fees_waiting_body else R.string.fam_fees_rejected_body, teacher),
+            if (waiting) {
+                stringResource(R.string.fam_fees_waiting_short)
+            } else {
+                stringResource(R.string.fam_fees_rejected_body, teacher)
+            },
             style = MaterialTheme.typography.bodySmall,
         )
         if (!waiting) {

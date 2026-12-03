@@ -18,6 +18,7 @@ import {
   ClockIcon,
   CloudOffIcon,
   HalfCircleIcon,
+  InfoIcon,
   WarningIcon,
 } from './icons'
 
@@ -691,6 +692,39 @@ export function RatingStars({ rating }: { rating: number }) {
     <span role="img" aria-label={t('hub_review_stars', filled)} className="rating-stars">
       {'★'.repeat(filled)}
       {'☆'.repeat(5 - filled)}
+    </span>
+  )
+}
+
+/**
+ * An explanation one tap away (declutter), as Android's `InfoButton`: a
+ * small "i" that shows `text` under it, so a sentence about how the app
+ * works stops sitting on the screen for every visit after the first.
+ *
+ * Only text that explains goes behind it, never text that prevents a
+ * costly mistake: "don't pay this again" stays where the second payment
+ * would be made. It holds the text it was given, so it works offline.
+ */
+export function InfoButton({ text, label }: { text: string; label: string }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return (
+    <span className="info">
+      <button
+        type="button"
+        className="icon-btn info-btn"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <InfoIcon size={20} />
+      </button>
+      {open ? (
+        <span id={id} role="note" className="info-text">
+          {text}
+        </span>
+      ) : null}
     </span>
   )
 }

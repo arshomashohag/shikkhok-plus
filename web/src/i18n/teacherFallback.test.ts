@@ -19,7 +19,6 @@ const TEMPLATES: [key: string, arg: number, where: 'opens' | 'inside'][] = [
   ['web_pay_tell_mobile', 2, 'opens'],
   ['web_pay_tell_bank', 1, 'opens'],
   ['web_pay_next_2', 1, 'opens'],
-  ['web_fees_waiting_body', 1, 'inside'],
   ['web_fees_rejected_body', 1, 'opens'],
   ['pay_recorded_body_approved', 2, 'inside'],
   ['pay_recorded_body_rejected', 2, 'inside'],
@@ -32,7 +31,6 @@ const TEMPLATES: [key: string, arg: number, where: 'opens' | 'inside'][] = [
   ['fam_pay_tell_mobile', 2, 'opens'],
   ['fam_pay_tell_bank', 1, 'opens'],
   ['fam_pay_next_2', 1, 'opens'],
-  ['fam_fees_waiting_body', 1, 'inside'],
   ['fam_fees_rejected_body', 1, 'opens'],
 ]
 

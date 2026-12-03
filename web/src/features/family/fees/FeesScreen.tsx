@@ -14,7 +14,7 @@ import { Link } from 'react-router'
 import { formatMonthYear, formatShortDate, initial } from '../../../core/format'
 import { useOnline, useResource } from '../../../core/useResource'
 import { useT } from '../../../i18n/i18n'
-import { Avatar, FeeChip, Loading, StaleBanner, TopBar } from '../../../ui/components'
+import { Avatar, FeeChip, InfoButton, Loading, StaleBanner, TopBar } from '../../../ui/components'
 import { ClockIcon, WarningIcon } from '../../../ui/icons'
 import { NotificationsBell } from '../Bell'
 import { familyPaths, type Reader } from '../reader'
@@ -197,9 +197,6 @@ export function FeesScreen({ reader }: { reader: Reader }) {
               </section>
             ))
           )}
-          <p className="meta" style={{ marginTop: 16 }}>
-            {t('web_fees_verifying_note')}
-          </p>
         </>
       )}
     </>
@@ -208,7 +205,9 @@ export function FeesScreen({ reader }: { reader: Reader }) {
 
 /**
  * "Fees due", "Nothing to pay until the teacher checks" or "Nothing due
- * now" (`headline`), and how many payments are being checked.
+ * now" (`headline`). While a payment is being checked, how that works is
+ * one tap away behind the info icon (declutter), as on Android; the
+ * payment itself shows under its batch as Verifying.
  */
 function Headline({ rows }: { rows: SeatRow[] }) {
   const { t } = useT()
@@ -225,9 +224,7 @@ function Headline({ rows }: { rows: SeatRow[] }) {
     <section className="card fees-headline" aria-labelledby="fees-headline">
       <h2 id="fees-headline">{title}</h2>
       {checking > 0 ? (
-        <p className="meta" style={{ marginBottom: 0 }}>
-          {t('web_fees_checking_count', checking)}
-        </p>
+        <InfoButton text={t('fam_fees_verifying_note')} label={t('fam_fees_checking_info')} />
       ) : null}
     </section>
   )
@@ -285,9 +282,8 @@ function SeatCard({
 function SeatBody({ reader, row, fresh }: { reader: Reader; row: SeatDues; fresh: boolean }) {
   const { t, lang } = useT()
   const online = useOnline()
-  // "Your teacher did not accept…" opens a sentence; "Waiting for your teacher…" does not.
+  // "Your teacher did not accept…" opens a sentence with the fallback.
   const teacher = row.teacherName ?? t('pay_teacher_fallback')
-  const teacherInSentence = row.teacherName ?? t('pay_teacher_fallback_in_sentence')
   const nothing =
     row.owed.length === 0 &&
     row.waiting.length === 0 &&
@@ -302,7 +298,11 @@ function SeatBody({ reader, row, fresh }: { reader: Reader; row: SeatDues; fresh
               <span className="grow">
                 <span className="title">{formatMonthYear(m.period, lang)}</span>
                 <span className="meta">
-                  {t('fees_outstanding_of_charged', m.outstanding.format(), m.charged.format())}
+                  {/* A month nothing was paid on says its amount once, as the
+                      server flags it; "of" is for one partly paid (declutter). */}
+                  {m.status === 'partly_paid'
+                    ? t('fees_outstanding_of_charged', m.outstanding.format(), m.charged.format())
+                    : m.outstanding.format()}
                   {' · '}
                   {t('fees_due_on', formatShortDate(m.dueDate, lang))}
                 </span>
@@ -338,7 +338,7 @@ function SeatBody({ reader, row, fresh }: { reader: Reader; row: SeatDues; fresh
       ))}
 
       {row.waiting.map((w) => (
-        <PaymentNote key={`w-${w.period}`} kind="waiting" item={w} teacher={teacherInSentence} />
+        <PaymentNote key={`w-${w.period}`} kind="waiting" item={w} teacher={teacher} />
       ))}
       {row.rejected.map((r) => (
         <PaymentNote key={`r-${r.period}`} kind="rejected" item={r} teacher={teacher} />
@@ -347,7 +347,10 @@ function SeatBody({ reader, row, fresh }: { reader: Reader; row: SeatDues; fresh
       {nothing ? <p className="meta">{t('payments_nothing_due')}</p> : null}
 
       <div className="fees-seat-foot">
-        {row.outstanding ? (
+        {/* The total only where it adds something: one owed row already says it. */}
+        {row.owed.length + row.extra.length === 1 ? (
+          <span />
+        ) : row.outstanding ? (
           <span className="fees-owed">{t('fees_total_outstanding', row.outstanding.format())}</span>
         ) : (
           <span className="meta">{t('fees_empty')}</span>
@@ -408,8 +411,10 @@ function PaymentNote({
             <span className="chip chip-overdue">{t('web_fees_rejected')}</span>
           )}
         </div>
+        {/* Waiting: the chip says it is being checked; the line keeps only
+            what prevents a costly mistake, paying twice. */}
         {kind === 'waiting' ? (
-          <p className="meta">{t('web_fees_waiting_body', teacher)}</p>
+          <p className="meta">{t('fam_fees_waiting_short')}</p>
         ) : (
           <>
             <p className="meta">{t('web_fees_rejected_body', teacher)}</p>

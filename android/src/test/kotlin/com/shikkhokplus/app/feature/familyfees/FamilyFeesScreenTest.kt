@@ -2,6 +2,8 @@ package com.shikkhokplus.app.feature.familyfees
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.shikkhokplus.app.core.designsystem.ShikkhokTheme
+import com.shikkhokplus.app.core.designsystem.TAG_INFO_BUTTON
+import com.shikkhokplus.app.core.designsystem.TAG_INFO_TEXT
 import com.shikkhokplus.app.core.model.ClaimOutcome
 import com.shikkhokplus.app.core.model.HistoryLine
 import com.shikkhokplus.app.core.model.Money
@@ -20,6 +24,7 @@ import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_ERROR
 import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_HEADLINE
 import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_PAY
 import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_REJECTED
+import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_TOTAL
 import com.shikkhokplus.app.feature.familyfees.ui.TAG_FEES_WAITING
 import org.junit.Rule
 import org.junit.Test
@@ -123,13 +128,63 @@ class FamilyFeesScreenTest {
         compose
             .onNodeWithTag(TAG_FEES_HEADLINE)
             .assert(hasAnyDescendant(hasText("Nothing to pay until the teacher checks")))
-        compose.onNodeWithText("Payments waiting to be checked: 1").assertExists()
         compose.onNodeWithText("Nothing due now").assertDoesNotExist()
-        // A teacher with no name, inside a sentence: lower case.
+        // How checking works is one tap away, not on the screen (declutter).
+        compose.onNodeWithText("A payment you send shows", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(TAG_INFO_BUTTON).performClick()
         compose
-            .onNodeWithText("Waiting for your teacher to check it. Please don't pay this again.")
-            .performScrollTo()
-            .assertExists()
+            .onNodeWithTag(TAG_INFO_TEXT)
+            .assertTextEquals("A payment you send shows under its batch as Verifying until the teacher checks it.")
+        // What prevents paying twice stays on the payment itself.
+        compose.onNodeWithText("Please don't pay this again.").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun `a seat owing one month says its amount once, and a total only for more`() {
+        val oneMonth =
+            chemistry.copy(
+                waiting = emptyList(),
+                outstanding = Money.of("1500.00"),
+                owed = listOf(OwedMonth("2026-12", false, Money.of("1500.00"), Money.of("1500.00"), "2026-12-10")),
+            )
+        compose.setContent {
+            ShikkhokTheme {
+                FamilyFeesScreen(
+                    FamilyFeesUiState.Loaded(listOf(FeeGroup("c-1", "Tasnim", listOf(oneMonth))), guardian = true),
+                    FamilyFeesActions(),
+                )
+            }
+        }
+
+        // Nothing paid on it, as the server flags it: the amount, not "৳1,500 of ৳1,500".
+        compose.onNodeWithText("৳1,500 · Due 10 Dec", substring = true).assertExists()
+        compose.onAllNodesWithTag(TAG_FEES_TOTAL).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a seat owing two months shows their total`() {
+        val twoMonths =
+            chemistry.copy(
+                waiting = emptyList(),
+                outstanding = Money.of("2500.00"),
+                owed =
+                    listOf(
+                        OwedMonth("2026-11", true, Money.of("1000.00"), Money.of("1500.00"), "2026-11-10"),
+                        OwedMonth("2026-12", false, Money.of("1500.00"), Money.of("1500.00"), "2026-12-10"),
+                    ),
+            )
+        compose.setContent {
+            ShikkhokTheme {
+                FamilyFeesScreen(
+                    FamilyFeesUiState.Loaded(listOf(FeeGroup("c-1", "Tasnim", listOf(twoMonths))), guardian = true),
+                    FamilyFeesActions(),
+                )
+            }
+        }
+
+        // The partly paid month keeps "of", as the server flags it.
+        compose.onNodeWithText("৳1,000 of ৳1,500 outstanding", substring = true).assertExists()
+        compose.onNodeWithTag(TAG_FEES_TOTAL).assertTextEquals("Outstanding: ৳2,500")
     }
 
     @Test

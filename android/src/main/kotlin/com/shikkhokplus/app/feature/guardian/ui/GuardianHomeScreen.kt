@@ -344,22 +344,13 @@ private fun Switcher(state: GuardianUiState.Loaded, onSelect: (Int) -> Unit) {
 private fun Who(child: ChildCard) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Initial(child.name, size = 48, inverted = false, filled = true)
-        Column {
-            Text(
-                Numerals.freeText(child.name),
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.testTag(TAG_GUARDIAN_SELECTED_NAME),
-            )
-            Text(
-                if (child.batchCount == 1) {
-                    stringResource(R.string.guardian_one_batch)
-                } else {
-                    stringResource(R.string.guardian_batch_count, Numerals.count(child.batchCount))
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        // The name only: the batches are listed below, so a count here
+        // was the same fact twice (declutter).
+        Text(
+            Numerals.freeText(child.name),
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            modifier = Modifier.testTag(TAG_GUARDIAN_SELECTED_NAME),
+        )
     }
 }
 
@@ -470,21 +461,31 @@ private fun PaymentCard(child: ChildCard, payment: GuardianPayment, actions: Gua
 @Composable
 private fun WaitingRow(waiting: WaitingCard) {
     Card(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag(TAG_GUARDIAN_WAITING)) {
+        // One row: what it was for and when it was sent, then the amount
+        // over the chip that says it is being checked (declutter).
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
-                    listOfNotNull(
-                        Numerals.freeText(waiting.batchName),
-                        monthName(waiting.period, short = false) +
-                            (waiting.amount?.let { " " + Numerals.money(it) } ?: ""),
-                    ).joinToString(" · "),
+                    Numerals.freeText(waiting.batchName) + " · " + monthName(waiting.period, short = false),
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                 )
                 waiting.sentAt?.let {
                     Quiet(stringResource(R.string.guardian_sent_checking, shortDate(it.take(DATE_LENGTH))))
                 }
             }
-            PaymentStateChip(PaymentState.VERIFYING, stringResource(R.string.student_chip_verifying), compact = true)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                waiting.amount?.let {
+                    Text(
+                        Numerals.money(it),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
+                PaymentStateChip(
+                    PaymentState.VERIFYING,
+                    stringResource(R.string.student_chip_verifying),
+                    compact = true,
+                )
+            }
         }
     }
 }
