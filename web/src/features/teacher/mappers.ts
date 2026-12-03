@@ -52,6 +52,8 @@ export interface PaymentReview {
   transactionId: string | null
   fromAccount: string | null
   channelLabel: string | null
+  /** Handed over in person: no provider and no TrxID to name. */
+  cash?: boolean
   payerNote: string | null
   children: ReviewChild[]
   duplicateOf: {
@@ -121,6 +123,7 @@ export function mapReview(dto: Schemas['PaymentReviewResponse']): PaymentReview 
     transactionId: dto.transaction_id ?? null,
     fromAccount: dto.from_account ?? null,
     channelLabel: channelLabel(dto.method),
+    cash: dto.method.kind === 'cash',
     payerNote: dto.payer_note ?? null,
     children: dto.children.map((c) => ({
       claimId: c.claim_id,

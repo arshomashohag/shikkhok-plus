@@ -291,48 +291,6 @@
   width: auto;
 }
 
-/* A phone's queue card. */
-.vcard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-  border: 1px solid var(--divider);
-}
-.vcard.flagged {
-  border-color: var(--on-overdue-container);
-}
-.vcard-head {
-  display: flex;
-  gap: var(--s3);
-  align-items: center;
-}
-.vcard-head .grow {
-  flex: 1;
-  min-width: 0;
-}
-.vcard-head .end {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-.vcard-check {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  margin: 0;
-  font-size: var(--fs-meta);
-  font-weight: 600;
-}
-.vcard-check.ok {
-  color: var(--on-paid-container);
-}
-.vcard-check.warn {
-  color: var(--on-overdue-container);
-}
-.vcard-actions {
-  margin-top: 0;
-}
-
 /* The wide queue: a listbox the keys belong to while it has focus. */
 .queue-hint {
   margin: 0 0 var(--s2);

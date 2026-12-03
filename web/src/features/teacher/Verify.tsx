@@ -35,13 +35,14 @@ import { useT } from '../../i18n/i18n'
 import {
   Avatar,
   EmptyState,
+  ListRow,
   ErrorCard,
   Loading,
   Snackbar,
   StaleBanner,
   TopBar,
 } from '../../ui/components'
-import { CheckCircleIcon, ChevronIcon, WarningIcon } from '../../ui/icons'
+import { ChevronIcon } from '../../ui/icons'
 import { mapQueue, reviewName, type PaymentReview, type QueueModel } from './mappers'
 import { paths, seatState } from './paths'
 import { approvePayment, rejectPayment } from './money/api'
@@ -221,9 +222,9 @@ export function Verify() {
             onAnyway={(review) => setAsking({ kind: 'anyway', review })}
           />
         ) : (
-          <div className="grid-2">
+          <ul className="card flush list">
             {pending.map((r) => (
-              <ReviewCard
+              <QueueRow
                 key={r.submissionId}
                 review={r}
                 decidable={decidable}
@@ -231,7 +232,7 @@ export function Verify() {
                 onApprove={() => approveAsReported(r)}
               />
             ))}
-          </div>
+          </ul>
         )}
         <DecidedToday decided={decidedRecently} openByDefault={pending.length === 0} />
       </>
@@ -564,8 +565,15 @@ function WideDetail({
   )
 }
 
-/** A phone's card: who, how much, the one check that matters, and the next step. */
-function ReviewCard({
+/**
+ * A phone's row for one payment (declutter): who; the TrxID to match
+ * against the teacher's own SMS, then the method (cash: the method and
+ * when it was reported); the amount with the server's verdict in Today's
+ * words. A reused TrxID is the exception line and is never approved from
+ * here. Approve sits under the row only when the payment matches and its
+ * TrxID is new; anything else is decided on the payment, a tap away.
+ */
+function QueueRow({
   review,
   decidable,
   stale,
@@ -576,79 +584,62 @@ function ReviewCard({
   stale: boolean
   onApprove: () => void
 }) {
-  const { t, lang } = useT()
+  const { t } = useT()
   const primaryLabel = usePrimaryLabel()
   const checkLine = useCheckLine()
   const reasonId = useId()
   const name = reviewName(review)
-  const check = checkLine(review)
-  const action = primaryAction(review)
+  const trx = review.transactionId ? t('verify_queue_trx', review.transactionId) : null
+  const method = review.cash ? t('verify_method_cash') : review.channelLabel
+  // The TrxID leads, so a line cut short on a narrow screen keeps it.
+  const meta = (trx ? [trx, method] : [method, ago(review.submittedAt, new Date(), t)])
+    .filter(Boolean)
+    .join(' · ')
   return (
-    <article
-      className={review.duplicateOf ? 'card vcard flagged' : 'card vcard'}
-      aria-label={t('web_verify_card_label', name, review.totalAmount.format(), check)}
-    >
-      <div className="vcard-head">
-        <Avatar letter={initial(name)} />
-        <div className="grow">
-          <div className="title">{name}</div>
-          <div className="meta">
-            {[review.batchName, review.channelLabel, ago(review.submittedAt, new Date(), t)]
-              .filter(Boolean)
-              .join(' · ')}
-          </div>
-        </div>
-        <div className="end">
+    <ListRow
+      to={open(review)}
+      leading={<Avatar letter={initial(name)} />}
+      primary={name}
+      meta={meta}
+      flag={review.duplicateOf ? checkLine(review) : null}
+      trailing={
+        <>
           <span className="amount">{review.totalAmount.format()}</span>
-          <span className="meta">{coveredMonths(review, lang)}</span>
-        </div>
-      </div>
-      <p className={action === 'approve' ? 'vcard-check ok' : 'vcard-check warn'}>
-        {action === 'approve' ? <CheckCircleIcon size={16} /> : <WarningIcon size={16} />}
-        {check}
-      </p>
-      {review.transactionId ? (
-        <p className="meta" style={{ margin: 0 }}>
-          {t('verify_queue_trx', '')}
-          <span className="mono">{review.transactionId}</span>
-        </p>
-      ) : null}
-      {action === 'reject-duplicate' ? (
-        <Link className="btn btn-outline btn-money" to={open(review)}>
-          {t('web_verify_review_payment')}
-        </Link>
-      ) : (
-        <div className="button-row vcard-actions">
-          <Link className="btn btn-outline" to={open(review)}>
-            {t('verify_review')}
-          </Link>
-          {action === 'approve' ? (
-            <button
-              type="button"
-              className="btn btn-primary grow"
-              disabled={!decidable}
-              aria-describedby={stale ? reasonId : undefined}
-              onClick={onApprove}
-            >
-              {primaryLabel(review)}
-            </button>
-          ) : (
-            <Link className="btn btn-primary grow" to={open(review, 'approve')}>
-              {primaryLabel(review)}
-            </Link>
+          {review.duplicateOf ? null : (
+            <span className={review.comparison === 'short' ? 'meta partial' : 'meta'}>
+              {review.comparison === 'matches'
+                ? t('today_matches_fee')
+                : review.comparison === 'short'
+                  ? t('verify_line_short', review.difference.format())
+                  : t('verify_line_over', review.difference.format())}
+            </span>
           )}
+        </>
+      }
+    >
+      {primaryAction(review) === 'approve' ? (
+        <div className="queue-approve">
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            disabled={!decidable}
+            aria-describedby={stale ? reasonId : undefined}
+            onClick={onApprove}
+          >
+            {primaryLabel(review)}
+          </button>
+          {stale ? (
+            <p className="meta" id={reasonId}>
+              {t('web_verify_needs_connection')}
+            </p>
+          ) : null}
         </div>
-      )}
-      {stale && action === 'approve' ? (
-        <p className="meta" id={reasonId} style={{ margin: 0 }}>
-          {t('web_verify_needs_connection')}
-        </p>
       ) : null}
-    </article>
+    </ListRow>
   )
 }
 
-/** Today's decisions, each one open to "Change decision…". */
+/** Today's decisions; each opens its payment, which offers "Change decision…". */
 function DecidedToday({
   decided,
   openByDefault,
@@ -675,24 +666,19 @@ function DecidedToday({
       {open_ ? (
         <ul className="card flush list" id={panelId} style={{ marginTop: 8 }}>
           {decided.map((d) => (
-            <li key={d.submissionId} className="row">
-              <div className="grow">
-                <Link className="title" to={paths.payment(d.submissionId)}>
-                  {d.displayName}
-                </Link>
-                <div className="meta">
-                  {[d.batchName, d.amount.format(), ago(d.decidedAt, new Date(), t)].join(' · ')}
-                </div>
-              </div>
-              <span className={d.status === 'approved' ? 'chip chip-paid' : 'chip chip-neutral'}>
-                {d.status === 'approved'
-                  ? t('verify_decision_approved')
-                  : t('web_verify_status_rejected')}
-              </span>
-              <Link className="btn btn-text btn-small" to={open(d.submissionId, 'change')}>
-                {t('verify_change_decision')}
-              </Link>
-            </li>
+            <ListRow
+              key={d.submissionId}
+              to={paths.payment(d.submissionId)}
+              primary={d.displayName}
+              meta={`${d.batchName} · ${d.amount.format()}`}
+              trailing={
+                <span className={d.status === 'approved' ? 'chip chip-paid' : 'chip chip-neutral'}>
+                  {d.status === 'approved'
+                    ? t('verify_decision_approved')
+                    : t('web_verify_status_rejected')}
+                </span>
+              }
+            />
           ))}
         </ul>
       ) : null}

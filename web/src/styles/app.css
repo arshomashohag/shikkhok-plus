@@ -597,6 +597,22 @@ button.row {
 .list > li:first-child > .list-row-line {
   border-top: 0;
 }
+/* To verify: Approve under a matching row, lined up with its name (the
+   row's padding, the 40px avatar and its gap), and a short payment's
+   verdict in the partial ink, as Android's. */
+.queue-approve {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  padding: 0 var(--s4) var(--s3) calc(var(--s4) + 40px + var(--s3));
+}
+.queue-approve .meta {
+  margin: 0;
+}
+.meta.partial {
+  color: var(--on-partial-container);
+}
 .list-empty {
   margin: 0;
   padding: var(--s4) 20px;
