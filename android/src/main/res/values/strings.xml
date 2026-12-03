@@ -767,7 +767,6 @@
     <string name="batch_fee_history">Fee history</string>
     <string name="batch_mark_inactive">Mark inactive</string>
     <string name="batch_remove">Remove</string>
-    <string name="batch_custom_fee">%1$s/mo (custom)</string>
     <string name="batch_no_guardian">No guardian added</string>
     <string name="batch_guardian_declined">Guardian declined</string>
     <string name="batch_guardian">Guardian %1$s</string>
@@ -810,7 +809,6 @@
     <string name="dues_filter_not_reminded">Not reminded</string>
     <string name="dues_filter_empty">No one matches this filter.</string>
     <string name="dues_days">%1$s days</string>
-    <string name="dues_reminded">Reminded %1$s</string>
     <string name="dues_never_reminded">Never reminded</string>
     <string name="dues_remind_button">Remind %1$s late students</string>
     <string name="dues_remind_note">They see it in the app, with what they owe</string>

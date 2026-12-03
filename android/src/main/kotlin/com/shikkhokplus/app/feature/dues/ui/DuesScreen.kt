@@ -1,15 +1,12 @@
 package com.shikkhokplus.app.feature.dues.ui
 
-import androidx.compose.ui.semantics.Role
 import com.shikkhokplus.app.core.designsystem.TAG_CONFIRM
 import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
 import com.shikkhokplus.app.core.designsystem.FilterChipRow
 import com.shikkhokplus.app.core.designsystem.ShikkhokFilterChip
-import com.shikkhokplus.app.core.format.monthYear
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
@@ -27,9 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,11 +32,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -65,15 +60,15 @@ import com.shikkhokplus.app.core.designsystem.PaymentState
 import com.shikkhokplus.app.core.designsystem.PaymentStateChip
 import com.shikkhokplus.app.core.designsystem.PrimaryButton
 import com.shikkhokplus.app.core.designsystem.ShikkhokCard
+import com.shikkhokplus.app.core.designsystem.listSection
+import com.shikkhokplus.app.core.designsystem.SectionHeading
+import com.shikkhokplus.app.core.designsystem.ListRow
 import com.shikkhokplus.app.core.designsystem.SkeletonList
 import com.shikkhokplus.app.core.designsystem.Spacing
 import com.shikkhokplus.app.core.designsystem.StateFade
 import com.shikkhokplus.app.core.designsystem.TextAction
-import com.shikkhokplus.app.core.designsystem.asHeading
 import com.shikkhokplus.app.core.designsystem.statusColors
 import com.shikkhokplus.app.core.format.Numerals
-import com.shikkhokplus.app.core.format.monthName
-import com.shikkhokplus.app.core.ui.ago
 import com.shikkhokplus.app.feature.auth.MessageKeys
 import com.shikkhokplus.app.feature.dues.DuesBatch
 import com.shikkhokplus.app.feature.dues.DuesFilter
@@ -294,57 +289,27 @@ private fun Loaded(state: DuesUiState.Loaded, actions: DuesActions) {
 private val ITEM_GAP = 8.dp
 
 /**
- * One group: its heading and total, then its rows in one card.
- *
- * **One lazy item per row, keyed by its seat**, so a group of two
- * hundred students composes the dozen on screen rather than all of them
- * at once, and a row keeps its place when the list reloads. Each row
- * draws its own slice of the card: rounded at the top for the first,
- * at the bottom for the last.
+ * One group: its heading, count and total, then its rows on one surface,
+ * one lazy item per row ([listSection]).
  *
  * @param group The group's total
  * @param rows Its rows, in the server's order
  * @param onOpen Called with the row tapped, to open its seat
  */
 private fun LazyListScope.groupSection(group: DuesGroupTotal, rows: List<DuesRow>, onOpen: (DuesRow) -> Unit) {
-    item(key = "group-${group.kind}") {
-        Row(
-            Modifier.fillMaxWidth().padding(top = ITEM_GAP + 6.dp).testTag(TAG_DUES_GROUP),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
+    listSection(
+        key = "group-${group.kind}",
+        items = rows,
+        itemKey = { it.enrollmentId },
+        heading = {
+            SectionHeading(
                 stringResource(groupLabel(group.kind)),
-                style = GroupHeading,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.asHeading(),
+                modifier = Modifier.testTag(TAG_DUES_GROUP),
+                count = group.count,
+                aside = Numerals.money(group.total),
             )
-            Text(Numerals.money(group.total), style = GroupHeading, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    itemsIndexed(rows, key = { _, row -> "row-${group.kind}-${row.enrollmentId}" }) { index, row ->
-        val card = MaterialTheme.shapes.medium
-        val shape =
-            card.copy(
-                topStart = if (index == 0) card.topStart else ZeroCornerSize,
-                topEnd = if (index == 0) card.topEnd else ZeroCornerSize,
-                bottomStart = if (index == rows.lastIndex) card.bottomStart else ZeroCornerSize,
-                bottomEnd = if (index == rows.lastIndex) card.bottomEnd else ZeroCornerSize,
-            )
-        Column(
-            Modifier
-                .padding(top = if (index == 0) ITEM_GAP else 0.dp)
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface, shape),
-        ) {
-            if (index > 0) {
-                HorizontalDivider(
-                    Modifier.padding(start = 16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                )
-            }
-            DuesRowItem(row, onOpen)
-        }
-    }
+        },
+    ) { row -> DuesRowItem(row, onOpen) }
 }
 
 /** The offline banner over this session's figures. */
@@ -542,39 +507,31 @@ private fun toggled(current: DuesFilter, tapped: DuesFilter): DuesFilter =
     if (current == tapped) DuesFilter.ALL else tapped
 
 /**
- * One row: who, which batch and months, the reminder line; the amount
- * and how late. **Every row opens the seat** (v2), where the teacher
- * records a payment or reads the ledger.
+ * One row: who, and in which batch; the amount and how late. **Every row
+ * opens the seat** (v2), where the teacher records a payment, reads the
+ * ledger and sees the months owed and the last reminder.
+ *
+ * **One meta line, the batch** (declutter). It is the fact that tells two
+ * rows for one student apart; the months and "Reminded 3 d ago" moved to
+ * the seat, a tap away, and the amount and the days-late chip already say
+ * how serious a debt is. "Never reminded" on the longest-late group stays
+ * on the row, as its exception line.
  *
  * @param row The row to render
  * @param onOpen Called to open the row's seat
  */
 @Composable
 private fun DuesRowItem(row: DuesRow, onOpen: (DuesRow) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.dues_open_seat),
-                onClick = { onOpen(row) },
-            )
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .testTag(TAG_DUES_ROW),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(Numerals.freeText(row.displayName), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                listOfNotNull(Numerals.freeText(row.batchName), monthRange(row)).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            ReminderLine(row)
-        }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    ListRow(
+        primary = Numerals.freeText(row.displayName),
+        meta = Numerals.freeText(row.batchName),
+        flag =
+            if (row.lastRemindedAt == null && row.group == DuesGroupKind.OVER_30) {
+                stringResource(R.string.dues_never_reminded)
+            } else {
+                null
+            },
+        trailing = {
             Text(
                 Numerals.money(row.outstanding),
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
@@ -588,58 +545,16 @@ private fun DuesRowItem(row: DuesRow, onOpen: (DuesRow) -> Unit) {
                 PaymentStateChip(
                     PaymentState.OVERDUE,
                     stringResource(R.string.dues_days, Numerals.count(days)),
-                    modifier = Modifier.testTag(TAG_DUES_DAYS),
+                    modifier = Modifier.padding(top = 2.dp).testTag(TAG_DUES_DAYS),
                     compact = true,
                 )
             }
-        }
-    }
+        },
+        onClick = { onOpen(row) },
+        onClickLabel = stringResource(R.string.dues_open_seat),
+        modifier = Modifier.testTag(TAG_DUES_ROW),
+    )
 }
-
-/**
- * "Reminded 3 d ago", or a loud "Never reminded" for the longest-late
- * group, as the board draws them.
- *
- * @param row The row
- */
-@Composable
-private fun ReminderLine(row: DuesRow) {
-    val reminded = row.lastRemindedAt
-    when {
-        reminded != null ->
-            Text(
-                stringResource(R.string.dues_reminded, ago(reminded)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        row.group == DuesGroupKind.OVER_30 ->
-            Text(
-                stringResource(R.string.dues_never_reminded),
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.error,
-            )
-    }
-}
-
-/**
- * The months a debt spans, always with the year (v2): `Aug–Oct 2026`,
- * `Nov 2025–Jan 2026`, or one month alone, `Oct 2026`.
- *
- * @param row The row
- * @return The range, or null when the server named no period
- */
-internal fun monthRange(row: DuesRow): String? {
-    val first = row.oldestUnpaidPeriod ?: return null
-    val last = row.latestUnpaidPeriod
-    return when {
-        last == null || last == first -> monthYear(first)
-        first.take(YEAR_LENGTH) == last.take(YEAR_LENGTH) -> "${monthName(first)}–${monthYear(last)}"
-        else -> "${monthYear(first)}–${monthYear(last)}"
-    }
-}
-
-/** `YYYY`, the year part of a period. */
-private const val YEAR_LENGTH = 4
 
 /**
  * The bar above the navigation: "Remind N late students".
@@ -743,7 +658,3 @@ private fun groupLabel(kind: DuesGroupKind): Int =
         DuesGroupKind.LATE -> R.string.dues_group_late
         DuesGroupKind.NOT_LATE -> R.string.dues_group_not_late
     }
-
-/** The board's group headings: 14/22 bold. */
-private val GroupHeading
-    @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)

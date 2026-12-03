@@ -1,8 +1,6 @@
 package com.shikkhokplus.app.feature.batchdetail.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,26 +8,25 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
+import com.shikkhokplus.app.core.designsystem.RowDivider
+import com.shikkhokplus.app.core.designsystem.ListRow
 import com.shikkhokplus.app.core.designsystem.Banner
 import com.shikkhokplus.app.core.designsystem.BannerTone
 import com.shikkhokplus.app.core.designsystem.ConfirmationSheet
@@ -254,7 +251,8 @@ private fun StudentList(
                 )
             }
         }
-        items(roster.rows, key = { it.enrollmentId }) { row ->
+        itemsIndexed(roster.rows, key = { _, row -> row.enrollmentId }) { index, row ->
+            if (index > 0) RowDivider()
             StudentRow(
                 row = row,
                 chip = (fees as? FeeChips.Loaded)?.bySeat?.get(row.enrollmentId),
@@ -264,7 +262,6 @@ private fun StudentList(
                 onMarkInactive = { leaving = it },
                 onAskRemove = onAskRemove,
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
         }
         item { Column(Modifier.heightIn(min = 88.dp)) {} }
     }
@@ -296,59 +293,20 @@ private fun StudentRow(
         row.displayLabel?.let { if (row.isDeclined) Numerals.phone(it) else Numerals.freeText(it) }
             ?: stringResource(R.string.roster_declined_no_number)
     Column(Modifier.fillMaxWidth().testTag(TAG_STUDENT_ROW)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .then(
-                    if (row.isDeclined) {
-                        Modifier
-                    } else {
-                        Modifier.clickable(
-                            role = Role.Button,
-                            onClickLabel = stringResource(R.string.batch_open_seat, name),
-                            onClick = { onFeeHistory(row) },
-                        )
-                    },
-                ).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                // **`displayLabel`, never `displayName`** [BR2.3,
-                // NFR14.28]: a declined seat shows the number, because
-                // a name names a person who said the seat is not theirs
-                // and a mistyped number is what the teacher must fix.
-                // No number recorded shows a placeholder, not the name.
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    subline(row),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            when {
-                row.isDeclined ->
-                    PaymentStateChip(PaymentState.DUE, stringResource(R.string.batch_declined), compact = true)
-                chip != null -> FeeChipView(chip)
-            }
-            if (!row.isDeclined) {
-                IconButton(onClick = onToggle, modifier = Modifier.testTag(TAG_STUDENT_MORE)) {
-                    Icon(
-                        painterResource(R.drawable.ic_nav_more),
-                        stringResource(R.string.batch_student_more, name),
-                        Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
+        // **`displayLabel`, never `displayName`** [BR2.3, NFR14.28]: a
+        // declined seat shows the number, because a name names a person
+        // who said the seat is not theirs and a mistyped number is what
+        // the teacher must fix. No number recorded shows a placeholder,
+        // not the name. A declined seat's "Declined by this number" is
+        // its exception line, so it carries no chip saying it again.
+        ListRow(
+            primary = name,
+            meta = if (row.isDeclined) null else metaOf(row),
+            flag = if (row.isDeclined) stringResource(R.string.batch_declined_by_number) else null,
+            trailing = { if (!row.isDeclined) SeatEnd(chip, name, onToggle) },
+            onClick = if (row.isDeclined) null else ({ onFeeHistory(row) }),
+            onClickLabel = stringResource(R.string.batch_open_seat, name),
+        )
         if (row.isDeclined) {
             Text(
                 stringResource(R.string.batch_declined_help),
@@ -371,28 +329,47 @@ private fun StudentRow(
 }
 
 /**
- * The line under a name: a custom fee, then the guardian, then who has
- * not answered.
+ * A live seat's end of the row: its fee chip, then "More".
+ *
+ * @param chip The fee chip, if any
+ * @param name The seat's label, for "More"'s spoken name
+ * @param onToggle Called by "More"
+ */
+@Composable
+private fun SeatEnd(chip: FeeChip?, name: String, onToggle: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (chip != null) FeeChipView(chip)
+        IconButton(onClick = onToggle, modifier = Modifier.testTag(TAG_STUDENT_MORE)) {
+            Icon(
+                painterResource(R.drawable.ic_nav_more),
+                stringResource(R.string.batch_student_more, name),
+                Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The one line under a name (declutter): the thing the teacher may have
+ * to act on, else how to reach the family.
+ *
+ * In order: the student has not answered the invitation; the guardian
+ * declined; there is no guardian; otherwise the guardian's phone, or
+ * their email when no phone is recorded (the mapper's choice [W7.7]).
+ * A custom fee is on the seat, a tap away.
  *
  * @param row The student
  * @return The line
  */
 @Composable
-private fun subline(row: RosterRow): String {
-    if (row.isDeclined) return stringResource(R.string.batch_declined_by_number)
-    val parts = mutableListOf<String>()
-    row.fee?.let { parts += stringResource(R.string.batch_custom_fee, Numerals.money(it)) }
-    // The guardian's phone, or their email when no phone is recorded:
-    // the mapper's choice [W7.7].
+private fun metaOf(row: RosterRow): String {
     val contact = row.guardianContactLine
-    parts +=
-        when {
-            contact == null -> stringResource(R.string.batch_no_guardian)
-            row.guardianState == LinkState.DECLINED -> stringResource(R.string.batch_guardian_declined)
-            else -> stringResource(R.string.batch_guardian, contact)
-        }
-    if (row.studentState == LinkState.PENDING) parts += stringResource(R.string.batch_not_answered)
-    return parts.joinToString(" · ")
+    return when {
+        row.studentState == LinkState.PENDING -> stringResource(R.string.batch_not_answered)
+        row.guardianState == LinkState.DECLINED && contact != null -> stringResource(R.string.batch_guardian_declined)
+        contact == null -> stringResource(R.string.batch_no_guardian)
+        else -> stringResource(R.string.batch_guardian, contact)
+    }
 }
 
 /**

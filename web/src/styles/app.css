@@ -582,6 +582,21 @@ button.row {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* A row with a control beside its link ("More"): the line carries the
+   divider, so it runs under the control too. */
+.list-row-line {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--outline-variant);
+}
+.list-row-line > .row {
+  flex: 1;
+  min-width: 0;
+  border-top: 0;
+}
+.list > li:first-child > .list-row-line {
+  border-top: 0;
+}
 .list-empty {
   margin: 0;
   padding: var(--s4) 20px;

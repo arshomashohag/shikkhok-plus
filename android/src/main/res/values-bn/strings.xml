@@ -707,7 +707,6 @@
     <string name="batch_fee_history">বেতনের হিসাব</string>
     <string name="batch_mark_inactive">নিষ্ক্রিয় করুন</string>
     <string name="batch_remove">সরান</string>
-    <string name="batch_custom_fee">%1$s/মাস (আলাদা)</string>
     <string name="batch_no_guardian">অভিভাবক যোগ করা হয়নি</string>
     <string name="batch_guardian_declined">অভিভাবক প্রত্যাখ্যান করেছেন</string>
     <string name="batch_guardian">অভিভাবক %1$s</string>
@@ -750,7 +749,6 @@
     <string name="dues_filter_not_reminded">মনে করানো হয়নি</string>
     <string name="dues_filter_empty">এই ফিল্টারে কেউ নেই।</string>
     <string name="dues_days">%1$s দিন</string>
-    <string name="dues_reminded">মনে করানো হয়েছে %1$s</string>
     <string name="dues_never_reminded">কখনও মনে করানো হয়নি</string>
     <string name="dues_remind_button">দেরি করা %1$s জনকে মনে করান</string>
     <string name="dues_remind_note">তারা অ্যাপে দেখবে, কত বকেয়া সহ</string>
