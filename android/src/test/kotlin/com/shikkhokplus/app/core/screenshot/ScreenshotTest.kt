@@ -94,6 +94,11 @@ data class LaidOutText(
  * the window shows it, and `<variant>.txt`: the words and font sizes on
  * that first screen and any shortened text. The folder comes from the
  * `shikkhok.screenshots.dir` property the Gradle test task sets.
+ *
+ * **The clutter budget.** In English and Bangla at the default size, the
+ * first screen's words, pieces of text and font sizes must equal the
+ * numbers in `android/clutter-budget.txt` ([checkBudget]), so no change
+ * makes a screen busier unnoticed.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -144,6 +149,7 @@ abstract class ScreenshotTest {
         val dir = File(System.getProperty(DIR_PROPERTY) ?: DEFAULT_DIR, name).apply { mkdirs() }
         File(dir, "${variant.tag}.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         File(dir, "${variant.tag}.txt").writeText(report(variant, texts, root.height))
+        checkBudget(variant, Clutter.of(texts, root.height), dir)
 
         val clipped = texts.filter { it.clipped }
         if (clipped.isNotEmpty()) {
@@ -176,13 +182,12 @@ abstract class ScreenshotTest {
             }
 
     private fun report(variant: Variant, texts: List<LaidOutText>, windowHeight: Int): String {
-        val firstScreen = texts.filter { it.top < windowHeight && it.text.isNotBlank() }
-        val words = firstScreen.sumOf { t -> t.text.split(Regex("\\s+")).count { w -> w.any(Char::isLetterOrDigit) } }
-        val sizes = firstScreen.map { it.fontSizeSp.roundToInt() }.distinct().sorted()
+        val clutter = Clutter.of(texts, windowHeight)
+        val sizes = firstScreen(texts, windowHeight).map { it.fontSizeSp.roundToInt() }.distinct().sorted()
         return buildString {
             appendLine("screen: $name")
             appendLine("variant: ${variant.tag} (text scale ${variant.textScale})")
-            appendLine("first screen: $words words in ${firstScreen.size} pieces of text")
+            appendLine("first screen: ${clutter.words} words in ${clutter.pieces} pieces of text")
             appendLine("font sizes on the first screen (sp): ${sizes.joinToString()}")
             appendLine("clipped: ${texts.count { it.clipped }}")
             texts.filter { it.clipped }.forEach { appendLine("  - ${it.text}") }
@@ -191,8 +196,94 @@ abstract class ScreenshotTest {
         }
     }
 
+    /**
+     * Holds the first screen to its recorded clutter budget, in English and
+     * Bangla at the default text size.
+     *
+     * Busier than recorded fails, as the coverage ratchet fails a drop.
+     * Calmer than recorded also fails, asking for the budget to be
+     * rewritten, so a gain is locked in by the change that made it rather
+     * than left as slack the next change can spend.
+     */
+    private fun checkBudget(variant: Variant, clutter: Clutter, dir: File) {
+        if (variant !in BUDGETED) return
+        val key = "$name ${variant.tag}"
+        File(dir, "${variant.tag}.clutter").writeText("$key ${clutter.line()}\n")
+        if (System.getProperty(UPDATE_PROPERTY) == "true") return
+        val budgetFile = File(System.getProperty(BUDGET_PROPERTY) ?: return)
+        val recorded = ClutterBudget.read(budgetFile)[key]
+        val problem =
+            when {
+                recorded == null -> "has no clutter budget yet. $REWRITE"
+                clutter.busierThan(recorded) ->
+                    "is busier than its budget: $clutter, budget $recorded. Take something off the first " +
+                        "screen; raise the budget only for a change worth the extra reading, and say why in the PR. " +
+                        REWRITE
+                clutter != recorded ->
+                    "is calmer than its budget, so lock the gain in: $clutter, budget $recorded. $REWRITE"
+                else -> return
+            }
+        fail("$key $problem")
+    }
+
     private companion object {
         const val DIR_PROPERTY = "shikkhok.screenshots.dir"
         const val DEFAULT_DIR = "build/screenshots"
+        const val BUDGET_PROPERTY = "shikkhok.clutter.budget"
+        const val UPDATE_PROPERTY = "shikkhok.clutter.update"
+        const val REWRITE = "Rewrite it with ./gradlew :android:writeClutterBudget and commit the file."
+        val BUDGETED = setOf(Variant.EN, Variant.BN)
     }
+}
+
+/** The texts whose top edge is on the first screen, blank ones left out. */
+internal fun firstScreen(texts: List<LaidOutText>, windowHeight: Int): List<LaidOutText> =
+    texts.filter { it.top < windowHeight && it.text.isNotBlank() }
+
+/**
+ * How busy a first screen is, in the three numbers the declutter plan
+ * targets.
+ *
+ * @property words Words on the first screen; a word has a letter or digit
+ * @property pieces Separate pieces of text, each one more thing to read
+ * @property sizes Distinct font sizes, before the text scale
+ */
+data class Clutter(val words: Int, val pieces: Int, val sizes: Int) {
+    /** Whether any of the three is higher than in [budget]. */
+    fun busierThan(budget: Clutter): Boolean = words > budget.words || pieces > budget.pieces || sizes > budget.sizes
+
+    /** The numbers as the budget file writes them. */
+    fun line(): String = "$words $pieces $sizes"
+
+    override fun toString(): String = "$words words, $pieces pieces, $sizes sizes"
+
+    companion object {
+        /** Measures the first screen of [texts] in a window [windowHeight] tall. */
+        fun of(texts: List<LaidOutText>, windowHeight: Int): Clutter {
+            val shown = firstScreen(texts, windowHeight)
+            val words = shown.sumOf { t -> t.text.split(Regex("\\s+")).count { w -> w.any(Char::isLetterOrDigit) } }
+            return Clutter(words, shown.size, shown.map { it.fontSizeSp.roundToInt() }.distinct().size)
+        }
+    }
+}
+
+/** Reads `android/clutter-budget.txt`: `<screen> <variant> <words> <pieces> <sizes>` per line. */
+object ClutterBudget {
+    private const val FIELDS = 5
+
+    /** The recorded budgets by `"<screen> <variant>"`; comments and blank lines are skipped. */
+    fun read(file: File): Map<String, Clutter> =
+        if (!file.exists()) {
+            emptyMap()
+        } else {
+            file
+                .readLines()
+                .map { it.substringBefore('#').trim() }
+                .filter { it.isNotEmpty() }
+                .associate { line ->
+                    val f = line.split(Regex("\\s+"))
+                    require(f.size == FIELDS) { "Bad clutter budget line: $line" }
+                    "${f[0]} ${f[1]}" to Clutter(f[2].toInt(), f[3].toInt(), f[4].toInt())
+                }
+        }
 }

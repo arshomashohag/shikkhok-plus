@@ -1,0 +1,26 @@
+{
+  "teacher-today": {
+    "words": 94,
+    "pieces": 34
+  },
+  "teacher-dues": {
+    "words": 520,
+    "pieces": 252
+  },
+  "batch-students": {
+    "words": 200,
+    "pieces": 70
+  },
+  "teacher-verify": {
+    "words": 185,
+    "pieces": 77
+  },
+  "guardian-children": {
+    "words": 67,
+    "pieces": 21
+  },
+  "guardian-fees": {
+    "words": 73,
+    "pieces": 15
+  }
+}

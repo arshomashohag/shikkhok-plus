@@ -1,0 +1,739 @@
+{
+  "path": "/batches/3bc42ce1-d3e1-4633-9047-88e117d7444f",
+  "capturedAt": "2026-12-03T00:43:23.009Z",
+  "routes": {
+    "/v1/me": {
+      "status": 200,
+      "body": {
+        "lenses": [
+          {
+            "kind": "teacher",
+            "count": 3
+          }
+        ],
+        "workspaces": [
+          {
+            "owner_id": "144b6a1b-476f-42e9-b7c6-4d36a8b1253e",
+            "kind": "solo",
+            "name": null
+          }
+        ],
+        "self_name": null,
+        "address": null,
+        "address_house": null,
+        "address_road": null,
+        "address_city": null,
+        "address_postcode": null,
+        "phone": "+8801700000000",
+        "email": null,
+        "has_password": true,
+        "username": "demo333333",
+        "username_required": false
+      }
+    },
+    "/v1/batches": {
+      "status": 200,
+      "body": [
+        {
+          "id": "3bc42ce1-d3e1-4633-9047-88e117d7444f",
+          "name": "Math Special Care",
+          "subjects": ["Math"],
+          "subject_options": [
+            {
+              "id": "09ba8bb7-5d8f-4c17-a458-e00c77f72787",
+              "name": "Math"
+            }
+          ],
+          "schedule": [
+            {
+              "weekday": 1,
+              "start_time": "19:00",
+              "end_time": "20:00",
+              "teacher_member_id": null,
+              "room_id": null
+            },
+            {
+              "weekday": 3,
+              "start_time": "19:00",
+              "end_time": "20:00",
+              "teacher_member_id": null,
+              "room_id": null
+            },
+            {
+              "weekday": 6,
+              "start_time": "19:00",
+              "end_time": "20:00",
+              "teacher_member_id": null,
+              "room_id": null
+            }
+          ],
+          "teacher_display_name": null,
+          "default_fee": "1000.00",
+          "fee_due_day": 15,
+          "marksheet_visible": true,
+          "active": true,
+          "enrollment_count": 20,
+          "accepted_count": 14
+        },
+        {
+          "id": "4d14bf37-7caf-4cc5-94e7-24eaef218671",
+          "name": "SSC 2027 Science - Evening",
+          "subjects": ["Math", "Physics"],
+          "subject_options": [
+            {
+              "id": "55feaddf-b542-4db9-ac2d-e94473eefb88",
+              "name": "Math"
+            },
+            {
+              "id": "f25a7d05-e70e-4519-bb6d-048b6e686355",
+              "name": "Physics"
+            }
+          ],
+          "schedule": [
+            {
+              "weekday": 0,
+              "start_time": "17:00",
+              "end_time": "18:30",
+              "teacher_member_id": null,
+              "room_id": null
+            },
+            {
+              "weekday": 1,
+              "start_time": "17:00",
+              "end_time": "18:30",
+              "teacher_member_id": null,
+              "room_id": null
+            },
+            {
+              "weekday": 3,
+              "start_time": "17:00",
+              "end_time": "18:00",
+              "teacher_member_id": null,
+              "room_id": null
+            },
+            {
+              "weekday": 5,
+              "start_time": "17:00",
+              "end_time": "18:30",
+              "teacher_member_id": null,
+              "room_id": null
+            },
+            {
+              "weekday": 6,
+              "start_time": "17:00",
+              "end_time": "18:30",
+              "teacher_member_id": null,
+              "room_id": null
+            }
+          ],
+          "teacher_display_name": null,
+          "default_fee": "1800.00",
+          "fee_due_day": 5,
+          "marksheet_visible": true,
+          "active": true,
+          "enrollment_count": 20,
+          "accepted_count": 15
+        },
+        {
+          "id": "e395aea3-0d4b-469c-9514-ef60b9269be5",
+          "name": "SSC 2027 Science - Morning",
+          "subjects": ["Math", "Physics"],
+          "subject_options": [
+            {
+              "id": "a711a05f-d20d-474d-bb65-56ac60508558",
+              "name": "Math"
+            },
+            {
+              "id": "42847447-83b5-49b6-87c6-6ef8d7625565",
+              "name": "Physics"
+            }
+          ],
+          "schedule": [
+            {
+              "weekday": 1,
+              "start_time": "07:30",
+              "end_time": "09:00",
+              "teacher_member_id": null,
+              "room_id": null
+            },
+            {
+              "weekday": 2,
+              "start_time": "07:30",
+              "end_time": "09:00",
+              "teacher_member_id": null,
+              "room_id": null
+            },
+            {
+              "weekday": 3,
+              "start_time": "07:30",
+              "end_time": "08:30",
+              "teacher_member_id": null,
+              "room_id": null
+            },
+            {
+              "weekday": 5,
+              "start_time": "07:30",
+              "end_time": "09:00",
+              "teacher_member_id": null,
+              "room_id": null
+            },
+            {
+              "weekday": 6,
+              "start_time": "07:30",
+              "end_time": "09:00",
+              "teacher_member_id": null,
+              "room_id": null
+            }
+          ],
+          "teacher_display_name": null,
+          "default_fee": "1500.00",
+          "fee_due_day": 10,
+          "marksheet_visible": true,
+          "active": true,
+          "enrollment_count": 20,
+          "accepted_count": 12
+        }
+      ]
+    },
+    "/v1/batches/3bc42ce1-d3e1-4633-9047-88e117d7444f/roster": {
+      "status": 200,
+      "body": [
+        {
+          "enrollment_id": "d361ebe4-cbfc-40e4-ae7f-3c853545d99a",
+          "student_id": "d30bf940-eae4-4b09-ac3f-0e2a4b701703",
+          "display_name": "Afia Alam",
+          "guardian_phone": "+8801700000001",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": "0.00",
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "fa075d0d-dcd9-45ae-9e61-9115c3e6acab",
+          "student_id": "c6d0cccb-ef10-4c68-90e1-16c4e0e58ecb",
+          "display_name": "Anika Bhuiyan",
+          "guardian_phone": "+8801700000002",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "accepted",
+          "guardian_state": "declined",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "5e308532-fb36-4c30-b3a5-197cdd8e8e52",
+          "student_id": "9f5789f7-0a41-495e-ac51-47d0669c3d2c",
+          "display_name": "Anika Siddique",
+          "guardian_phone": "+8801700000003",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "25184802-fdd9-4929-9e50-93676353ff80",
+          "student_id": "937de30b-2923-4796-84ac-e13c6ac8ddc5",
+          "display_name": "Farhan Sheikh",
+          "guardian_phone": "+8801700000004",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "bca425c4-7066-4041-a77d-a4ab1e4bc16c",
+          "student_id": "69c1406d-7164-4591-affe-b6acf701e0ec",
+          "display_name": "Imran Talukder",
+          "guardian_phone": "+8801700000005",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "74474ca5-623a-49e5-92cf-ead135a17237",
+          "student_id": "7a7e539c-f839-471f-972e-4acbdbfea43b",
+          "display_name": "Ishita Uddin",
+          "guardian_phone": "+8801700000006",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "2ab51f0d-7495-4156-b5a6-b61ba53c9df2",
+          "student_id": "fec4fef4-6a53-4800-bf20-cadf783d4621",
+          "display_name": "Labib Mia",
+          "guardian_phone": "+8801700000007",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "dormant",
+          "student_state": "pending",
+          "guardian_state": "pending",
+          "is_removable": true,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "69e06aee-776c-43f2-a656-37c06071b6d7",
+          "student_id": "fdbdad4e-3a18-47e2-ac2e-07615687a3d6",
+          "display_name": "Labib Sarkar",
+          "guardian_phone": "+8801700000008",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "b7cbbfda-bfca-48a2-aed0-9a0ccfcc792d",
+          "student_id": "e6cf065f-7d30-41e1-b8f6-a1f6328d7a34",
+          "display_name": "Maliha Chowdhury",
+          "guardian_phone": "+8801700000009",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "dormant",
+          "student_state": "pending",
+          "guardian_state": "pending",
+          "is_removable": true,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "c5c0c99b-23d2-4885-9cde-dd89d8ec0e49",
+          "student_id": "5b5c4b49-0529-4a47-aa49-e5a696227cca",
+          "display_name": "Maliha Das",
+          "guardian_phone": "+8801700000010",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "dormant",
+          "student_state": "pending",
+          "guardian_state": "pending",
+          "is_removable": true,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "11c8348e-2a09-4af9-ab91-c5daa6d56f82",
+          "student_id": "3e588c2f-149b-427b-8531-cdec3d024d9f",
+          "display_name": "Mehedi Khan",
+          "guardian_phone": "+8801700000011",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "fcbc89f7-58aa-440d-b7af-f90a2dd95502",
+          "student_id": "6b27d2b2-0e8f-4ef4-81b6-6df53456e5af",
+          "display_name": "Mehedi Saha",
+          "guardian_phone": "+8801700000012",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "92a454f5-264a-482a-b6b1-e54c54addef9",
+          "student_id": "1c3ba3db-c0a1-428a-a83e-c2b6de7546c4",
+          "display_name": "Nowshin Biswas",
+          "guardian_phone": "+8801700000013",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "dormant",
+          "student_state": "pending",
+          "guardian_state": "pending",
+          "is_removable": true,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "bffe5e38-55da-497e-a04d-f45a63d3c21a",
+          "student_id": "8b5fe1dc-3740-410a-abd2-792cf81cc241",
+          "display_name": "Orin Akter",
+          "guardian_phone": "+8801700000014",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "2ec6e239-bdc6-4085-b2fb-af15a011f707",
+          "student_id": "60f18b89-3b37-4d95-bd70-0314579822f5",
+          "display_name": "Rafi Roy",
+          "guardian_phone": "+8801700000015",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "accepted",
+          "guardian_state": "pending",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "bca884f1-3b91-4cb9-bbdf-44a5e7da25f5",
+          "student_id": "5266d8c7-63d9-475a-b34e-cdb4f4c8c583",
+          "display_name": "Rafi Saha",
+          "guardian_phone": "+8801700000016",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "dormant",
+          "student_state": "pending",
+          "guardian_state": "pending",
+          "is_removable": true,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "5b007ace-f07d-4f10-a754-0623ff3d88a1",
+          "student_id": "6cc6f655-4256-4291-9d62-eaba73e06421",
+          "display_name": "Rayhan Siddique",
+          "guardian_phone": "+8801700000017",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "4ba0941b-850d-42de-ba0e-abc6e29ea134",
+          "student_id": "7cbd61a0-82bc-490f-b58c-a4d9792bfae2",
+          "display_name": "Ritu Biswas",
+          "guardian_phone": "+8801700000018",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "accepted",
+          "guardian_state": "pending",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "f1a400af-7b3e-4e6b-a02d-083fc364d99a",
+          "student_id": "db9ef224-a14d-4f2d-8127-7698e67315b9",
+          "display_name": "Sadia Alam",
+          "guardian_phone": "+8801700000019",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "active",
+          "student_state": "pending",
+          "guardian_state": "accepted",
+          "is_removable": false,
+          "inactive_from": null
+        },
+        {
+          "enrollment_id": "28760505-4b63-4657-9241-c7fee3873e00",
+          "student_id": "70daa8c9-2d0e-4921-9368-4df47c1b0332",
+          "display_name": "Sami Talukder",
+          "guardian_phone": "+8801700000020",
+          "student_email": null,
+          "guardian_email": null,
+          "fee_amount": null,
+          "status": "dormant",
+          "student_state": "pending",
+          "guardian_state": "pending",
+          "is_removable": true,
+          "inactive_from": null
+        }
+      ]
+    },
+    "/v1/batches/3bc42ce1-d3e1-4633-9047-88e117d7444f/fees": {
+      "status": 200,
+      "body": {
+        "period": "2026-12",
+        "collected": "0.00",
+        "charged": "19000.00",
+        "counts": {
+          "paid": 1,
+          "checking": 0,
+          "owed": 19
+        },
+        "seats": [
+          {
+            "enrollment_id": "11c8348e-2a09-4af9-ab91-c5daa6d56f82",
+            "display_name": "Mehedi Khan",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "25184802-fdd9-4929-9e50-93676353ff80",
+            "display_name": "Farhan Sheikh",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "28760505-4b63-4657-9241-c7fee3873e00",
+            "display_name": "Sami Talukder",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "2ab51f0d-7495-4156-b5a6-b61ba53c9df2",
+            "display_name": "Labib Mia",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "69e06aee-776c-43f2-a656-37c06071b6d7",
+            "display_name": "Labib Sarkar",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "b7cbbfda-bfca-48a2-aed0-9a0ccfcc792d",
+            "display_name": "Maliha Chowdhury",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "bca425c4-7066-4041-a77d-a4ab1e4bc16c",
+            "display_name": "Imran Talukder",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "bca884f1-3b91-4cb9-bbdf-44a5e7da25f5",
+            "display_name": "Rafi Saha",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "bffe5e38-55da-497e-a04d-f45a63d3c21a",
+            "display_name": "Orin Akter",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "c5c0c99b-23d2-4885-9cde-dd89d8ec0e49",
+            "display_name": "Maliha Das",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "f1a400af-7b3e-4e6b-a02d-083fc364d99a",
+            "display_name": "Sadia Alam",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "74474ca5-623a-49e5-92cf-ead135a17237",
+            "display_name": "Ishita Uddin",
+            "outstanding": "2000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": 18,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "92a454f5-264a-482a-b6b1-e54c54addef9",
+            "display_name": "Nowshin Biswas",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "d361ebe4-cbfc-40e4-ae7f-3c853545d99a",
+            "display_name": "Afia Alam",
+            "outstanding": "0.00",
+            "current_period": "2026-12",
+            "current_status": "waived",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "waived",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "fa075d0d-dcd9-45ae-9e61-9115c3e6acab",
+            "display_name": "Anika Bhuiyan",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "2ec6e239-bdc6-4085-b2fb-af15a011f707",
+            "display_name": "Rafi Roy",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "4ba0941b-850d-42de-ba0e-abc6e29ea134",
+            "display_name": "Ritu Biswas",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "5b007ace-f07d-4f10-a754-0623ff3d88a1",
+            "display_name": "Rayhan Siddique",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "5e308532-fb36-4c30-b3a5-197cdd8e8e52",
+            "display_name": "Anika Siddique",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          },
+          {
+            "enrollment_id": "fcbc89f7-58aa-440d-b7af-f90a2dd95502",
+            "display_name": "Mehedi Saha",
+            "outstanding": "1000.00",
+            "current_period": "2026-12",
+            "current_status": "unpaid",
+            "due_date": "2026-12-15",
+            "days_overdue": null,
+            "verifying": null,
+            "state": "unpaid",
+            "history_line": null
+          }
+        ]
+      }
+    }
+  }
+}

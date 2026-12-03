@@ -443,6 +443,52 @@ tasks.withType<Test>().configureEach {
     val screenshots = layout.buildDirectory.dir("screenshots/$name")
     systemProperty("shikkhok.screenshots.dir", screenshots.get().asFile.absolutePath)
     outputs.dir(screenshots)
+    // Emptied first, so a removed screen leaves no image or count behind
+    // for a reviewer or writeClutterBudget to read.
+    doFirst { delete(screenshots) }
+    // **The clutter budget** the screenshot tests hold each first screen to.
+    // An input, so editing the budget reruns the tests.
+    val clutterBudget = file("clutter-budget.txt")
+    systemProperty("shikkhok.clutter.budget", clutterBudget.absolutePath)
+    inputs.files(clutterBudget)
+}
+
+// Rewrites clutter-budget.txt from a fresh screenshot run, the way the
+// coverage floor is rewritten: run the tests with the check relaxed, then
+// collect every screen's numbers. Only the debug run is read, so the
+// budget has one source.
+val writeClutterBudget by tasks.registering {
+    group = "verification"
+    description = "Rewrites clutter-budget.txt from the screenshot tests' first-screen counts."
+    dependsOn("testDebugUnitTest")
+    val shots = layout.buildDirectory.dir("screenshots/testDebugUnitTest")
+    val budget = file("clutter-budget.txt")
+    doLast {
+        val lines =
+            shots
+                .get()
+                .asFile
+                .walkTopDown()
+                .filter { it.isFile && it.extension == "clutter" }
+                .map { it.readText().trim() }
+                .sorted()
+                .toList()
+        check(lines.isNotEmpty()) { "No screenshot test wrote a clutter count." }
+        budget.writeText(
+            "# Clutter budget: each screenshot test's first screen, in English and\n" +
+                "# Bangla at the default text size. Written by\n" +
+                "#   ./gradlew :android:writeClutterBudget\n" +
+                "# screen variant words pieces sizes\n" +
+                lines.joinToString("\n", postfix = "\n"),
+        )
+        logger.lifecycle("Wrote ${lines.size} budgets to ${budget.name}")
+    }
+}
+
+gradle.taskGraph.whenReady {
+    if (hasTask(writeClutterBudget.get())) {
+        tasks.named<Test>("testDebugUnitTest") { systemProperty("shikkhok.clutter.update", "true") }
+    }
 }
 
 // The two release-build gates team.md requires: the merged-manifest
