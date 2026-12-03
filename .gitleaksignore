@@ -3,10 +3,9 @@
 # new commit, file or line still fails the scan.
 #
 # Every entry below is a made-up value in a test, reviewed 2026-12-03 when a
-# manually dispatched run scanned the whole history and reported them:
-#   ASIAEXAMPLEEXAMPLE01, ASIASECONDKEY0000000  fake AWS key ids (storage, infra gate)
-#   0123456789abcdef..., ABCDEF0123456789...     fake keys (media path, migration, library)
-#   "s3cret-jwt-material-" + "x" * 20            a test JWT secret (startup configuration)
+# manually dispatched run scanned the whole history and reported them: fake
+# AWS key ids (storage tests, infra gate), fake hex keys (media path,
+# migration 0043, media library) and a test JWT secret (startup config).
 #
 # Add a line only for a value that is fake, with its reason above.
 135960fababc9fff87a75240a103780fee28cced:tests/db/test_startup_configuration.py:generic-api-key:22
@@ -27,3 +26,10 @@ aba159c626d533db39f939de55ac464876409906:infra/modules/site/functions/media-path
 aba159c626d533db39f939de55ac464876409906:tests/gates/test_media_infra.py:aws-access-token:502
 aba159c626d533db39f939de55ac464876409906:tests/gates/test_media_infra.py:aws-access-token:564
 bef4233a8f462d3dc4a127b6fad8bc9b2638c78a:tests/hub/media/test_library.py:generic-api-key:336
+#
+# Branch-only commits of the PR that added this file, which never reach main
+# (squash merge): this file's first comment quoted two fake key ids, and two
+# clutter fixtures carried a child's random id in a field named "key".
+566a50f4df4889652e31808fd2d3b4b031baf15f:.gitleaksignore:aws-access-token:7
+86139a85b0888b1bf6916b1e2254df84e09bcea2:web/src/test/clutter/guardian-fees.json:generic-api-key:33
+86139a85b0888b1bf6916b1e2254df84e09bcea2:web/src/test/clutter/guardian-children.json:generic-api-key:43
