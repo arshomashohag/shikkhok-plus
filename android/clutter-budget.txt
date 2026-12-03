@@ -10,5 +10,7 @@ guardian-home bn 65 29 5
 guardian-home en 63 29 5
 teacher-dues bn 86 37 5
 teacher-dues en 85 37 5
-teacher-today bn 88 38 4
+teacher-today bn 86 38 4
 teacher-today en 81 38 4
+teacher-verify bn 73 33 4
+teacher-verify en 70 33 4

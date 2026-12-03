@@ -6,11 +6,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import com.shikkhokplus.app.core.designsystem.ShikkhokTheme
-import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_CARD_TRX
+import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_CARD
+import androidx.compose.ui.test.onAllNodesWithText
 import com.shikkhokplus.app.feature.verify.ui.VerifyScreen
 import com.shikkhokplus.app.feature.verify.ui.QueueDecisions
 import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_CARD_APPROVE
-import com.shikkhokplus.app.feature.verify.ui.TAG_VERIFY_CARD_PARTIAL
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import kotlin.test.assertEquals
@@ -22,10 +22,9 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertNotNull
 
 /**
- * T4's queue card: the transaction ID and the paying account on the
- * card itself, so a teacher can match it against their bKash SMS from
- * the list, and a reused ID is flagged there rather than only in the
- * detail.
+ * T4's queue row: the TrxID on the row itself, so a teacher can match it
+ * against their bKash SMS before approving from the list, and Approve
+ * there only for a payment that matches (declutter).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -60,10 +59,11 @@ class VerifyQueueCardTest {
     }
 
     @Test
-    fun `a cash payment has no transaction line`() {
+    fun `a payment with no TrxID says when it was reported instead`() {
         show(assertNotNull(VerifyStateMapper.toCard(review().copy(transactionId = null, fromAccount = null))))
 
-        compose.onAllNodesWithTag(TAG_VERIFY_CARD_TRX).assertCountEquals(0)
+        compose.onAllNodesWithText("TrxID", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("bKash · ", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -80,7 +80,7 @@ class VerifyQueueCardTest {
     }
 
     @Test
-    fun `a short payment offers Partial, which opens the review`() {
+    fun `a short payment has no Approve on the list, and its row opens the review`() {
         val opened = mutableListOf<String>()
         show(
             assertNotNull(
@@ -91,7 +91,8 @@ class VerifyQueueCardTest {
         )
 
         compose.onAllNodesWithTag(TAG_VERIFY_CARD_APPROVE).assertCountEquals(0)
-        compose.onNodeWithTag(TAG_VERIFY_CARD_PARTIAL).performClick()
+        compose.onNodeWithText("৳500 short", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(TAG_VERIFY_CARD).performClick()
 
         assertEquals(listOf("s-1"), opened)
     }
