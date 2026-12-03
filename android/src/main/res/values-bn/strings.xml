@@ -153,7 +153,7 @@
 
     <string name="roster_link_student">শিক্ষার্থী</string>
     <string name="roster_link_guardian">অভিভাবক</string>
-    <string name="roster_link_pending">এখনও উত্তর দেয়নি</string>
+    <string name="roster_link_pending">এখনও গ্রহণ করেনি</string>
     <string name="roster_link_accepted">যোগ দিয়েছে</string>
     <string name="roster_link_declined">প্রত্যাখ্যান করেছে</string>
     <string name="roster_link_absent">কোনও অভিভাবক নেই</string>
@@ -710,7 +710,7 @@
     <string name="batch_no_guardian">অভিভাবক যোগ করা হয়নি</string>
     <string name="batch_guardian_declined">অভিভাবক প্রত্যাখ্যান করেছেন</string>
     <string name="batch_guardian">অভিভাবক %1$s</string>
-    <string name="batch_not_answered">এখনও উত্তর দেয়নি</string>
+    <string name="batch_not_answered">এখনও গ্রহণ করেনি</string>
     <string name="batch_fee_verifying">যাচাই হচ্ছে %1$s</string>
     <string name="batch_fee_overdue">%1$s · %2$s দিন</string>
     <string name="batch_fee_left">%1$s বাকি</string>
@@ -2714,4 +2714,6 @@
     <!-- Fees: the info icon beside the headline, and the one line kept on a payment being checked (declutter). -->
     <string name="fam_fees_checking_info">যাচাই হওয়া পেমেন্ট সম্পর্কে</string>
     <string name="fam_fees_waiting_short">দয়া করে এটি আবার পাঠাবেন না।</string>
+    <!-- Dues: the info icon beside Remind (declutter). -->
+    <string name="dues_remind_info">রিমাইন্ডার সম্পর্কে</string>
 </resources>

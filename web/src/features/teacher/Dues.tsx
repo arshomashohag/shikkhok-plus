@@ -33,6 +33,7 @@ import {
   Avatar,
   ErrorCard,
   FeeChip,
+  InfoButton,
   ListRow,
   ListSection,
   Loading,
@@ -320,7 +321,12 @@ export function Dues() {
         <section className="card flush" style={{ marginTop: 24 }} aria-label={t('dues_title')}>
           <div className="toolbar">
             {filters}
-            {model.remindable > 0 ? remindButton('btn btn-primary') : null}
+            {model.remindable > 0 ? (
+              <>
+                {remindButton('btn btn-primary')}
+                <InfoButton text={t('dues_remind_where')} label={t('dues_remind_info')} />
+              </>
+            ) : null}
           </div>
           {grouped.length === 0 ? (
             <p className="meta" style={{ padding: '16px 20px', margin: 0 }}>
@@ -331,11 +337,7 @@ export function Dues() {
           )}
           <p className="meta dues-note">
             {filtered ? `${t('web_dues_totals_note')} ` : ''}
-            {model.remindable > 0
-              ? online
-                ? t('web_dues_remind_where')
-                : t('web_dues_remind_offline')
-              : ''}
+            {model.remindable > 0 && !online ? t('web_dues_remind_offline') : ''}
           </p>
         </section>
       ) : (
@@ -355,10 +357,17 @@ export function Dues() {
 
           {model.remindable > 0 ? (
             <div className="action-bar">
-              {remindButton('btn btn-primary btn-money')}
-              <p className="meta" style={{ textAlign: 'center', margin: '8px 0 0' }}>
-                {online ? t('web_dues_remind_where') : t('web_dues_remind_offline')}
-              </p>
+              {/* Where a reminder goes is one tap away (declutter); the
+                  confirmation says it again before anything is sent. */}
+              <div className="remind-row">
+                {remindButton('btn btn-primary btn-money')}
+                <InfoButton text={t('dues_remind_where')} label={t('dues_remind_info')} />
+              </div>
+              {online ? null : (
+                <p className="meta" style={{ textAlign: 'center', margin: '8px 0 0' }}>
+                  {t('web_dues_remind_offline')}
+                </p>
+              )}
             </div>
           ) : null}
         </>

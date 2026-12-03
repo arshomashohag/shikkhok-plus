@@ -119,8 +119,12 @@ it('says a reminder arrives in the app and never by SMS, before and after asking
   wideWindow(false)
   fetchMock.mockResolvedValue(json(200, dues))
   show()
+  // Before asking, it is one tap away behind the info icon (declutter).
+  const info = await screen.findByRole('button', { name: 'About reminders' })
+  expect(screen.queryByText(/Never by SMS/)).toBeNull()
+  await userEvent.click(info)
   expect(
-    await screen.findByText('Reminders appear in the app, with what they owe. Never by SMS.'),
+    screen.getByText('Reminders appear in the app, with what they owe. Never by SMS.'),
   ).toBeInTheDocument()
   // Reminders stay bulk: no row carries one.
   expect(screen.getAllByRole('button', { name: /Remind/ })).toHaveLength(1)
