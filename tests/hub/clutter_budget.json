@@ -1,19 +1,19 @@
 {
   "batch bn": {
     "pieces": 73,
-    "words": 241
+    "words": 231
   },
   "batch en": {
     "pieces": 73,
-    "words": 254
+    "words": 238
   },
   "search bn": {
-    "pieces": 83,
-    "words": 295
+    "pieces": 82,
+    "words": 249
   },
   "search en": {
-    "pieces": 83,
-    "words": 312
+    "pieces": 82,
+    "words": 257
   },
   "tutor bn": {
     "pieces": 53,

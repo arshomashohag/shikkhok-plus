@@ -44,21 +44,10 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
     "footer_web_app": {"en": "Web app", "bn": "ওয়েব অ্যাপ"},
     "breadcrumb": {"en": "You are here", "bn": "আপনি এখানে"},
     # The landing page: what the hub is, before anything is searched.
-    "search_lead": {
-        "en": "Tutors and coaching centres who chose to list their batches. "
-        "See the subjects, class times and, where shown, the fee, all in "
-        "one place.",
-        "bn": "যেসব শিক্ষক ও কোচিং সেন্টার নিজেরাই তাদের ব্যাচ তালিকাভুক্ত "
-        "করেছেন। বিষয়, ক্লাসের সময় আর দেখানো থাকলে ফি, সব এক জায়গায়।",
-    },
     "browse_by_class": {"en": "Browse by class", "bn": "শ্রেণি অনুযায়ী দেখুন"},
     "listed_heading": {
         "en": "Listed on ShikkhokPlus",
         "bn": "শিক্ষকপ্লাসে তালিকাভুক্ত",
-    },
-    "listed_sub": {
-        "en": "Every tutor and centre here chose to be listed.",
-        "bn": "এখানকার প্রত্যেক শিক্ষক ও সেন্টার নিজের ইচ্ছায় তালিকাভুক্ত হয়েছেন।",
     },
     "how_heading": {"en": "How it works", "bn": "যেভাবে কাজ করে"},
     "how_1_title": {
@@ -66,23 +55,19 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
         "bn": "বিষয় ও এলাকা দিয়ে খুঁজুন",
     },
     "how_1_body": {
-        "en": "Type a subject or a name, pick a class and your district, then "
-        "narrow it to your area.",
-        "bn": "একটি বিষয় বা নাম লিখুন, শ্রেণি ও জেলা বেছে নিন, তারপর আপনার এলাকা বেছে নিন।",
+        "en": "Type a subject or a name, then pick a class and area.",
+        "bn": "বিষয় বা নাম লিখুন, তারপর শ্রেণি ও এলাকা বেছে নিন।",
     },
     "how_2_title": {"en": "Compare batches", "bn": "ব্যাচ মিলিয়ে দেখুন"},
     "how_2_body": {
-        "en": "See class days and times, the monthly fee where shown, open "
-        "seats and, once enough families have written them, reviews.",
-        "bn": "ক্লাসের দিন ও সময়, দেখানো থাকলে মাসিক ফি, খালি আসন, আর যথেষ্ট "
-        "পরিবার লিখলে রিভিউ দেখুন।",
+        "en": "Class days and times, the fee, open seats and reviews.",
+        "bn": "ক্লাসের দিন ও সময়, ফি, খালি আসন আর রিভিউ।",
     },
     "how_3_title": {"en": "Send a join request", "bn": "যোগ দিতে অনুরোধ করুন"},
     "how_3_body": {
-        "en": "Send it from the batch page. You'll sign in to ShikkhokPlus to "
-        "send it, and the teacher replies in the app.",
-        "bn": "ব্যাচের পাতা থেকে পাঠান। পাঠাতে আপনাকে শিক্ষকপ্লাসে সাইন ইন করতে "
-        "হবে, আর শিক্ষক অ্যাপেই উত্তর দেবেন।",
+        "en": "Sign in and send it from the batch page; the teacher replies "
+        "in the app.",
+        "bn": "সাইন ইন করে ব্যাচের পাতা থেকে পাঠান; শিক্ষক অ্যাপেই উত্তর দেবেন।",
     },
     "trust_1_title": {
         "en": "Listed only by choice",
@@ -125,8 +110,8 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
         "bn": "আসন পূর্ণ: {total}টি আসনই ভরা",
     },
     "seats_updated": {
-        "en": "Seats updated by the teacher on {date}",
-        "bn": "শিক্ষক আসনের তথ্য হালনাগাদ করেছেন {date}",
+        "en": "Updated {date}",
+        "bn": "হালনাগাদ {date}",
     },
     "owner_kind": {"en": "Listed as", "bn": "ধরন"},
     "about_teacher": {"en": "About the teacher", "bn": "শিক্ষক পরিচিতি"},
@@ -272,10 +257,10 @@ MESSAGES: Final[dict[str, dict[Locale, str]]] = {
         "bn": "আমি আগ্রহী · আমার নম্বর শেয়ার করুন",
     },
     "interest_note": {
-        "en": "Not ready to ask for a seat? The teacher gets the phone number "
-        "on your account so they can call you. You'll sign in first.",
-        "bn": "এখনই আসন চাইতে চান না? শিক্ষক আপনার অ্যাকাউন্টের ফোন নম্বর পাবেন, "
-        "যাতে আপনাকে ফোন করতে পারেন। আগে সাইন ইন করতে হবে।",
+        "en": "The teacher gets your account's phone number to call you. "
+        "You'll sign in first.",
+        "bn": "শিক্ষক আপনার অ্যাকাউন্টের ফোন নম্বর পাবেন, যাতে ফোন করতে পারেন। "
+        "আগে সাইন ইন করতে হবে।",
     },
     "enquiry_link_batch": {"en": "Ask to join", "bn": "ভর্তির অনুরোধ পাঠান"},
     "report_photo": {"en": "Report this photo", "bn": "এই ছবিটি রিপোর্ট করুন"},

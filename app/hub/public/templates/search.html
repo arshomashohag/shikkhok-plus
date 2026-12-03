@@ -6,7 +6,6 @@
 <div class="wrap hero-inner">
 <div class="hero-text">
 <h1>{{ m("search_title") }}</h1>
-<p class="lead">{{ m("search_lead") }}</p>
 </div>
 {% with form_style = "bar" %}{% include "_search_form.html" %}{% endwith %}
 <nav class="browse" aria-labelledby="browse">
@@ -22,7 +21,7 @@
 <section class="wrap section" aria-labelledby="listed">
 <div class="section-head">
 <h2 id="listed" class="section-title">{{ m("listed_heading") }}</h2>
-<p class="muted">{{ m("listed_sub") }}{% if view.total %} {{ m("search_results", total=view.total) }}{% endif %}</p>
+{% if view.total %}<p class="muted">{{ m("search_results", total=view.total) }}</p>{% endif %}
 </div>
 {% include "_results.html" %}
 </section>
