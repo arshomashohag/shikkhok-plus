@@ -197,6 +197,43 @@ it exists its database URL is readable by anyone with
 security group can take up to an hour while AWS releases its network
 interfaces; a slow apply there is that, not a hang.
 
+## Tearing staging down
+
+**Actions → destroy-staging → Run workflow**, from `main`, typing
+`destroy staging` to confirm. It deletes everything in staging's
+Terraform state; production has no equivalent, by design.
+
+**Once, before the first run:** re-apply `infra/bootstrap` from a
+laptop. Staging's infrastructure role needs `s3:DeleteObject` on the
+web, site, admin and hub photo buckets to empty them
+(`EmptyOurBucketsForTeardown`); without it the run stops at those
+buckets.
+
+As with a deploy, the `plan` job prints the destroy plan first and the
+`destroy` job applies exactly that plan. Before applying it, the destroy
+job clears what `terraform destroy` cannot get past on its own:
+
+- **The database's final snapshot name.** RDS will not reuse
+  `shikkhokplus-staging-db-final`. If an earlier teardown left one, the
+  run stops before deleting anything; run it again with
+  `replace_final_snapshot` ticked to delete the old snapshot.
+- **Deletion protection** on the database is turned off.
+- **Buckets and the image repository** are emptied.
+- **DNS records Terraform does not own** are removed from staging's zone.
+  The host registers its own `origin.` record at boot, and a zone that
+  still holds records cannot be deleted. Launches on the app group are
+  suspended first, so no new host can register it again.
+
+**Kept:** the final snapshot, the automated backups (until their 7-day
+retention lapses), the `shikkhokplus-staging-predeploy-*` snapshots, and
+everything `infra/bootstrap` owns. Dispatch `deploy` for staging to
+rebuild.
+
+**If it stops partway** (a slow VPC network-interface release can run
+into the role's one-hour session), dispatch it again: the new plan
+covers only what is left. If Terraform could not write its state, the
+run pushes the saved `errored.tfstate` and releases the lock first.
+
 ## What this does not yet have
 
 | Missing | Why it matters |

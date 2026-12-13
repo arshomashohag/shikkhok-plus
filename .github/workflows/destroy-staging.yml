@@ -1,0 +1,492 @@
+name: destroy-staging
+
+# **Tears staging down: every resource in staging's Terraform state.**
+#
+# Staging only, by construction. There is no environment input: the
+# environment is a literal below, the plan runs as STAGING's read-only
+# plan role and the destroy as STAGING's infrastructure role, which IAM
+# denies the production database, registry, group, buckets and every
+# resource tagged `Environment = production` [C-09]. Production has no
+# teardown workflow, deliberately.
+#
+# **The plan is made and shown before anything is deleted, and exactly
+# that plan is applied** -- the deploy's pattern [C-11]. The `plan` job
+# renders `terraform plan -destroy` into its summary; the `destroy` job
+# applies that saved plan file, verified by its digest, and nothing else.
+#
+# **What `terraform destroy` alone cannot do, the destroy job does first:**
+#
+#   * the database has deletion protection, so it is turned off -- after
+#     checking the final snapshot's name is free, because RDS refuses a
+#     second snapshot under the same name and a destroy that fails there
+#     has already emptied everything else;
+#   * a bucket or repository holding objects cannot be deleted, and none
+#     sets force_destroy, so each is emptied;
+#   * the host registers its own `origin.` A record at boot, outside
+#     Terraform, and a zone holding a record cannot be deleted, so every
+#     record Terraform does not own is removed -- after the group is told
+#     to launch nothing, so no new host re-registers one.
+#
+# **What it keeps**: the database's final snapshot
+# (`shikkhokplus-staging-db-final`), its automated backups until their
+# seven-day retention lapses (`delete_automated_backups = false`), the
+# pre-deploy snapshots, and everything `infra/bootstrap` owns -- the state
+# bucket, the CI roles, the GitHub environments. A `deploy` to staging
+# rebuilds it from nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "destroy staging" to confirm. Everything in staging is deleted.'
+        required: true
+        type: string
+      replace_final_snapshot:
+        description: "Delete the final database snapshot an EARLIER teardown left, so this one can take its name"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  # **The deploy's group**, so a teardown and a staging deploy never run
+  # at once, and never cancelled: an interrupted destroy leaves a held
+  # lock and half the environment.
+  group: deploy-staging
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  AWS_REGION: us-east-1
+  ENVIRONMENT: staging
+  # The state bucket's region, as in deploy.yml and infra/versions.tf.
+  TF_STATE_REGION: ap-south-1
+
+jobs:
+  # ---------------------------------------------------------------
+  # 1. What will be destroyed. Read-only.
+  # ---------------------------------------------------------------
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      plan_key: ${{ steps.store.outputs.key }}
+      plan_sha256: ${{ steps.store.outputs.sha256 }}
+    steps:
+      # The input reaches the script through the environment, never by
+      # expression interpolation into a `run:` body [C-10].
+      - name: Confirmed, from main
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "destroy staging" ]; then
+            echo "::error::Type exactly 'destroy staging' to confirm. Nothing was changed."
+            exit 1
+          fi
+          # The configuration the destroy evaluates is the reviewed one.
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Run this from main (got $GITHUB_REF). Nothing was changed."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve the commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Fail early when the environment is not configured
+        env:
+          PLAN_ROLE: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          APEX: ${{ vars.APEX_DOMAIN }}
+        run: |
+          missing=()
+          [ -n "$PLAN_ROLE" ] || missing+=("variable AWS_PLAN_ROLE_ARN")
+          [ -n "$BUCKET" ]    || missing+=("variable TF_STATE_BUCKET")
+          [ -n "$APEX" ]      || missing+=("variable APEX_DOMAIN")
+          if [ ${#missing[@]} -ne 0 ]; then
+            echo "::error::Not configured for staging: ${missing[*]}"
+            exit 1
+          fi
+
+      # **The PLAN role: read-only** [C-11].
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: destroy-tfplan-${{ github.run_id }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Terraform init
+        working-directory: infra
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=$BUCKET" \
+            -backend-config="key=$ENVIRONMENT/terraform.tfstate"
+
+      # A destroy plan deletes everything in state whatever the variables
+      # say; they are passed only so the configuration evaluates. The
+      # apex zone is looked up, so its name is the one that matters.
+      # No admin networks are passed: a destroy needs no secret.
+      - name: Terraform plan -destroy
+        working-directory: infra
+        env:
+          TF_VAR_apex_domain: ${{ vars.APEX_DOMAIN }}
+          TF_VAR_environment: staging
+          TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
+          TF_VAR_enable_seeder: "false"
+          TF_VAR_admin_allowed_cidrs: "[]"
+          TF_VAR_email_daily_ceiling: ${{ vars.SHIKKHOKPLUS_GLOBAL_DAILY_EMAIL || '1000' }}
+        run: |
+          terraform plan -destroy -input=false -lock=false -no-color -out=tfplan
+          terraform show -no-color tfplan > plan.txt
+          count=$(terraform show -json tfplan \
+            | jq '[.resource_changes[]? | select(.change.actions | index("delete"))] | length')
+          echo "Resources to destroy: $count"
+          if [ "$count" -eq 0 ]; then
+            echo "::notice::Staging's state holds nothing to destroy."
+          fi
+
+      - name: What the destroy job will delete
+        run: |
+          {
+            echo "### Terraform destroy plan for staging"
+            echo ""
+            echo "The \`destroy\` job applies exactly this plan."
+            echo ""
+            echo '```terraform'
+            head -c 60000 infra/plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Beside the state, not in an artifact: a plan carries the state's
+      # secrets. Its digest travels as a job output.
+      - name: Store the plan for the destroy
+        id: store
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          key="plans/$ENVIRONMENT/destroy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tfplan"
+          aws s3 cp infra/tfplan "s3://$BUCKET/$key" --region "$TF_STATE_REGION" --only-show-errors
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum infra/tfplan | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          rm -f infra/tfplan
+
+      - name: Keep the readable plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terraform-destroy-plan-staging-${{ github.run_id }}
+          path: infra/plan.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  # ---------------------------------------------------------------
+  # 2. Clear what blocks a destroy, then apply the plan shown.
+  # ---------------------------------------------------------------
+  destroy:
+    name: destroy
+    needs: plan
+    runs-on: ubuntu-latest
+    # CloudFront disables before it deletes, the database writes its
+    # final snapshot, and a VPC function's network interfaces can take
+    # most of an hour to release (deploy/README.md, the seeder).
+    timeout-minutes: 120
+    # THIS environment's INFRASTRUCTURE role, which trusts exactly
+    # `staging-infra` [C-09].
+    environment: staging-infra
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      - name: The infrastructure role is configured
+        env:
+          INFRA_ROLE: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          if [ -z "$INFRA_ROLE" ]; then
+            echo "::error::AWS_ROLE_ARN is not set on the staging-infra environment."
+            exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: destroy-infra-${{ github.run_id }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Init
+        working-directory: infra
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=$BUCKET" \
+            -backend-config="key=$ENVIRONMENT/terraform.tfstate"
+
+      - name: Fetch the plan that was shown
+        working-directory: infra
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          KEY: ${{ needs.plan.outputs.plan_key }}
+          EXPECTED: ${{ needs.plan.outputs.plan_sha256 }}
+        run: |
+          aws s3 cp "s3://$BUCKET/$KEY" tfplan --region "$TF_STATE_REGION" --only-show-errors
+          actual=$(sha256sum tfplan | cut -d' ' -f1)
+          if [ -z "$EXPECTED" ] || [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::The stored plan is not the one the plan job made and printed."
+            echo "expected ${EXPECTED:-(none)}, got $actual. Not destroying."
+            exit 1
+          fi
+          echo "Plan $KEY verified (sha256 ${actual:0:16}...)."
+
+      # Every resource the steps below touch is read from staging's own
+      # state, never from a name pattern, and every name is checked to be
+      # staging's before anything is deleted.
+      #
+      # The state holds secrets (the database password among them), so
+      # only the types and fields these steps read are kept on disk, and
+      # the full dump never touches it.
+      - name: Read what staging's state owns
+        working-directory: infra
+        run: |
+          umask 077
+          terraform show -json | jq '
+            [.. | objects
+             | select(.mode? == "managed" and has("values"))
+             | select(.type | IN("aws_db_instance", "aws_autoscaling_group",
+                                 "aws_route53_zone", "aws_route53_record",
+                                 "aws_s3_bucket", "aws_ecr_repository"))
+             | {type, values: (.values | {identifier, final_snapshot_identifier,
+                                          arn, name, zone_id, fqdn, type, bucket})}]' \
+            > "$RUNNER_TEMP/resources.json"
+          jq -r 'group_by(.type)[] | "\(.[0].type): \(length)"' "$RUNNER_TEMP/resources.json"
+
+      # **Before anything is deleted**: if the final snapshot's name is
+      # taken, the destroy would fail at the database after every bucket
+      # and record had gone. Freeing it deletes a backup, so it happens
+      # only on the explicit input.
+      - name: The database's final snapshot name is free
+        env:
+          REPLACE: ${{ inputs.replace_final_snapshot }}
+        run: |
+          db=$(jq -r '[.[] | select(.type == "aws_db_instance")][0] // empty
+                      | [.values.identifier, .values.final_snapshot_identifier,
+                         (.values.arn | split(":")[3])] | @tsv' "$RUNNER_TEMP/resources.json")
+          if [ -z "$db" ]; then
+            echo "No database in state."
+            exit 0
+          fi
+          read -r ident final region <<<"$db"
+          if [[ "$ident" != shikkhokplus-staging-* ]] || [[ "$final" != shikkhokplus-staging-* ]]; then
+            echo "::error::Refusing: '$ident' / '$final' is not staging's."
+            exit 1
+          fi
+          if ! aws rds describe-db-snapshots --region "$region" \
+                 --db-snapshot-identifier "$final" >/dev/null 2>&1; then
+            echo "Final snapshot name $final is free."
+            exit 0
+          fi
+          if [ "$REPLACE" != "true" ]; then
+            echo "::error::A final snapshot named $final already exists, from an earlier teardown."
+            echo "RDS will not write a second one under that name, so the destroy would fail at the database."
+            echo "Re-run with 'replace_final_snapshot' ticked to delete it, or copy it under another name first."
+            echo "Nothing was changed."
+            exit 1
+          fi
+          echo "Deleting the earlier final snapshot $final."
+          aws rds delete-db-snapshot --region "$region" --db-snapshot-identifier "$final" >/dev/null
+          aws rds wait db-snapshot-deleted --region "$region" --db-snapshot-identifier "$final"
+
+      # **No new host from here on.** A host registers its `origin.` record
+      # at boot; one launched while the records below are removed would
+      # put one back and the zone could not be deleted.
+      - name: The group launches nothing more
+        run: |
+          jq -r '.[] | select(.type == "aws_autoscaling_group")
+                 | [.values.name, (.values.arn | split(":")[3])] | @tsv' \
+            "$RUNNER_TEMP/resources.json" | while read -r name region; do
+            [[ "$name" == shikkhokplus-staging* ]] || { echo "::error::Refusing: '$name' is not staging's."; exit 1; }
+            echo "Suspending launches on $name."
+            aws autoscaling suspend-processes --region "$region" \
+              --auto-scaling-group-name "$name" \
+              --scaling-processes Launch ReplaceUnhealthy HealthCheck AZRebalance
+          done
+
+      # **Only the records Terraform does not own**, compared by name and
+      # type; the zone's own SOA and NS go with the zone.
+      - name: Remove DNS records Terraform does not own
+        run: |
+          jq -r '.[] | select(.type == "aws_route53_zone") | [.values.zone_id, .values.name] | @tsv' \
+            "$RUNNER_TEMP/resources.json" | while read -r zone zone_name; do
+            zone_name="${zone_name%.}"
+            [[ "$zone_name" == shikkhokplus.* ]] || { echo "::error::Refusing: zone '$zone_name' is not staging's."; exit 1; }
+            owned=$(jq -c --arg z "$zone" '[.[] | select(.type == "aws_route53_record" and .values.zone_id == $z)
+                      | {n: (.values.fqdn | ascii_downcase | rtrimstr(".")), t: .values.type}]' \
+                      "$RUNNER_TEMP/resources.json")
+            changes=$(aws route53 list-resource-record-sets --hosted-zone-id "$zone" --output json \
+              | jq -c --arg apex "$zone_name" --argjson owned "$owned" '
+                  [.ResourceRecordSets[]
+                   | . as $r
+                   | ($r.Name | ascii_downcase | rtrimstr(".") | gsub("\\\\052"; "*")) as $n
+                   | select(($n == $apex and ($r.Type == "SOA" or $r.Type == "NS")) | not)
+                   | select([$owned[] | select(.n == $n and .t == $r.Type)] | length == 0)
+                   | {Action: "DELETE", ResourceRecordSet: $r}]')
+            if [ "$(jq length <<<"$changes")" -eq 0 ]; then
+              echo "$zone_name: every record is Terraform's."
+              continue
+            fi
+            jq -r '.[] | "Removing \(.ResourceRecordSet.Type) \(.ResourceRecordSet.Name)"' <<<"$changes"
+            aws route53 change-resource-record-sets --hosted-zone-id "$zone" \
+              --change-batch "$(jq -c '{Comment: "destroy-staging", Changes: .}' <<<"$changes")" >/dev/null
+          done
+
+      # None of these buckets is versioned (modules/media says why the
+      # photo bucket is not), so emptying is deleting the current objects.
+      # A versioned one is refused rather than half-emptied.
+      - name: Empty staging's buckets
+        run: |
+          jq -r '.[] | select(.type == "aws_s3_bucket") | .values.bucket' \
+            "$RUNNER_TEMP/resources.json" | while read -r bucket; do
+            [[ "$bucket" == shikkhokplus-staging-* ]] || { echo "::error::Refusing: bucket '$bucket' is not staging's."; exit 1; }
+            region=$(aws s3api get-bucket-location --bucket "$bucket" \
+                       --query LocationConstraint --output text)
+            [ "$region" != "None" ] && [ -n "$region" ] || region=us-east-1
+            versioning=$(aws s3api get-bucket-versioning --bucket "$bucket" --region "$region" \
+                           --query Status --output text)
+            if [ "$versioning" = "Enabled" ] || [ "$versioning" = "Suspended" ]; then
+              echo "::error::$bucket is versioned ($versioning); emptying it needs its versions deleted too. Not emptied."
+              exit 1
+            fi
+            echo "Emptying $bucket ($region)."
+            aws s3 rm "s3://$bucket" --recursive --region "$region" --only-show-errors
+          done
+
+      - name: Empty staging's image repositories
+        run: |
+          jq -r '.[] | select(.type == "aws_ecr_repository")
+                 | [.values.name, (.values.arn | split(":")[3])] | @tsv' \
+            "$RUNNER_TEMP/resources.json" | while read -r repo region; do
+            [[ "$repo" == shikkhokplus-staging-* ]] || { echo "::error::Refusing: repository '$repo' is not staging's."; exit 1; }
+            aws ecr list-images --region "$region" --repository-name "$repo" \
+              --query imageIds --output json > "$RUNNER_TEMP/images.json"
+            total=$(jq length "$RUNNER_TEMP/images.json")
+            echo "Deleting $total image(s) from $repo."
+            # batch-delete-image takes at most 100 ids a call.
+            for ((i = 0; i < total; i += 100)); do
+              failures=$(aws ecr batch-delete-image --region "$region" --repository-name "$repo" \
+                --image-ids "$(jq -c ".[$i:$((i + 100))]" "$RUNNER_TEMP/images.json")" \
+                --query 'length(failures)' --output text)
+              if [ "$failures" != "0" ]; then
+                echo "::error::$repo: $failures image(s) could not be deleted."
+                exit 1
+              fi
+            done
+          done
+
+      - name: Lift the database's deletion protection
+        run: |
+          db=$(jq -r '[.[] | select(.type == "aws_db_instance")][0] // empty
+                      | [.values.identifier, (.values.arn | split(":")[3])] | @tsv' \
+                 "$RUNNER_TEMP/resources.json")
+          if [ -z "$db" ]; then
+            echo "No database in state."
+            exit 0
+          fi
+          read -r ident region <<<"$db"
+          [[ "$ident" == shikkhokplus-staging-* ]] || { echo "::error::Refusing: '$ident' is not staging's."; exit 1; }
+          aws rds modify-db-instance --region "$region" --db-instance-identifier "$ident" \
+            --no-deletion-protection --apply-immediately >/dev/null
+          aws rds wait db-instance-available --region "$region" --db-instance-identifier "$ident"
+          echo "Deletion protection is off on $ident."
+
+      # The saved plan, so what is destroyed is exactly what was printed.
+      # The steps above changed AWS, not the state, so Terraform still
+      # accepts it.
+      - name: Destroy
+        id: destroy
+        working-directory: infra
+        run: terraform apply -input=false tfplan
+
+      # **When the role's one-hour session expires mid-destroy**, Terraform
+      # cannot write the state it holds and leaves it in errored.tfstate,
+      # with the lock still held. Without this the resources it did delete
+      # would stay in state and the next run would plan to delete them
+      # again. Fresh credentials, then the state Terraform could not write.
+      - name: Re-authenticate to save the state
+        if: failure() && steps.destroy.outcome == 'failure' && hashFiles('infra/errored.tfstate') != ''
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: destroy-recover-${{ github.run_id }}
+
+      - name: Save the state Terraform could not write
+        if: failure() && steps.destroy.outcome == 'failure' && hashFiles('infra/errored.tfstate') != ''
+        working-directory: infra
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          # This run held the lock (the concurrency group admits no other
+          # run), so the lock left behind is this run's own.
+          terraform state push -lock=false errored.tfstate
+          aws s3 rm "s3://$BUCKET/$ENVIRONMENT/terraform.tfstate.tflock" \
+            --region "$TF_STATE_REGION" --only-show-errors || true
+          echo "::warning::The destroy stopped partway; the state it reached is saved. Run destroy-staging again to finish."
+
+      - name: Remove the stored plan
+        if: always()
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          KEY: ${{ needs.plan.outputs.plan_key }}
+        run: |
+          rm -f infra/tfplan "$RUNNER_TEMP/resources.json" "$RUNNER_TEMP/images.json"
+          [ -z "$KEY" ] || aws s3 rm "s3://$BUCKET/$KEY" --region "$TF_STATE_REGION" --only-show-errors || true
+
+      - name: What is left
+        if: always()
+        env:
+          OUTCOME: ${{ steps.destroy.outcome }}
+        run: |
+          {
+            echo "### Staging teardown: $OUTCOME"
+            echo ""
+            if [ "$OUTCOME" = "success" ]; then
+              echo "Every resource in staging's state is gone. Kept on purpose:"
+              echo ""
+              echo "- the database's final snapshot, \`shikkhokplus-staging-db-final\`"
+              echo "- its automated backups, until their 7-day retention lapses"
+              echo "- the \`shikkhokplus-staging-predeploy-*\` snapshots (delete by hand when no longer wanted)"
+              echo "- everything \`infra/bootstrap\` owns: the state bucket, the CI roles, the environments"
+              echo ""
+              echo "Dispatch \`deploy\` for staging to rebuild it."
+            else
+              echo "The destroy did not finish. Dispatch \`destroy-staging\` again: its plan shows only what is left."
+              echo ""
+              echo "If you would rather redeploy than finish, the app group's launches are suspended:"
+              echo "\`aws autoscaling resume-processes --auto-scaling-group-name shikkhokplus-staging\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
