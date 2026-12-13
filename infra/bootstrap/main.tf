@@ -478,6 +478,29 @@ data "aws_iam_policy_document" "ci_state" {
     ]
     resources = ["arn:aws:s3:::shikkhokplus-${each.key}-*config-*/*"]
   }
+
+  # **Emptying staging's buckets so staging can be torn down**
+  # (.github/workflows/destroy-staging.yml). A bucket holding objects
+  # cannot be deleted, none sets force_destroy, and this role writes no
+  # object into the web, site, admin or hub photo bucket -- so without
+  # this the teardown stops at DeleteBucket. The config bucket is already
+  # covered above. **Staging only**: production's role is not given the
+  # means to empty production's buckets, hub photos included, and
+  # production has no teardown workflow.
+  dynamic "statement" {
+    for_each = each.key == "staging" ? [each.key] : []
+    content {
+      sid     = "EmptyOurBucketsForTeardown"
+      effect  = "Allow"
+      actions = ["s3:DeleteObject"]
+      resources = [
+        "arn:aws:s3:::shikkhokplus-${statement.value}-web-*/*",
+        "arn:aws:s3:::shikkhokplus-${statement.value}-site-*/*",
+        "arn:aws:s3:::shikkhokplus-${statement.value}-admin-*/*",
+        "arn:aws:s3:::shikkhokplus-${statement.value}-media-*/*",
+      ]
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "ci_state" {
