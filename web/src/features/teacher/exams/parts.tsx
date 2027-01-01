@@ -153,7 +153,7 @@ export function PublishStep({
   /** Called with the refusal's message key, e.g. to outline missing rows. */
   onRefused?: (messageKey: string) => void
 }) {
-  const { t, message } = useT()
+  const { t, message, plural } = useT()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -203,7 +203,7 @@ export function PublishStep({
         </div>
       ) : null}
       {asking ? (
-        <Sheet title={t('web_marks_publish_title', students)} onClose={() => setAsking(false)}>
+        <Sheet title={plural('marks_publish_title', students)} onClose={() => setAsking(false)}>
           <p className="meta">{t('web_marks_publish_body')}</p>
           <dl className="kv publish-summary">
             <dt>{t('web_marks_publish_marked')}</dt>

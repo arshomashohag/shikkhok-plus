@@ -181,13 +181,13 @@ export function BatchMonthScreen() {
 }
 
 function SeatLine({ seat }: { seat: MonthSeat }) {
-  const { t } = useT()
+  const { t, plural } = useT()
   if (seat.kind === 'checking' && seat.verifying)
     return <div className="meta">{t('batch_month_sending', seat.verifying.format())}</div>
   if (seat.kind === 'overdue' && seat.daysOverdue !== null)
     return (
       <div className="meta danger">
-        {t('batch_month_owed_late', seat.outstanding.format(), seat.daysOverdue)}
+        {plural('batch_month_owed_late', seat.daysOverdue, seat.outstanding.format())}
       </div>
     )
   if (seat.kind === 'partial' || seat.kind === 'due')

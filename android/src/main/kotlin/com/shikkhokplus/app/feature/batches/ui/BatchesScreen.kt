@@ -205,12 +205,15 @@ private const val SKELETON_ROWS = 3
 @Composable
 private fun batchesSubtitle(state: BatchesUiState): String? =
     when (state) {
-        is BatchesUiState.Loaded ->
-            stringResource(
-                R.string.batches_count,
+        is BatchesUiState.Loaded -> {
+            val students = state.rows.sumOf { it.enrollmentCount }
+            pluralStringResource(
+                R.plurals.batches_count,
                 state.rows.size,
-                state.rows.sumOf { it.enrollmentCount },
+                state.rows.size,
+                pluralStringResource(R.plurals.batches_student_count, students, students),
             )
+        }
 
         BatchesUiState.Loading -> stringResource(R.string.batches_loading_label)
         BatchesUiState.Empty -> stringResource(R.string.batches_subtitle_none)

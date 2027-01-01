@@ -192,7 +192,7 @@ function BatchRow({ batch }: { batch: BatchSummary }) {
 }
 
 export function Batches() {
-  const { t } = useT()
+  const { t, plural } = useT()
   const wide = useWide()
   const [flash, dismissFlash] = useFlash()
   const [show, setShow] = useState<'running' | 'ended'>('running')
@@ -270,7 +270,7 @@ export function Batches() {
   const students = all.reduce((n, b) => n + b.enrollmentCount, 0)
   const owedTotal = owed.resource.state === 'loaded' ? owed.resource.data : null
   const subtitle = [
-    t('batches_count', all.length, students),
+    plural('batches_count', all.length, plural('batches_student_count', students)),
     owedTotal ? t('web_batches_owed', owedTotal.format()) : null,
   ]
     .filter(Boolean)

@@ -83,7 +83,7 @@ class ExtraFeesScreensTest {
         }
 
         compose.onNodeWithTag(seatChoiceTag("e-1", SeatChoice.WAIVE)).performScrollTo().performClick()
-        compose.onNodeWithText("Raise for 1 students").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Raise for 1 student").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(TAG_RAISE_SUBMIT).assertIsEnabled()
         assertEquals(listOf("e-1" to SeatChoice.WAIVE), chosen)
     }

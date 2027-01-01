@@ -46,6 +46,9 @@ export function useLeaveGuard(
     back: string
     title?: string
     body?: string
+    /** The two buttons' words, where "discard" and "keep editing" are not it. */
+    leave?: string
+    stay?: string
   },
 ): LeaveGuard {
   const { t } = useT()
@@ -110,8 +113,8 @@ export function useLeaveGuard(
       <ConfirmSheet
         title={options.title ?? t('web_leave_title')}
         body={options.body ?? t('web_leave_body')}
-        confirmLabel={t('web_leave_discard')}
-        cancelLabel={t('web_leave_keep')}
+        confirmLabel={options.leave ?? t('web_leave_discard')}
+        cancelLabel={options.stay ?? t('web_leave_keep')}
         onConfirm={() => {
           const to = pending
           released.current = true

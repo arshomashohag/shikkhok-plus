@@ -329,11 +329,22 @@ private fun Ask(ask: PayrollAsk, state: PayrollUiState, month: String, actions: 
             )
         }
         PayrollAsk.ApproveAll -> {
-            val drafts = Numerals.count(lines.count { it.draft })
+            val drafts = lines.count { it.draft }
             ConfirmationSheet(
-                title = stringResource(R.string.payroll_approve_all_title, drafts, month),
+                title =
+                    pluralStringResource(
+                        R.plurals.payroll_approve_all_title,
+                        drafts,
+                        Numerals.count(drafts),
+                        month,
+                    ),
                 consequence = stringResource(R.string.payroll_approve_all_body),
-                confirmLabel = stringResource(R.string.payroll_approve_all_confirm, drafts),
+                confirmLabel =
+                    pluralStringResource(
+                        R.plurals.payroll_approve_all_confirm,
+                        drafts,
+                        Numerals.count(drafts),
+                    ),
                 onConfirm = {
                     onDone()
                     actions.onApproveAll()
@@ -497,7 +508,12 @@ private fun basisLine(line: SalaryLineDto): String =
     if (line.basis == "monthly") {
         stringResource(R.string.payroll_basis_monthly, Numerals.money(line.rate))
     } else {
-        stringResource(R.string.payroll_basis_per_class, Numerals.count(line.classesHeld), Numerals.money(line.rate))
+        pluralStringResource(
+            R.plurals.payroll_basis_per_class,
+            line.classesHeld,
+            Numerals.count(line.classesHeld),
+            Numerals.money(line.rate),
+        )
     }
 
 @Composable

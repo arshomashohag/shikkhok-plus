@@ -5,16 +5,19 @@
  */
 import type { Schemas } from '../../../api/endpoints'
 import { Money } from '../../../core/money'
+import type { Translator } from '../../../i18n/i18n'
 
 export type SalaryLine = Schemas['SalaryLineResponse']
-type Translate = (key: string, ...args: (string | number)[]) => string
 
 /** How the base was reached, as the server reported it. */
-export function basisLine(line: SalaryLine, t: Translate): string {
+export function basisLine(
+  line: SalaryLine,
+  { t, plural }: Pick<Translator, 't' | 'plural'>,
+): string {
   const rate = Money.fromWire(line.rate).format()
   return line.basis === 'monthly'
     ? t('payroll_basis_monthly', rate)
-    : t('payroll_basis_per_class', line.classes_held, rate)
+    : plural('payroll_basis_per_class', line.classes_held, rate)
 }
 
 /** The adjustment body, or null while it cannot be sent. */

@@ -22,10 +22,39 @@ describe('bundles', () => {
   })
 
   it('fills positional arguments and plurals', () => {
-    expect(translate('en', 'batches_count', 7, 112)).toBe('7 batches · 112 students')
+    expect(translatePlural('en', 'batches_count', 7, '112 students')).toBe(
+      '7 batches · 112 students',
+    )
     expect(translatePlural('en', 'batches_student_count', 1)).toBe('1 student')
     expect(translatePlural('en', 'batches_student_count', 18)).toBe('18 students')
-    expect(translate('bn', 'batches_count', 7, 112)).toContain('7')
+    expect(translatePlural('bn', 'batches_count', 7, '112')).toContain('7')
+  })
+
+  it('never fetches a counted string with t(), which would say "1 students"', () => {
+    const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.*'], {
+      eager: true,
+      query: '?raw',
+      import: 'default',
+    })
+    expect(Object.keys(sources).length).toBeGreaterThan(100)
+    const offenders = Object.entries(sources).flatMap(([path, source]) =>
+      [...source.matchAll(/(?<![\w.])t\(\s*'(\w+)'/g)]
+        .filter((m) => typeof BUNDLES.en[m[1] ?? ''] === 'object')
+        .map((m) => `${path}: ${m[1]}`),
+    )
+    expect(offenders).toEqual([])
+  })
+
+  it('takes the same arguments in every form and both languages', () => {
+    const args = (s = '') => [...new Set(s.match(/\{\d\}/g))].sort().join()
+    for (const [key, entry] of Object.entries(BUNDLES.en)) {
+      if (typeof entry === 'string') continue
+      const bn = BUNDLES.bn[key]
+      if (bn === undefined || typeof bn === 'string') throw new Error(`${key}: no Bangla plural`)
+      for (const form of [entry.one, bn.one, bn.other]) {
+        expect(args(form), key).toBe(args(entry.other))
+      }
+    }
   })
 
   it('falls back to the key, never to an empty string', () => {
@@ -59,7 +88,7 @@ describe('server message keys', () => {
 describe('server messages with placeholders', () => {
   it('fills the tries-left count from the details, in both languages', () => {
     expect(translateMessage('en', 'auth.otp.wrong', { attempts_left: '2' })).toBe(
-      "That code isn't right. 2 tries left.",
+      "That code isn't right. Tries left: 2.",
     )
     expect(translateMessage('bn', 'auth.otp.wrong', { attempts_left: '২' })).toContain('২')
   })

@@ -55,7 +55,7 @@ function scheduleLine(
 }
 
 export function MyBatches() {
-  const { t, lang } = useT()
+  const { t, lang, plural } = useT()
   const wide = useWide()
   const online = useOnline()
   const { session } = useReadySession()
@@ -106,7 +106,7 @@ export function MyBatches() {
 
   const subtitle = [
     session.me.self_name,
-    batches.length === 1 ? t('guardian_one_batch') : t('guardian_batch_count', batches.length),
+    batches.length === 1 ? t('guardian_one_batch') : plural('guardian_batch_count', batches.length),
   ]
     .filter(Boolean)
     .join(' · ')

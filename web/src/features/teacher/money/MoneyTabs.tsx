@@ -34,7 +34,7 @@ function current(tab: MoneyTab, pathname: string): boolean {
 }
 
 export function MoneyTabs() {
-  const { t } = useT()
+  const { t, plural } = useT()
   const wide = useWide()
   const { pathname } = useLocation()
   const pending = useVerifyCountValue()
@@ -52,7 +52,7 @@ export function MoneyTabs() {
           >
             <span>{t(tab.label)}</span>
             {tab.to === '/verify' && pending ? (
-              <span className="money-tab-count" aria-label={t('web_nav_verify_count', pending)}>
+              <span className="money-tab-count" aria-label={plural('nav_verify_count', pending)}>
                 {pending > 99 ? '99+' : pending}
               </span>
             ) : null}

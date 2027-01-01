@@ -257,7 +257,7 @@ export function SalaryCard({
   /** While a write is on its way or the line is not confirmed fresh. */
   disabled?: boolean
 }) {
-  const { t } = useT()
+  const { t, plural } = useT()
   const approved = line.status === 'approved'
   return (
     <article className="card centre-line">
@@ -268,7 +268,7 @@ export function SalaryCard({
         </Badge>
       </div>
       <div className="meta">
-        {basisLine(line, t)} · {t('payroll_owed', money(line.owed))}
+        {basisLine(line, { t, plural })} · {t('payroll_owed', money(line.owed))}
       </div>
       <div className="meta">
         {t('payroll_paid_remaining', money(line.paid), money(line.remaining))}
@@ -322,7 +322,7 @@ interface BulkResult {
 }
 
 export function Payroll() {
-  const { t, lang, message } = useT()
+  const { t, lang, message, plural } = useT()
   const wide = useWide()
   const [month, setMonth] = useState(currentMonth)
   // A month switch starts from loading (useResource drops the old key's
@@ -597,8 +597,8 @@ export function Payroll() {
       ) : null}
       {open?.sheet === 'approve-all' ? (
         <ConfirmStep
-          title={t('web_payroll_approve_all_title', drafts.length, monthName)}
-          confirmLabel={t('web_payroll_approve_all_confirm', drafts.length)}
+          title={plural('payroll_approve_all_title', drafts.length, monthName)}
+          confirmLabel={plural('payroll_approve_all_confirm', drafts.length)}
           cancelLabel={t('web_centre_not_now')}
           busy={busy}
           onConfirm={() => void approveEach(drafts)}

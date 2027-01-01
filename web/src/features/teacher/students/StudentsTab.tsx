@@ -73,7 +73,7 @@ type Dialog =
   | null
 
 export function StudentsTab({ batchId, batch }: BatchTabProps) {
-  const { t, message } = useT()
+  const { t, message, plural } = useT()
   const online = useOnline()
   const { resource, reload } = useResource((signal) => load(batchId, signal), [batchId])
   const wide = useWide()
@@ -174,7 +174,7 @@ export function StudentsTab({ batchId, batch }: BatchTabProps) {
         {wide ? (
           <section className="card flush">
             <div className="panel-head">
-              <h2>{t('web_students_count', seats.length)}</h2>
+              <h2>{plural('batches_student_count', seats.length)}</h2>
               <Link to={addLink} className="btn btn-primary btn-small">
                 <PlusIcon />
                 {t('batch_add_student')}

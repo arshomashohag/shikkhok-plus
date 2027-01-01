@@ -31,8 +31,6 @@
   "web_payroll_approve_body": "An approved salary can no longer be changed, so add any bonus or deduction first. Nothing is paid yet: you record the payment after this.",
   "web_payroll_approved_snack": "{1}’s {2} salary approved: {3}. Record the payment with Pay.",
   "web_payroll_approve_all": "Approve all drafts ({1})",
-  "web_payroll_approve_all_title": "Approve {1} {2} salaries?",
-  "web_payroll_approve_all_confirm": "Approve {1} salaries",
   "web_payroll_approve_all_body": "An approved salary can no longer be changed. Each salary is approved separately: if one fails, the others still count and you can retry it.",
   "web_payroll_bulk_all": "{1} for {2} approved. Record each payment with Pay.",
   "web_payroll_bulk_partial": "{1} approved, {2} failed.",

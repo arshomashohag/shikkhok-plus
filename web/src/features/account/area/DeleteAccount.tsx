@@ -77,7 +77,7 @@ function ConfirmBody({
   email?: string | null
   onDeleted: () => void
 }) {
-  const { t, message } = useT()
+  const { t, message, plural } = useT()
   const navigate = useNavigate()
   const online = useOnline()
   const [typed, setTyped] = useState('')
@@ -114,7 +114,13 @@ function ConfirmBody({
         <div className="title account-danger-title">{t('delete_cannot_undo')}</div>
         {footprint ? (
           <>
-            <p>{t('delete_teacher_summary', footprint.batchCount, footprint.studentCount)}</p>
+            <p>
+              {plural(
+                'delete_teacher_summary',
+                footprint.batchCount,
+                plural('batches_student_count', footprint.studentCount),
+              )}
+            </p>
             <p className="meta">{t('delete_teacher_body')}</p>
           </>
         ) : null}
@@ -149,12 +155,15 @@ function ConfirmBody({
         <>
           <ListCard
             heading={t('delete_deleted_heading')}
-            lines={[t('delete_deleted_login'), t('delete_teacher_access', footprint.batchCount)]}
+            lines={[
+              t('delete_deleted_login'),
+              plural('delete_teacher_access', footprint.batchCount),
+            ]}
           />
           <ListCard
             heading={t('delete_teacher_kept_heading')}
             lines={[
-              t('delete_teacher_students_keep', footprint.studentCount),
+              plural('delete_teacher_students_keep', footprint.studentCount),
               t('delete_teacher_owed', footprint.outstanding.format()),
             ]}
           />

@@ -18,7 +18,7 @@ import { securityPaths } from '../security/paths'
 import './account.css'
 
 export function MyChildren() {
-  const { t } = useT()
+  const { t, plural } = useT()
   const { session } = useReadySession()
   const { resource, reload } = useResource(
     (signal) => readGuardianHome(signal).then(mapChildren),
@@ -50,7 +50,7 @@ export function MyChildren() {
                     <div className="meta">
                       {child.batchCount === 1
                         ? t('guardian_one_batch')
-                        : t('guardian_batch_count', child.batchCount)}
+                        : plural('guardian_batch_count', child.batchCount)}
                     </div>
                   </div>
                 </div>

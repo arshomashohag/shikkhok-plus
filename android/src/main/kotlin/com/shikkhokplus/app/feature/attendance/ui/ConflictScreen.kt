@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
@@ -136,7 +137,7 @@ fun ConflictScreen(
         val differ = differing(state.mine, state.theirs)
         if (differ > 0) {
             Text(
-                stringResource(R.string.class_conflict_differ, Numerals.count(differ)),
+                pluralStringResource(R.plurals.class_conflict_differ, differ, Numerals.count(differ)),
                 style = MaterialTheme.typography.titleSmall,
             )
         }

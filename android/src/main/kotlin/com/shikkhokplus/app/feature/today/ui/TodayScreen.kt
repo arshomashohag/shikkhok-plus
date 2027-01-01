@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -291,7 +292,7 @@ private fun ColumnScope.Day(state: TodayUiState.Loaded, pending: Map<String, Str
 private fun OwedCard(owed: OwedSummary, dues: DuesSummary?, onOpen: () -> Unit) {
     ShikkhokCard(Modifier.testTag(TAG_TODAY_OWED), onClick = onOpen) {
         Text(
-            stringResource(R.string.today_outstanding, Numerals.count(owed.batchCount)),
+            pluralStringResource(R.plurals.today_outstanding, owed.batchCount, Numerals.count(owed.batchCount)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.asHeading(),
@@ -300,17 +301,18 @@ private fun OwedCard(owed: OwedSummary, dues: DuesSummary?, onOpen: () -> Unit) 
         if (owed.showOverdue) {
             PaymentStateChip(
                 PaymentState.OVERDUE,
-                stringResource(
-                    R.string.today_overdue,
-                    Numerals.money(owed.overdue),
+                pluralStringResource(
+                    R.plurals.today_overdue,
+                    owed.overdueStudents,
                     Numerals.count(owed.overdueStudents),
+                    Numerals.money(owed.overdue),
                 ),
                 compact = true,
             )
         }
         if (dues != null && dues.groups.isNotEmpty()) {
             Text(
-                stringResource(R.string.today_students_owe, Numerals.count(dues.count)),
+                pluralStringResource(R.plurals.today_students_owe, dues.count, Numerals.count(dues.count)),
                 style = BodyCompact,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -373,7 +375,7 @@ private fun Legend(group: DuesGroupTotal) {
             stringResource(
                 R.string.dues_legend,
                 stringResource(groupLabel(group.kind)),
-                stringResource(R.string.dues_students, Numerals.count(group.count)),
+                pluralStringResource(R.plurals.dues_students, group.count, Numerals.count(group.count)),
             ),
             style = BodyCompact,
             modifier = Modifier.weight(1f),

@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -142,8 +143,9 @@ private fun LensRow(
             )
             Text(
                 text =
-                    stringResource(
+                    pluralStringResource(
                         countLabelOf(option.lens),
+                        option.count,
                         Numerals.count(option.count),
                     ),
                 style = MaterialTheme.typography.bodyMedium,
@@ -193,12 +195,12 @@ private fun labelOf(lens: Lens): Int =
  * — so one shared "%1$s items" would be wrong for all three.
  *
  * @param lens The lens to describe
- * @return Its count string resource
+ * @return Its count plurals resource
  */
 private fun countLabelOf(lens: Lens): Int =
     when (lens) {
-        Lens.TEACHER -> R.string.lens_teacher_count
-        Lens.CLASS_TEACHER -> R.string.lens_class_teacher_count
-        Lens.STUDENT -> R.string.lens_student_count
-        Lens.GUARDIAN -> R.string.lens_guardian_count
+        Lens.TEACHER -> R.plurals.lens_teacher_count
+        Lens.CLASS_TEACHER -> R.plurals.lens_class_teacher_count
+        Lens.STUDENT -> R.plurals.lens_student_count
+        Lens.GUARDIAN -> R.plurals.lens_guardian_count
     }

@@ -12,7 +12,8 @@
  *
  * A reply is checked before it appears, so a sent reply reads "Awaiting
  * review". A failed send keeps the words and offers Retry when the server
- * says it can help [TC-8]. `HUB_REVIEWS_OFF` draws nothing at all.
+ * says it can help [TC-8]. On `HUB_REVIEWS_OFF` the screen says reviews
+ * are not available: the rail links here whether they are on or not.
  */
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
@@ -57,7 +58,9 @@ export function OwnerReviews() {
   let body: React.ReactNode
   if (resource.state === 'loading') body = <Loading rows={4} />
   else if (resource.state === 'failed')
-    body = isReviewsOff(resource.error) ? null : (
+    body = isReviewsOff(resource.error) ? (
+      <p className="banner">{t('hub_review_off')}</p>
+    ) : (
       <ErrorCard title={t('hub_reviews_title')} error={resource.error} onRetry={reload} />
     )
   else

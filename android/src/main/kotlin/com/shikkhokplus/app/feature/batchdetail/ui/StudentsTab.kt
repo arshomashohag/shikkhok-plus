@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
@@ -385,7 +386,12 @@ private fun FeeChipView(chip: FeeChip) {
             FeeChipKind.VERIFYING -> PaymentState.VERIFYING to stringResource(R.string.batch_fee_verifying, amount)
             FeeChipKind.OVERDUE ->
                 PaymentState.OVERDUE to
-                    stringResource(R.string.batch_fee_overdue, amount, Numerals.count(chip.days ?: 0))
+                    pluralStringResource(
+                        R.plurals.batch_fee_overdue,
+                        chip.days ?: 0,
+                        Numerals.count(chip.days ?: 0),
+                        amount,
+                    )
             FeeChipKind.PARTIAL -> PaymentState.PARTIAL to stringResource(R.string.batch_fee_left, amount)
             FeeChipKind.PAID -> PaymentState.PAID to stringResource(R.string.fees_status_paid)
             FeeChipKind.WAIVED -> PaymentState.PAID to stringResource(R.string.fees_status_waived)

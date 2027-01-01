@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -137,7 +138,7 @@ private fun UnsentCallout(unsent: Int) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text = stringResource(R.string.log_out_unsent_title, Numerals.count(unsent)),
+            text = pluralStringResource(R.plurals.log_out_unsent_title, unsent, Numerals.count(unsent)),
             style = BodyCompact.copy(fontWeight = FontWeight.Bold),
             color = status.onPartialContainer,
         )

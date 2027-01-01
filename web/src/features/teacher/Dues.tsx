@@ -80,7 +80,7 @@ interface Group {
 }
 
 export function Dues() {
-  const { t, message } = useT()
+  const { t, message, plural } = useT()
   const { resource, reload } = useResource((signal) => readDues(signal).then(mapDues), [])
   const [lateOnly, setLateOnly] = useState(false)
   const [notReminded, setNotReminded] = useState(false)
@@ -159,7 +159,7 @@ export function Dues() {
     try {
       const result = await sendReminders(targets)
       setConfirming(false)
-      setSnack(t('dues_remind_sent', result.sent))
+      setSnack(plural('dues_remind_sent', result.sent))
       reload()
     } catch (e) {
       setConfirming(false)
@@ -197,7 +197,7 @@ export function Dues() {
       onClick={() => setConfirming(true)}
     >
       <BellIcon />
-      {t('dues_remind_button', model.remindable)}
+      {plural('dues_remind_button', model.remindable)}
     </button>
   )
 
@@ -264,7 +264,7 @@ export function Dues() {
       {header(
         t(
           'dues_subtitle_updated',
-          t('dues_students', model.count),
+          plural('dues_students', model.count),
           ago(resource.loadedAt.toISOString(), new Date(), t),
         ),
       )}
@@ -280,7 +280,7 @@ export function Dues() {
             <span className="label" id="dues-owed">
               {t('dues_owed_to_you')}
             </span>
-            <span className="meta">{t('dues_students', model.count)}</span>
+            <span className="meta">{plural('dues_students', model.count)}</span>
           </div>
           <div className="hero-amount">{model.total.format()}</div>
         </div>
@@ -419,13 +419,13 @@ function RemindSheet({
   onSend: () => void
   onClose: () => void
 }) {
-  const { t } = useT()
+  const { t, plural } = useT()
   const reach = BUCKET_ORDER.map((bucket) => ({
     bucket,
     n: rows.filter((r) => r.remindable && r.bucket === bucket).length,
   })).filter((x) => x.n > 0)
   return (
-    <Sheet title={t('dues_remind_confirm_title', count)} onClose={onClose}>
+    <Sheet title={plural('dues_remind_confirm_title', count)} onClose={onClose}>
       <p className="meta" style={{ marginTop: 0 }}>
         {t('dues_remind_confirm_body')}
       </p>
@@ -461,7 +461,7 @@ function RemindSheet({
 
 /** A phone's group: its heading with the server's figures, then a row per seat. */
 function DuesGroup({ group }: { group: Group }) {
-  const { t } = useT()
+  const { t, plural } = useT()
   return (
     <ListSection
       title={t(BUCKET_LABEL[group.bucket])}
@@ -470,7 +470,7 @@ function DuesGroup({ group }: { group: Group }) {
       action={
         group.total ? (
           <span className="meta">
-            {t('web_dues_group_total', t('dues_students', group.count), group.total.format())}
+            {t('web_dues_group_total', plural('dues_students', group.count), group.total.format())}
           </span>
         ) : null
       }
@@ -513,7 +513,7 @@ function DuesRowItem({ row }: { row: DuesRow }) {
  * each with the server's total for it; the name opens the seat.
  */
 function DuesTable({ groups, onRecord }: { groups: Group[]; onRecord: (row: DuesRow) => void }) {
-  const { t, lang } = useT()
+  const { t, lang, plural } = useT()
   return (
     <div className="table-wrap">
       <table className="data-table">
@@ -540,7 +540,7 @@ function DuesTable({ groups, onRecord }: { groups: Group[]; onRecord: (row: Dues
               </th>
               <td className="num">
                 {g.total
-                  ? t('web_dues_group_total', t('dues_students', g.count), g.total.format())
+                  ? t('web_dues_group_total', plural('dues_students', g.count), g.total.format())
                   : ''}
               </td>
               <td colSpan={2} />

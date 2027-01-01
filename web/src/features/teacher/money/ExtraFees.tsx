@@ -143,7 +143,7 @@ function todayPlus(days: number): string {
 export function RaiseExtraFee() {
   const { batchId = '' } = useParams()
   const navigate = useNavigate()
-  const { t, message } = useT()
+  const { t, message, plural } = useT()
   const { resource, reload } = useResource(
     (signal) =>
       Promise.all([listExtraFees(batchId, signal), listExams(batchId, signal)]).then(
@@ -305,7 +305,7 @@ export function RaiseExtraFee() {
               {t('action_cancel')}
             </Link>
             <button type="submit" className="btn btn-primary grow" disabled={!body || busy}>
-              {t('extra_fees_raise_for', count)}
+              {plural('extra_fees_raise_for', count)}
             </button>
           </div>
         </form>

@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -205,10 +206,11 @@ fun DeleteAccountScreen(
 @Composable
 private fun TeacherWarning(footprint: TeacherFootprint) {
     Text(
-        stringResource(
-            R.string.delete_teacher_summary,
+        pluralStringResource(
+            R.plurals.delete_teacher_summary,
+            footprint.batchCount,
             Numerals.count(footprint.batchCount),
-            Numerals.count(footprint.studentCount),
+            pluralStringResource(R.plurals.batches_student_count, footprint.studentCount, footprint.studentCount),
         ),
         style = MaterialTheme.typography.bodyLarge,
         fontWeight = FontWeight.SemiBold,
@@ -229,14 +231,22 @@ private fun TeacherCards(footprint: TeacherFootprint) {
         lines =
             listOf(
                 stringResource(R.string.delete_deleted_login),
-                stringResource(R.string.delete_teacher_access, Numerals.count(footprint.batchCount)),
+                pluralStringResource(
+                    R.plurals.delete_teacher_access,
+                    footprint.batchCount,
+                    Numerals.count(footprint.batchCount),
+                ),
             ),
     )
     ListCard(
         heading = stringResource(R.string.delete_teacher_kept_heading),
         lines =
             listOf(
-                stringResource(R.string.delete_teacher_students_keep, Numerals.count(footprint.studentCount)),
+                pluralStringResource(
+                    R.plurals.delete_teacher_students_keep,
+                    footprint.studentCount,
+                    Numerals.count(footprint.studentCount),
+                ),
                 stringResource(R.string.delete_teacher_owed, Numerals.money(footprint.outstanding)),
             ),
     )

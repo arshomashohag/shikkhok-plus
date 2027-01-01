@@ -83,7 +83,7 @@ export function translatePlural(
  * Server messages whose string has placeholders, and the `details` that
  * fill them, in placeholder order. The server names the string and sends
  * the values; this is the one place that joins the two, so no screen has
- * to remember that "{1} tries left" needs `attempts_left`.
+ * to remember that "Tries left: {1}" needs `attempts_left`.
  *
  * `fallback` is shown when a value is missing (an older server, or a
  * path that sends no details), so a person never reads a raw `{1}`.

@@ -273,7 +273,7 @@ export type FeeChipModel =
   | { kind: 'unknown' }
 
 export function FeeChip({ chip }: { chip: FeeChipModel }) {
-  const { t, lang } = useT()
+  const { t, lang, plural } = useT()
   switch (chip.kind) {
     case 'paid':
       return (
@@ -306,8 +306,8 @@ export function FeeChip({ chip }: { chip: FeeChipModel }) {
         <span className="chip chip-overdue">
           <WarningIcon size={14} />
           {chip.amount
-            ? `${chip.amount.format()} · ${t('dues_days', chip.days)}`
-            : t('dues_days', chip.days)}
+            ? `${chip.amount.format()} · ${plural('dues_days', chip.days)}`
+            : plural('dues_days', chip.days)}
         </span>
       )
     case 'verifying':

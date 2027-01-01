@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -176,5 +177,5 @@ private fun batchCount(count: Int): String =
     if (count == 1) {
         stringResource(R.string.guardian_one_batch)
     } else {
-        stringResource(R.string.guardian_batch_count, Numerals.count(count))
+        pluralStringResource(R.plurals.guardian_batch_count, count, Numerals.count(count))
     }

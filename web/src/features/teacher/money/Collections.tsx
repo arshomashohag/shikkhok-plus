@@ -204,7 +204,7 @@ export function Collections() {
 }
 
 function Tiles({ report, headline }: { report: CollectionsReport; headline: MonthBar | null }) {
-  const { t, lang } = useT()
+  const { t, lang, plural } = useT()
   return (
     <div className="money-tiles money-tiles-2">
       {headline ? (
@@ -219,7 +219,7 @@ function Tiles({ report, headline }: { report: CollectionsReport; headline: Mont
       <div className="card">
         <div className="label">{t('collections_still_owed')}</div>
         <div className="hero-amount">{report.outstanding.format()}</div>
-        <div className="meta">{t('collections_students_owing', report.owingStudents)}</div>
+        <div className="meta">{plural('collections_students_owing', report.owingStudents)}</div>
       </div>
     </div>
   )

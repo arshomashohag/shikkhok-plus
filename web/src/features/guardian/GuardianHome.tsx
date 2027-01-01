@@ -126,7 +126,7 @@ export function GuardianHome() {
 }
 
 function ChildView({ child, fresh }: { child: Child; fresh: boolean }) {
-  const { t, lang } = useT()
+  const { t, lang, plural } = useT()
   const wide = useWide()
   const online = useOnline()
   const name = child.display_name
@@ -151,7 +151,7 @@ function ChildView({ child, fresh }: { child: Child; fresh: boolean }) {
                 {pay.days_late !== null && pay.days_late !== undefined ? (
                   <span className="chip chip-overdue">
                     <WarningIcon size={14} />
-                    {t('guardian_days_late', pay.days_late)}
+                    {plural('guardian_days_late', pay.days_late)}
                   </span>
                 ) : null}
               </div>

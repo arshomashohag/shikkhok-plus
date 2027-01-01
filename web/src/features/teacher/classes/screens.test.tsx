@@ -318,6 +318,41 @@ describe('Record a class', () => {
     expect(calls('POST', '/v1/sessions/s1/attendance')).toHaveLength(0)
   })
 
+  it('asks before leaving while an untouched roster is still being saved', async () => {
+    let finish = (_: Response) => {}
+    base({
+      'POST /v1/sessions/s1/attendance': () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve
+        }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Save class' }))
+    await waitFor(() => expect(calls('POST', '/v1/sessions/s1/attendance')).toHaveLength(1))
+    const closing = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(closing)
+    expect(closing.defaultPrevented).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Leave before the class is saved?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Stay here' }))
+    finish(json(200, { attendance_version: 8, submission_id: 'x' }))
+    expect(await screen.findByText(/^batch: .*attendance saved/)).toBeInTheDocument()
+  })
+
+  it('still asks once attendance has failed after the topic was saved', async () => {
+    base({
+      'POST /v1/sessions/s1/attendance': () =>
+        json(503, {
+          error: { code: 'UNAVAILABLE', message_key: 'error.unexpected', retryable: true },
+        }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Save class' }))
+    await screen.findByRole('alert')
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Leave before the class is saved?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Leave anyway' }))
+    expect(await screen.findByText('batch: no confirmation')).toBeInTheDocument()
+  })
+
   it('leaves at once when nothing changed', async () => {
     base()
     await screen.findByRole('button', { name: 'Absent, Rafsan' })

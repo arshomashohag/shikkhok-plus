@@ -13,7 +13,6 @@
   "web_marks_absent_for": "Absent: {1}",
   "web_marks_retry_for": "Retry: {1}",
   "web_marks_publish": "Publish marks",
-  "web_marks_publish_title": "Publish marks to {1} students and their guardians?",
   "web_marks_publish_body": "Each student and each guardian who has accepted gets a notification and sees the result on their Progress screen.",
   "web_marks_publish_marked": "Marked",
   "web_marks_publish_absent": "Absent",
