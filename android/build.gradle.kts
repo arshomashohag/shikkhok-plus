@@ -431,6 +431,19 @@ val syncRobolectricJars by tasks.registering(Sync::class) {
 
 tasks.withType<Test>().configureEach {
     dependsOn(syncRobolectricJars)
+    // **The live tests (the `e2e` package) need a running API**, which
+    // scripts/e2e.sh starts. With `-Pe2e` only they run, and never from the
+    // cache: the server is not an input Gradle can see. Without it they are
+    // left out here rather than skipped, so a skip still means a problem.
+    val live = project.hasProperty("e2e")
+    filter {
+        if (live) {
+            includeTestsMatching("com.shikkhokplus.app.e2e.*")
+        } else {
+            excludeTestsMatching("com.shikkhokplus.app.e2e.*")
+        }
+    }
+    if (live) outputs.upToDateWhen { false }
     systemProperty("robolectric.offline", "true")
     systemProperty(
         "robolectric.dependency.dir",
