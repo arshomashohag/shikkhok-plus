@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.shikkhokplus.app.R
@@ -216,7 +217,7 @@ private fun seatDetail(seat: MonthSeat): String? =
             stringResource(R.string.batch_month_owed, Numerals.money(seat.outstanding))
         SeatKind.OVERDUE ->
             seat.daysOverdue?.let {
-                stringResource(R.string.batch_month_owed_late, Numerals.money(seat.outstanding), it)
+                pluralStringResource(R.plurals.batch_month_owed_late, it, it, Numerals.money(seat.outstanding))
             } ?: stringResource(R.string.batch_month_owed, Numerals.money(seat.outstanding))
         SeatKind.CHECKING ->
             seat.verifying?.let { stringResource(R.string.batch_month_sending, Numerals.money(it)) }

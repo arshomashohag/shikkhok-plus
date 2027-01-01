@@ -159,7 +159,10 @@
   "batch_fee_history": "বেতনের হিসাব",
   "batch_fee_left": "{1} বাকি",
   "batch_fee_monthly": "{1}/মাস",
-  "batch_fee_overdue": "{1} · {2} দিন",
+  "batch_fee_overdue": {
+    "one": "{2} · {1} দিন",
+    "other": "{2} · {1} দিন"
+  },
   "batch_fee_verifying": "যাচাই হচ্ছে {1}",
   "batch_fees_extra": "পরীক্ষা ও অন্যান্য ফি",
   "batch_fees_extra_body": "এই ব্যাচের এককালীন ফি, যেমন মডেল টেস্ট, আর কে কে দিয়েছেন।",
@@ -188,7 +191,10 @@
   "batch_month_next": "পরের মাস",
   "batch_month_no_seats": "এই ফিল্টারে কেউ নেই।",
   "batch_month_owed": "{1} বাকি",
-  "batch_month_owed_late": "{1} বাকি · {2} দিন দেরি",
+  "batch_month_owed_late": {
+    "one": "{2} বাকি · {1} দিন দেরি",
+    "other": "{2} বাকি · {1} দিন দেরি"
+  },
   "batch_month_previous": "আগের মাস",
   "batch_month_sending": "{1} পাঠানো হয়েছে",
   "batch_new_exam": "নতুন পরীক্ষা",
@@ -220,7 +226,10 @@
   "batch_tab_notices": "নোটিশ",
   "batch_tab_students": "শিক্ষার্থী",
   "batch_write_notice": "নোটিশ লিখুন",
-  "batches_count": "{1} ব্যাচ · {2} জন শিক্ষার্থী",
+  "batches_count": {
+    "one": "{1} ব্যাচ · {2}",
+    "other": "{1} ব্যাচ · {2}"
+  },
   "batches_create_first": "প্রথম ব্যাচ তৈরি করুন",
   "batches_empty": "এখনও কোনো ব্যাচ নেই। শুরু করতে একটি তৈরি করুন।",
   "batches_empty_body": "ব্যাচ হল একসঙ্গে পড়ানো একটি দল: একটি বিষয়, ক্লাসের দিন এবং মাসিক ফি।",
@@ -320,9 +329,15 @@
   "claims_empty": "আপনি এখনও কোনও পেমেন্ট জানাননি।",
   "class_absent_short": "অ",
   "class_all_present": "সবাই উপস্থিত",
-  "class_attendance_count": "হাজিরা · {1} জন শিক্ষার্থী",
+  "class_attendance_count": {
+    "one": "হাজিরা · {1} জন শিক্ষার্থী",
+    "other": "হাজিরা · {1} জন শিক্ষার্থী"
+  },
   "class_back_to_today": "আজ-এ ফিরে যান",
-  "class_conflict_differ": "{1} জন শিক্ষার্থীর হাজিরা আলাদা",
+  "class_conflict_differ": {
+    "one": "{1} জন শিক্ষার্থীর হাজিরা আলাদা",
+    "other": "{1} জন শিক্ষার্থীর হাজিরা আলাদা"
+  },
   "class_conflict_keep_theirs_body": "এই ক্লাসের জন্য এই ফোনে রাখা হাজিরা বাদ যাবে।",
   "class_conflict_use_mine_body": "যারা এই হাজিরা দেখতে পান, সবার জন্য এই চিহ্নগুলো বদলে যাবে।",
   "class_discard_body": "আপনার হাজিরা ({1} জন অনুপস্থিত) ও বিষয় শুধু এই স্ক্রিনে আছে। এখনো কিছু সেভ হয়নি।",
@@ -363,7 +378,10 @@
   "class_text_counter": "{1} / {2}",
   "class_today": "আজ",
   "class_unmarked": "চিহ্নিত হয়নি",
-  "classday_attendance": "উপস্থিতি · {1} জন শিক্ষার্থী",
+  "classday_attendance": {
+    "one": "উপস্থিতি · {1} জন শিক্ষার্থী",
+    "other": "উপস্থিতি · {1} জন শিক্ষার্থী"
+  },
   "classday_attendance_saved": "উপস্থিতি সংরক্ষিত হয়েছে।",
   "classday_done": "ঠিক আছে",
   "classday_notes": "নোট (ঐচ্ছিক)",
@@ -394,7 +412,10 @@
   "collections_legend_collected": "আদায়",
   "collections_of_charged": "মোট ধার্য {1}-এর মধ্যে",
   "collections_still_owed": "এখনও বাকি, সব মাস",
-  "collections_students_owing": "{1} জন শিক্ষার্থী",
+  "collections_students_owing": {
+    "one": "{1} জন শিক্ষার্থী",
+    "other": "{1} জন শিক্ষার্থী"
+  },
   "collections_title": "আদায়",
   "conflict_discard": "বর্তমান রেকর্ডই থাক",
   "conflict_mine_heading": "আপনি যা লিখেছিলেন",
@@ -427,7 +448,10 @@
   "dashboard_attendance_title": "মাস অনুযায়ী উপস্থিতি",
   "dashboard_bar_desc": "{1}: {2} শতাংশ",
   "dashboard_bar_none_desc": "{1}: কোনো ক্লাস হয়নি",
-  "dashboard_exam_chart_desc": "{1}টি পরীক্ষার নম্বর",
+  "dashboard_exam_chart_desc": {
+    "one": "{1}টি পরীক্ষার নম্বর",
+    "other": "{1}টি পরীক্ষার নম্বর"
+  },
   "dashboard_exams_empty_body": "শিক্ষক নম্বর দেখালে এখানে দেখা যাবে।",
   "dashboard_exams_empty_title": "এখনও দেখানোর মতো নম্বর নেই",
   "dashboard_exams_title": "পরীক্ষার নম্বর",
@@ -449,7 +473,10 @@
   "dashboard_tile_attendance_of": "{2} এর মধ্যে {1}",
   "dashboard_tile_exam": "পরীক্ষার গড়",
   "dashboard_tile_exam_none": "নম্বর দেখানো হয়নি",
-  "dashboard_tile_exam_note": "{1}টি পরীক্ষা · {2}",
+  "dashboard_tile_exam_note": {
+    "one": "{1}টি পরীক্ষা · {2}",
+    "other": "{1}টি পরীক্ষা · {2}"
+  },
   "dashboard_tile_fees": "ফি",
   "dashboard_tile_owed": "বাকি",
   "decline_confirm": "প্রত্যাখ্যান করুন",
@@ -472,18 +499,30 @@
   "delete_kept_note": "একজন শিক্ষক তাঁর শিক্ষার্থীদের রেকর্ড মুছে ফেলতে পারেন না, আপনিও পারেন না।",
   "delete_kept_records": "আপনার শিক্ষকদের লেখা হাজিরা, নম্বর ও ফি-এর রেকর্ড। এগুলো তাঁদের ক্লাসের রেকর্ড।",
   "delete_number_field": "আপনার নম্বর",
-  "delete_teacher_access": "সব {1}টি ব্যাচ ও তাদের রেকর্ডে আপনার প্রবেশাধিকার",
+  "delete_teacher_access": {
+    "one": "সব {1}টি ব্যাচ ও তাদের রেকর্ডে আপনার প্রবেশাধিকার",
+    "other": "সব {1}টি ব্যাচ ও তাদের রেকর্ডে আপনার প্রবেশাধিকার"
+  },
   "delete_teacher_body": "তাদের উপস্থিতি, নম্বর ও বেতনের ইতিহাস সেই রেকর্ডেরই অংশ। অ্যাকাউন্ট মুছলে আপনি সেগুলো আর দেখতে পারবেন না।",
   "delete_teacher_kept_heading": "থেকে যাবে",
   "delete_teacher_owed": "বকেয়া হিসেবে রেকর্ড করা {1} সেই রেকর্ডে থেকে যাবে। আপনি তা আদায় বা সংশোধন করতে পারবেন না।",
-  "delete_teacher_students_keep": "আপনার {1} জন শিক্ষার্থী তাদের উপস্থিতি, নম্বর ও বেতনের ইতিহাস রাখবে",
-  "delete_teacher_summary": "আপনার {1}টি ব্যাচে {2} জন শিক্ষার্থী আছে।",
+  "delete_teacher_students_keep": {
+    "one": "আপনার {1} জন শিক্ষার্থী তাদের উপস্থিতি, নম্বর ও বেতনের ইতিহাস রাখবে",
+    "other": "আপনার {1} জন শিক্ষার্থী তাদের উপস্থিতি, নম্বর ও বেতনের ইতিহাস রাখবে"
+  },
+  "delete_teacher_summary": {
+    "one": "আপনার {1}টি ব্যাচে {2} আছে।",
+    "other": "আপনার {1}টি ব্যাচে {2} আছে।"
+  },
   "delete_title": "আমার অ্যাকাউন্ট মুছুন",
   "delete_type_email": "নিশ্চিত করতে আপনার ইমেইল লিখুন।",
   "delete_type_number": "নিশ্চিত করতে আপনার নম্বর লিখুন।",
   "due_day_invalid": "1 থেকে 31 এর মধ্যে একটি দিন লিখুন",
   "dues_bar_description": "30 দিনের বেশি দেরি {1}, 30 দিন পর্যন্ত দেরি {2}, এখনও দেরি নয় {3}",
-  "dues_days": "{1} দিন",
+  "dues_days": {
+    "one": "{1} দিন",
+    "other": "{1} দিন"
+  },
   "dues_empty_title": "সবার পাওনা পরিশোধ হয়েছে",
   "dues_filter_all_batches": "সব ব্যাচ",
   "dues_filter_empty": "এই ফিল্টারে কেউ নেই।",
@@ -498,19 +537,31 @@
   "dues_not_now": "এখন নয়",
   "dues_open_seat": "আসন খুলুন",
   "dues_owed_to_you": "আপনার পাওনা",
-  "dues_remind_button": "দেরি করা {1} জনকে মনে করান",
+  "dues_remind_button": {
+    "one": "দেরি করা {1} জনকে মনে করান",
+    "other": "দেরি করা {1} জনকে মনে করান"
+  },
   "dues_remind_cancel": "বাতিল",
   "dues_remind_channel": "তারা নোটিফিকেশনে দেখবে, আর নোটিফিকেশন চালু থাকলে ফোনেও। কখনও SMS নয়।",
   "dues_remind_confirm_body": "যে শিক্ষার্থী ও অভিভাবক আসন গ্রহণ করেছেন, তারা অ্যাপে একটি রিমাইন্ডার পাবেন যাতে বকেয়ার পরিমাণ থাকবে। আজ যাদের মনে করানো হয়েছে, তাদের বাদ দেওয়া হবে।",
-  "dues_remind_confirm_title": "{1} জন শিক্ষার্থীকে মনে করাবেন?",
+  "dues_remind_confirm_title": {
+    "one": "{1} জন শিক্ষার্থীকে মনে করাবেন?",
+    "other": "{1} জন শিক্ষার্থীকে মনে করাবেন?"
+  },
   "dues_remind_info": "রিমাইন্ডার সম্পর্কে",
   "dues_remind_note": "তারা অ্যাপে দেখবে, কত বকেয়া সহ",
   "dues_remind_send": "রিমাইন্ডার পাঠান",
-  "dues_remind_sent": "{1} জনকে মনে করানো হয়েছে",
+  "dues_remind_sent": {
+    "one": "{1} জনকে মনে করানো হয়েছে",
+    "other": "{1} জনকে মনে করানো হয়েছে"
+  },
   "dues_remind_where": "রিমাইন্ডার অ্যাপে দেখা যায়, কত বকেয়া সহ। কখনও SMS-এ নয়।",
   "dues_retry": "আবার চেষ্টা করুন",
   "dues_since": "{1} থেকে",
-  "dues_students": "{1} জন শিক্ষার্থী",
+  "dues_students": {
+    "one": "{1} জন শিক্ষার্থী",
+    "other": "{1} জন শিক্ষার্থী"
+  },
   "dues_subtitle_owed": "{1} বাকি",
   "dues_subtitle_updated": "{1} · হালনাগাদ {2}",
   "dues_title": "বকেয়া",
@@ -617,7 +668,10 @@
   "extra_fees_load_failed": "ফি লোড করা যায়নি।",
   "extra_fees_open": "পরীক্ষা ও অন্যান্য ফি",
   "extra_fees_raise": "ফি যোগ করুন",
-  "extra_fees_raise_for": "{1} জনের জন্য যোগ করুন",
+  "extra_fees_raise_for": {
+    "one": "{1} জনের জন্য যোগ করুন",
+    "other": "{1} জনের জন্য যোগ করুন"
+  },
   "extra_fees_raised": "{1} যোগ হয়েছে",
   "extra_fees_record_payment": "পেমেন্ট লিখুন",
   "extra_fees_student_line": "{1} দিয়েছে · {2} বাকি",
@@ -880,13 +934,19 @@
   "fees_verification_disposition_not_applicable": "কিছুই বাকি নেই, তাই বকেয়া রাখার বা মকুবের কিছু নেই।",
   "fees_verification_disposition_required": "বাকিটা বকেয়া থাকবে নাকি মকুব হবে তা বেছে নিন।",
   "fees_verification_disposition_unknown": "ওই পছন্দটি চেনা যাচ্ছে না।",
-  "guardian_batch_count": "{1}টি ব্যাচ",
+  "guardian_batch_count": {
+    "one": "{1}টি ব্যাচ",
+    "other": "{1}টি ব্যাচ"
+  },
   "guardian_batches_of": "{1}-এর ব্যাচ",
   "guardian_child_attribution": "{1}, শিক্ষক {2}",
   "guardian_child_in_batch": "{1} · {2}",
   "guardian_children_empty": "এখনও কোনো সন্তান যুক্ত হয়নি। প্রথমে একজন শিক্ষককে আপনার নম্বর যোগ করতে হবে।",
   "guardian_children_title": "আপনার সন্তানরা",
-  "guardian_days_late": "{1} দিন দেরি",
+  "guardian_days_late": {
+    "one": "{1} দিন দেরি",
+    "other": "{1} দিন দেরি"
+  },
   "guardian_down_from": "{1} থেকে কমেছে",
   "guardian_due_on": "{1}-এর মধ্যে",
   "guardian_empty_body": "কোনও শিক্ষক আপনাকে অভিভাবক হিসেবে যুক্ত করলে এবং আপনি গ্রহণ করলে সেই শিক্ষার্থী এখানে দেখা যাবে।",
@@ -1408,22 +1468,37 @@
   "invitations_error_title": "আপনার আমন্ত্রণ লোড করা যায়নি",
   "invitations_title": "আপনার আমন্ত্রণ",
   "lens_class_teacher": "সেন্টারের শিক্ষক",
-  "lens_class_teacher_count": "{1} টি সেন্টার",
+  "lens_class_teacher_count": {
+    "one": "{1} টি সেন্টার",
+    "other": "{1} টি সেন্টার"
+  },
   "lens_guardian": "অভিভাবক",
-  "lens_guardian_count": "{1} জন সন্তান",
+  "lens_guardian_count": {
+    "one": "{1} জন সন্তান",
+    "other": "{1} জন সন্তান"
+  },
   "lens_picker_subtitle": "আপনার একাধিক ভূমিকা আছে। এখন যেটি ব্যবহার করবেন বেছে নিন — যেকোনো সময় বদলানো যাবে।",
   "lens_picker_title": "যে রূপে চালিয়ে যাবেন",
   "lens_student": "শিক্ষার্থী",
-  "lens_student_count": "{1} টি ভর্তি",
+  "lens_student_count": {
+    "one": "{1} টি ভর্তি",
+    "other": "{1} টি ভর্তি"
+  },
   "lens_switch": "ভূমিকা বদলান",
   "lens_teacher": "শিক্ষক",
-  "lens_teacher_count": "{1} টি ব্যাচ",
+  "lens_teacher_count": {
+    "one": "{1} টি ব্যাচ",
+    "other": "{1} টি ব্যাচ"
+  },
   "log_out_anyway": "তবুও সাইন আউট করুন",
   "log_out_confirm": "সাইন আউট",
   "log_out_stay": "থাকুন, আগে পাঠিয়ে দিন",
   "log_out_title": "শিক্ষকপ্লাস থেকে সাইন আউট করবেন?",
   "log_out_unsent_body": "এখন সাইন আউট করলে এগুলো এই ফোন থেকে মুছে যাবে।",
-  "log_out_unsent_title": "{1}টি রেকর্ড এখনও পাঠানো হয়নি।",
+  "log_out_unsent_title": {
+    "one": "{1}টি রেকর্ড এখনও পাঠানো হয়নি।",
+    "other": "{1}টি রেকর্ড এখনও পাঠানো হয়নি।"
+  },
   "mark_entry_absent": "অনুপস্থিত",
   "mark_entry_backspace": "একটি অঙ্ক মুছুন",
   "mark_entry_counter": "{1}/{2}",
@@ -1467,7 +1542,10 @@
   "marks_publish_after": "প্রকাশের পরেও নম্বর সংশোধন করা যাবে। প্রতিটি সংশোধন সঙ্গে সঙ্গে দেখা যাবে এবং সেই শিক্ষার্থী ও অভিভাবককে আবার জানানো হবে।",
   "marks_publish_body": "প্রত্যেক শিক্ষার্থী এবং যে অভিভাবকেরা গ্রহণ করেছেন, তারা একটি নোটিফিকেশন পাবেন এবং অগ্রগতি স্ক্রিনে ফল দেখবেন।",
   "marks_publish_incomplete": "প্রকাশের আগে প্রত্যেক শিক্ষার্থীর নম্বর বা অনুপস্থিত দিন।",
-  "marks_publish_title": "{1} জন শিক্ষার্থী ও তাদের অভিভাবকদের কাছে নম্বর প্রকাশ করবেন?",
+  "marks_publish_title": {
+    "one": "{1} জন শিক্ষার্থী ও তাদের অভিভাবকদের কাছে নম্বর প্রকাশ করবেন?",
+    "other": "{1} জন শিক্ষার্থী ও তাদের অভিভাবকদের কাছে নম্বর প্রকাশ করবেন?"
+  },
   "marks_published_done": "নম্বর প্রকাশিত হয়েছে। শিক্ষার্থী ও অভিভাবকদের জানানো হচ্ছে।",
   "marks_result_state_not_enterable": "ওই ফলাফলটি হাতে লেখা যায় না।",
   "marks_saved": "নম্বর সংরক্ষিত হয়েছে।",
@@ -1752,14 +1830,23 @@
   "payroll_approve": "অনুমোদন করুন",
   "payroll_approve_all": "সব খসড়া অনুমোদন করুন ({1})",
   "payroll_approve_all_body": "অনুমোদিত বেতন আর বদলানো যায় না। প্রতিটি বেতন আলাদাভাবে অনুমোদন হয়: একটি ব্যর্থ হলেও বাকিগুলো থাকবে, আর সেটি আবার চেষ্টা করতে পারবেন।",
-  "payroll_approve_all_confirm": "{1}টি বেতন অনুমোদন করুন",
-  "payroll_approve_all_title": "{2}-এর {1}টি বেতন অনুমোদন করবেন?",
+  "payroll_approve_all_confirm": {
+    "one": "{1}টি বেতন অনুমোদন করুন",
+    "other": "{1}টি বেতন অনুমোদন করুন"
+  },
+  "payroll_approve_all_title": {
+    "one": "{2}-এর {1}টি বেতন অনুমোদন করবেন?",
+    "other": "{2}-এর {1}টি বেতন অনুমোদন করবেন?"
+  },
   "payroll_approve_amount": "{1} অনুমোদন করুন",
   "payroll_approve_body": "অনুমোদিত বেতন আর বদলানো যায় না, তাই কোনো বোনাস বা কর্তন থাকলে আগে যোগ করুন। এখনো কিছু পরিশোধ হচ্ছে না: এরপর আপনি পরিশোধ লিখে রাখবেন।",
   "payroll_approve_title": "{1}-এর {2}-এর বেতন অনুমোদন করবেন?",
   "payroll_approved": "এই বেতন অনুমোদিত হয়েছে, আর বদলানো যাবে না।",
   "payroll_basis_monthly": "মাসিক {1}",
-  "payroll_basis_per_class": "{1} টি ক্লাস × {2}",
+  "payroll_basis_per_class": {
+    "one": "{1} টি ক্লাস × {2}",
+    "other": "{1} টি ক্লাস × {2}"
+  },
   "payroll_below_zero": "কর্তন বেতনের চেয়ে বেশি হতে পারে না।",
   "payroll_bulk_all": "{2}-এর {1} অনুমোদিত। প্রতিটি পরিশোধ, পরিশোধ করুন দিয়ে লিখে রাখুন।",
   "payroll_bulk_failed_line": "{1}-এর বেতন অনুমোদন হয়নি: {2}",
@@ -2222,9 +2309,15 @@
   "today_offline_body": "শেষবার যেমন এসেছিল তেমন আজকের দিন। যে বিষয় লিখবেন তা রাখা থাকবে, অনলাইনে এলে পাঠানো হবে; পেমেন্ট অনুমোদনে সংযোগ লাগবে।",
   "today_open_class": "{1} খুলুন",
   "today_optional": "ঐচ্ছিক",
-  "today_outstanding": "বকেয়া · {1} টি ব্যাচ",
+  "today_outstanding": {
+    "one": "বকেয়া · {1} টি ব্যাচ",
+    "other": "বকেয়া · {1} টি ব্যাচ"
+  },
   "today_outstanding_title": "বাকি",
-  "today_overdue": "{1} মেয়াদোত্তীর্ণ · {2} জন শিক্ষার্থী",
+  "today_overdue": {
+    "one": "{2} মেয়াদোত্তীর্ণ · {1} জন শিক্ষার্থী",
+    "other": "{2} মেয়াদোত্তীর্ণ · {1} জন শিক্ষার্থী"
+  },
   "today_record": "রেকর্ড",
   "today_review_payments": "পেমেন্ট দেখুন",
   "today_saved_not_sent": "ফোনে সংরক্ষিত · পাঠানো হয়নি",
@@ -2244,7 +2337,10 @@
   "today_step_students_after": "ব্যাচ তৈরি করার পরে খুলবে।",
   "today_step_three": "তারা বিকাশ বা নগদে বেতন দিলে আপনি এখানে নিশ্চিত করবেন।",
   "today_step_two": "ফোন নম্বর দিয়ে শিক্ষার্থী যোগ করুন। তারা সেই নম্বরে সাইন ইন করবে।",
-  "today_students_owe": "{1} জন শিক্ষার্থীর বাকি আছে",
+  "today_students_owe": {
+    "one": "{1} জন শিক্ষার্থীর বাকি আছে",
+    "other": "{1} জন শিক্ষার্থীর বাকি আছে"
+  },
   "today_time_range": "{1}–{2}",
   "today_title": "আজ",
   "today_to_verify": "যাচাই বাকি",

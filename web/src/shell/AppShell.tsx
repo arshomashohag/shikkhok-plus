@@ -107,7 +107,7 @@ function useVerifyCount(enabled: boolean): number | null {
 }
 
 function NavItems({ tabs, verify, unread }: { tabs: Tab[]; verify: number; unread: number }) {
-  const { t } = useT()
+  const { t, plural } = useT()
   const { pathname } = useLocation()
   // A rail section item (Hub listing under /more/hub) owns its path, so
   // More is not lit as well while it is the current one.
@@ -152,7 +152,7 @@ function NavItems({ tabs, verify, unread }: { tabs: Tab[]; verify: number; unrea
             aria-label={
               tab.badge === 'unread'
                 ? t('web_account_unread_count', count)
-                : t('web_nav_verify_count', count)
+                : plural('nav_verify_count', count)
             }
           >
             {shown}

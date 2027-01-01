@@ -11,6 +11,7 @@ import { expenseBody, mapSummary, openExpense, shiftMonth } from './spending'
 const fetchMock = vi.fn()
 beforeEach(() => vi.stubGlobal('fetch', fetchMock))
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   fetchMock.mockReset()
 })
@@ -74,6 +75,9 @@ function at(path: string, element: React.ReactElement) {
 
 describe('Expenses', () => {
   it('lists the month, crosses out a voided expense and voids another', async () => {
+    // The screen opens on the current month, so the test says which that is.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-15T06:00:00Z'))
     fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
       if (init.method === 'POST')
         return json(200, {
@@ -116,7 +120,7 @@ describe('Expenses', () => {
     // The voided one stays listed and offers no second void.
     expect(screen.getAllByText('Question paper printing')).toHaveLength(2)
     expect(screen.getAllByRole('button', { name: /^Void Question paper printing/ })).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: /2026/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Nov.* 2026/ })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Void Question paper printing…' }))
     const dialog = await screen.findByRole('dialog', { name: 'Void this expense?' })

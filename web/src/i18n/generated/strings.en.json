@@ -87,7 +87,7 @@
   "auth_otp_no_tries_left": "That code isn't right, and no tries are left. Ask for a new code.",
   "auth_otp_not_valid": "That code is not valid. Request a new one.",
   "auth_otp_temporarily_unavailable": "Sign-in is temporarily unavailable. Please try again later.",
-  "auth_otp_wrong": "That code isn't right. {1} tries left.",
+  "auth_otp_wrong": "That code isn't right. Tries left: {1}.",
   "auth_otp_wrong_hint": "Tapping any box clears all six so you can type again.",
   "auth_password_current_required": "Type your current password.",
   "auth_password_current_wrong": "That isn't your current password.",
@@ -159,7 +159,10 @@
   "batch_fee_history": "Fee history",
   "batch_fee_left": "{1} left",
   "batch_fee_monthly": "{1}/mo",
-  "batch_fee_overdue": "{1} · {2} days",
+  "batch_fee_overdue": {
+    "one": "{2} · {1} day",
+    "other": "{2} · {1} days"
+  },
   "batch_fee_verifying": "Verifying {1}",
   "batch_fees_extra": "Exam and other fees",
   "batch_fees_extra_body": "One-off fees for this batch, such as a model test, and who has paid them.",
@@ -188,7 +191,10 @@
   "batch_month_next": "Next month",
   "batch_month_no_seats": "No one is under this filter.",
   "batch_month_owed": "{1} owed",
-  "batch_month_owed_late": "{1} owed · {2} days late",
+  "batch_month_owed_late": {
+    "one": "{2} owed · {1} day late",
+    "other": "{2} owed · {1} days late"
+  },
   "batch_month_previous": "Previous month",
   "batch_month_sending": "{1} sent",
   "batch_new_exam": "New exam",
@@ -220,7 +226,10 @@
   "batch_tab_notices": "Notices",
   "batch_tab_students": "Students",
   "batch_write_notice": "Write a notice",
-  "batches_count": "{1} batches · {2} students",
+  "batches_count": {
+    "one": "{1} batch · {2}",
+    "other": "{1} batches · {2}"
+  },
   "batches_create_first": "Create first batch",
   "batches_empty": "No batches yet. Create one to get started.",
   "batches_empty_body": "A batch is one group you teach together: a subject, its class days and a monthly fee.",
@@ -320,9 +329,15 @@
   "claims_empty": "You have not reported a payment yet.",
   "class_absent_short": "A",
   "class_all_present": "All present",
-  "class_attendance_count": "Attendance · {1} students",
+  "class_attendance_count": {
+    "one": "Attendance · {1} student",
+    "other": "Attendance · {1} students"
+  },
   "class_back_to_today": "Back to Today",
-  "class_conflict_differ": "{1} students differ",
+  "class_conflict_differ": {
+    "one": "{1} student differs",
+    "other": "{1} students differ"
+  },
   "class_conflict_keep_theirs_body": "The marks saved on this phone for this class are discarded.",
   "class_conflict_use_mine_body": "Changes these marks for everyone who can see them.",
   "class_discard_body": "Your attendance marks ({1} absent) and topic are only on this screen. Nothing has been saved yet.",
@@ -363,7 +378,10 @@
   "class_text_counter": "{1} / {2}",
   "class_today": "Today",
   "class_unmarked": "Not marked",
-  "classday_attendance": "Attendance · {1} students",
+  "classday_attendance": {
+    "one": "Attendance · {1} student",
+    "other": "Attendance · {1} students"
+  },
   "classday_attendance_saved": "Attendance saved.",
   "classday_done": "Done",
   "classday_notes": "Notes (optional)",
@@ -394,7 +412,10 @@
   "collections_legend_collected": "Collected",
   "collections_of_charged": "of {1} charged",
   "collections_still_owed": "Still owed, all months",
-  "collections_students_owing": "{1} students",
+  "collections_students_owing": {
+    "one": "{1} student",
+    "other": "{1} students"
+  },
   "collections_title": "Collections",
   "conflict_discard": "Keep the current record",
   "conflict_mine_heading": "What you recorded",
@@ -427,7 +448,10 @@
   "dashboard_attendance_title": "Attendance by month",
   "dashboard_bar_desc": "{1}: {2} percent",
   "dashboard_bar_none_desc": "{1}: no classes held",
-  "dashboard_exam_chart_desc": "Marks across {1} exams",
+  "dashboard_exam_chart_desc": {
+    "one": "Marks across {1} exam",
+    "other": "Marks across {1} exams"
+  },
   "dashboard_exams_empty_body": "Marks appear here when the teacher shares them.",
   "dashboard_exams_empty_title": "No marks to show yet",
   "dashboard_exams_title": "Exam marks",
@@ -449,7 +473,10 @@
   "dashboard_tile_attendance_of": "{1} of {2}",
   "dashboard_tile_exam": "Exam average",
   "dashboard_tile_exam_none": "Marks not shared",
-  "dashboard_tile_exam_note": "{1} exams · {2}",
+  "dashboard_tile_exam_note": {
+    "one": "{1} exam · {2}",
+    "other": "{1} exams · {2}"
+  },
   "dashboard_tile_fees": "Fees",
   "dashboard_tile_owed": "owed",
   "decline_confirm": "Decline",
@@ -472,18 +499,30 @@
   "delete_kept_note": "A teacher cannot make their students' records go away, and neither can you.",
   "delete_kept_records": "Attendance, marks and fee records your teachers wrote. These are their records of their classes.",
   "delete_number_field": "Your number",
-  "delete_teacher_access": "Your access to all {1} batches and their records",
+  "delete_teacher_access": {
+    "one": "Your access to your {1} batch and its records",
+    "other": "Your access to all {1} batches and their records"
+  },
   "delete_teacher_body": "Their attendance, marks and fee history belong to those records. Deleting your account removes your access to them.",
   "delete_teacher_kept_heading": "Kept",
   "delete_teacher_owed": "{1} recorded as owed stays on those records. You will not be able to collect or correct it.",
-  "delete_teacher_students_keep": "Your {1} students keep their own attendance, marks and fee history",
-  "delete_teacher_summary": "You have {1} batches with {2} students.",
+  "delete_teacher_students_keep": {
+    "one": "Your {1} student keeps their own attendance, marks and fee history",
+    "other": "Your {1} students keep their own attendance, marks and fee history"
+  },
+  "delete_teacher_summary": {
+    "one": "You have {1} batch with {2}.",
+    "other": "You have {1} batches with {2}."
+  },
   "delete_title": "Delete my account",
   "delete_type_email": "Type your email to confirm.",
   "delete_type_number": "Type your number to confirm.",
   "due_day_invalid": "Enter a day from 1 to 31",
   "dues_bar_description": "{1} more than 30 days late, {2} up to 30 days late, {3} not yet late",
-  "dues_days": "{1} days",
+  "dues_days": {
+    "one": "{1} day",
+    "other": "{1} days"
+  },
   "dues_empty_title": "Everyone is paid up",
   "dues_filter_all_batches": "All batches",
   "dues_filter_empty": "No one matches this filter.",
@@ -498,19 +537,31 @@
   "dues_not_now": "Not now",
   "dues_open_seat": "Open seat",
   "dues_owed_to_you": "Owed to you",
-  "dues_remind_button": "Remind {1} late students",
+  "dues_remind_button": {
+    "one": "Remind {1} late student",
+    "other": "Remind {1} late students"
+  },
   "dues_remind_cancel": "Cancel",
   "dues_remind_channel": "They will see it in Notifications, and on their phone if notifications are on. Never an SMS.",
   "dues_remind_confirm_body": "Each student and guardian who accepted their seat gets a reminder in the app showing what they owe. Anyone reminded today is skipped.",
-  "dues_remind_confirm_title": "Remind {1} students?",
+  "dues_remind_confirm_title": {
+    "one": "Remind {1} student?",
+    "other": "Remind {1} students?"
+  },
   "dues_remind_info": "About reminders",
   "dues_remind_note": "They see it in the app, with what they owe",
   "dues_remind_send": "Send reminders",
-  "dues_remind_sent": "Reminded {1} students",
+  "dues_remind_sent": {
+    "one": "Reminded {1} student",
+    "other": "Reminded {1} students"
+  },
   "dues_remind_where": "Reminders appear in the app, with what they owe. Never by SMS.",
   "dues_retry": "Try again",
   "dues_since": "Since {1}",
-  "dues_students": "{1} students",
+  "dues_students": {
+    "one": "{1} student",
+    "other": "{1} students"
+  },
   "dues_subtitle_owed": "{1} owed",
   "dues_subtitle_updated": "{1} · updated {2}",
   "dues_title": "Dues",
@@ -617,7 +668,10 @@
   "extra_fees_load_failed": "Could not load the fees.",
   "extra_fees_open": "Exam & other fees",
   "extra_fees_raise": "Raise a fee",
-  "extra_fees_raise_for": "Raise for {1} students",
+  "extra_fees_raise_for": {
+    "one": "Raise for {1} student",
+    "other": "Raise for {1} students"
+  },
   "extra_fees_raised": "{1} raised",
   "extra_fees_record_payment": "Record payment",
   "extra_fees_student_line": "{1} paid · {2} owed",
@@ -880,13 +934,19 @@
   "fees_verification_disposition_not_applicable": "Nothing is left over, so there is nothing to keep owed or waive.",
   "fees_verification_disposition_required": "Choose whether the rest stays owed or is waived.",
   "fees_verification_disposition_unknown": "That choice is not recognised.",
-  "guardian_batch_count": "{1} batches",
+  "guardian_batch_count": {
+    "one": "{1} batch",
+    "other": "{1} batches"
+  },
   "guardian_batches_of": "{1}'s batches",
   "guardian_child_attribution": "{1}, taught by {2}",
   "guardian_child_in_batch": "{1} · {2}",
   "guardian_children_empty": "No children yet. A teacher needs to record your number first.",
   "guardian_children_title": "Your children",
-  "guardian_days_late": "{1} days late",
+  "guardian_days_late": {
+    "one": "{1} day late",
+    "other": "{1} days late"
+  },
   "guardian_down_from": "down from {1}",
   "guardian_due_on": "due {1}",
   "guardian_empty_body": "When a teacher records you as a guardian and you accept, that student appears here.",
@@ -1408,22 +1468,37 @@
   "invitations_error_title": "Couldn't load your invitations",
   "invitations_title": "Your invitations",
   "lens_class_teacher": "Centre teacher",
-  "lens_class_teacher_count": "{1} centres",
+  "lens_class_teacher_count": {
+    "one": "{1} centre",
+    "other": "{1} centres"
+  },
   "lens_guardian": "Guardian",
-  "lens_guardian_count": "{1} children",
+  "lens_guardian_count": {
+    "one": "{1} child",
+    "other": "{1} children"
+  },
   "lens_picker_subtitle": "You hold more than one role. Pick the one you want to use now — you can switch any time.",
   "lens_picker_title": "Continue as",
   "lens_student": "Student",
-  "lens_student_count": "{1} enrolments",
+  "lens_student_count": {
+    "one": "{1} enrolment",
+    "other": "{1} enrolments"
+  },
   "lens_switch": "Switch role",
   "lens_teacher": "Teacher",
-  "lens_teacher_count": "{1} batches",
+  "lens_teacher_count": {
+    "one": "{1} batch",
+    "other": "{1} batches"
+  },
   "log_out_anyway": "Sign out anyway",
   "log_out_confirm": "Sign out",
   "log_out_stay": "Stay and send them first",
   "log_out_title": "Sign out of ShikkhokPlus?",
   "log_out_unsent_body": "Signing out now would delete them from this phone.",
-  "log_out_unsent_title": "{1} records haven't been sent yet.",
+  "log_out_unsent_title": {
+    "one": "{1} record hasn't been sent yet.",
+    "other": "{1} records haven't been sent yet."
+  },
   "mark_entry_absent": "Absent",
   "mark_entry_backspace": "Delete a digit",
   "mark_entry_counter": "{1}/{2}",
@@ -1467,7 +1542,10 @@
   "marks_publish_after": "You can still correct a mark after publishing. Each correction shows at once and notifies that student and guardian again.",
   "marks_publish_body": "Each student and each guardian who has accepted gets a notification and sees the result on their Progress screen.",
   "marks_publish_incomplete": "Every student needs a mark or Absent before you publish.",
-  "marks_publish_title": "Publish marks to {1} students and their guardians?",
+  "marks_publish_title": {
+    "one": "Publish marks to {1} student and their guardians?",
+    "other": "Publish marks to {1} students and their guardians?"
+  },
   "marks_published_done": "Marks published. Students and guardians are being told.",
   "marks_result_state_not_enterable": "That result cannot be entered by hand.",
   "marks_saved": "Mark saved.",
@@ -1752,14 +1830,23 @@
   "payroll_approve": "Approve",
   "payroll_approve_all": "Approve all drafts ({1})",
   "payroll_approve_all_body": "An approved salary can no longer be changed. Each salary is approved separately: if one fails, the others still count and you can retry it.",
-  "payroll_approve_all_confirm": "Approve {1} salaries",
-  "payroll_approve_all_title": "Approve {1} {2} salaries?",
+  "payroll_approve_all_confirm": {
+    "one": "Approve {1} salary",
+    "other": "Approve {1} salaries"
+  },
+  "payroll_approve_all_title": {
+    "one": "Approve {1} {2} salary?",
+    "other": "Approve {1} {2} salaries?"
+  },
   "payroll_approve_amount": "Approve {1}",
   "payroll_approve_body": "An approved salary can no longer be changed, so add any bonus or deduction first. Nothing is paid yet: you record the payment after this.",
   "payroll_approve_title": "Approve {1}'s {2} salary?",
   "payroll_approved": "This salary is approved and can no longer be changed.",
   "payroll_basis_monthly": "Monthly {1}",
-  "payroll_basis_per_class": "{1} classes × {2}",
+  "payroll_basis_per_class": {
+    "one": "{1} class × {2}",
+    "other": "{1} classes × {2}"
+  },
   "payroll_below_zero": "Deductions can't be more than the salary.",
   "payroll_bulk_all": "{1} for {2} approved. Record each payment with Pay.",
   "payroll_bulk_failed_line": "{1}'s salary was not approved: {2}",
@@ -2222,9 +2309,15 @@
   "today_offline_body": "This is today as last loaded. Topics you record are kept and sent when you're back online; approving a payment needs a connection.",
   "today_open_class": "Open {1}",
   "today_optional": "Optional",
-  "today_outstanding": "Outstanding · {1} batches",
+  "today_outstanding": {
+    "one": "Outstanding · {1} batch",
+    "other": "Outstanding · {1} batches"
+  },
   "today_outstanding_title": "Outstanding",
-  "today_overdue": "{1} overdue · {2} students",
+  "today_overdue": {
+    "one": "{2} overdue · {1} student",
+    "other": "{2} overdue · {1} students"
+  },
   "today_record": "Record",
   "today_review_payments": "Review payments",
   "today_saved_not_sent": "Saved on phone · not sent",
@@ -2244,7 +2337,10 @@
   "today_step_students_after": "Opens after you create a batch.",
   "today_step_three": "When they pay by bKash or Nagad, you confirm it here.",
   "today_step_two": "Add students by phone number. They sign in with it.",
-  "today_students_owe": "{1} students owe",
+  "today_students_owe": {
+    "one": "{1} student owes",
+    "other": "{1} students owe"
+  },
   "today_time_range": "{1}–{2}",
   "today_title": "Today",
   "today_to_verify": "To verify",

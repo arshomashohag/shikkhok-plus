@@ -23,8 +23,8 @@ const t = (key: string, ...args: (string | number)[]) => `${key}(${args.join(','
 
 describe('basisLine', () => {
   it('names the count and the rate for per-class, the rate for monthly', () => {
-    expect(basisLine(line, t)).toBe('payroll_basis_per_class(13,৳500)')
-    expect(basisLine({ ...line, basis: 'monthly', rate: '8000.00' }, t)).toBe(
+    expect(basisLine(line, { t, plural: t })).toBe('payroll_basis_per_class(13,৳500)')
+    expect(basisLine({ ...line, basis: 'monthly', rate: '8000.00' }, { t, plural: t })).toBe(
       'payroll_basis_monthly(৳8,000)',
     )
   })

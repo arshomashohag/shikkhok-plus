@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -250,7 +251,11 @@ private fun RosterHeading(roster: ClassRosterUi.Marking, onAllPresent: () -> Uni
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                stringResource(R.string.class_attendance_count, Numerals.count(roster.seats.size)),
+                pluralStringResource(
+                    R.plurals.class_attendance_count,
+                    roster.seats.size,
+                    Numerals.count(roster.seats.size),
+                ),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f).asHeading(),
             )

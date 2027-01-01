@@ -241,7 +241,7 @@ function SeatCard({
   fresh: boolean
   level: 2 | 3
 }) {
-  const { t } = useT()
+  const { t, plural } = useT()
   const H = level === 2 ? 'h2' : 'h3'
   const id = `seat-${row.enrollmentId}`
   if (isUnavailable(row))
@@ -270,7 +270,7 @@ function SeatCard({
         {row.payable?.daysLate !== null && row.payable?.daysLate !== undefined ? (
           <span className="chip chip-overdue">
             <WarningIcon size={14} />
-            {t('guardian_days_late', row.payable.daysLate)}
+            {plural('guardian_days_late', row.payable.daysLate)}
           </span>
         ) : null}
       </div>

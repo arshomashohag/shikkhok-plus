@@ -27,7 +27,7 @@
  * flags) needs the class's date, and a link from Today or the Classes tab
  * passes it so that read joins the first wave.
  */
-import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { listBatches, type Schemas } from '../../../api/endpoints'
 import { ApiError } from '../../../api/errors'
@@ -435,6 +435,10 @@ function RecordForm({
   const [initialSeats] = useState<Seat[]>(() => mapSeats(roster))
   const [seats, setSeats] = useState<Seat[]>(initialSeats)
   const [busy, setBusy] = useState(false)
+  // Save was pressed and has not finished. The topic goes first and marks
+  // the class held, so until the attendance is in too, leaving would show a
+  // recorded class with nobody marked.
+  const [unfinished, setUnfinished] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [conflict, setConflict] = useState<Conflict | null>(null)
   // Versions and ids that survive a failed attempt, so a retry replays.
@@ -450,11 +454,24 @@ function RecordForm({
     topic !== (item.topic ?? '') ||
     notes !== (item.notes ?? '') ||
     seats.some((s, i) => s.present !== initialSeats[i]?.present)
-  const guard = useLeaveGuard(dirty, {
+  const guard = useLeaveGuard(dirty || unfinished, {
     back,
-    title: t('web_class_discard_title'),
-    body: t('web_class_discard_body', tally(seats).absent),
+    title: t(unfinished ? 'web_class_unfinished_title' : 'web_class_discard_title'),
+    body: unfinished
+      ? t('web_class_unfinished_body')
+      : t('web_class_discard_body', tally(seats).absent),
+    leave: unfinished ? t('web_class_unfinished_leave') : undefined,
+    stay: unfinished ? t('web_class_unfinished_stay') : undefined,
   })
+  // A save can outlive the screen: its result must not pull the teacher
+  // back from wherever they went.
+  const shown = useRef(true)
+  useEffect(() => {
+    shown.current = true
+    return () => {
+      shown.current = false
+    }
+  }, [])
 
   const editTopic = (v: string) => {
     setTopic(v)
@@ -472,6 +489,7 @@ function RecordForm({
   }
 
   function done(marks: Seat[]) {
+    if (!shown.current) return
     guard.release()
     const { present, absent } = tally(marks)
     onSaved(
@@ -547,6 +565,7 @@ function RecordForm({
     e?.preventDefault()
     if (busy) return
     setBusy(true)
+    setUnfinished(true)
     setError(null)
     let ok = true
     // 1. The subject, if a different one was chosen (as ClassSubjects.saveIfChanged).
@@ -905,7 +924,7 @@ function ReadView({
   cancelled: boolean
   onEdit: (() => void) | null
 }) {
-  const { t } = useT()
+  const { t, plural } = useT()
   const taken = item.state === 'taken'
   const seats = taken && roster ? roster.seats : []
   const absent = seats.filter((s) => s.present === false).map((s) => s.display_name)
@@ -948,7 +967,7 @@ function ReadView({
         </div>
       </Section>
       {seats.length > 0 ? (
-        <Section title={t('classday_attendance', seats.length)}>
+        <Section title={plural('classday_attendance', seats.length)}>
           <ul className="card flush list">
             {seats.map((s) => (
               <li key={s.enrollment_id} className="row att-read">

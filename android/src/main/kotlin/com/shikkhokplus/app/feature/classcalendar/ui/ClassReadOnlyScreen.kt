@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.shikkhokplus.app.R
@@ -179,7 +180,7 @@ private fun Fact(label: String, value: String) {
 @Composable
 private fun RecordedRoster(seats: List<AttendanceSeat>) {
     Text(
-        stringResource(R.string.class_attendance_count, Numerals.count(seats.size)),
+        pluralStringResource(R.plurals.class_attendance_count, seats.size, Numerals.count(seats.size)),
         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
         modifier = Modifier.asHeading(),
     )

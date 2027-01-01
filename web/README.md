@@ -30,6 +30,18 @@ is same-origin and needs no CORS. With `SHIKKHOKPLUS_STAGING_OUTBOX=1`
 | `npm run dev:admin`   | The admin app on http://localhost:5174 (see [The admin app](#the-admin-app)) |
 | `npm run build:admin` | The admin app's build into `dist-admin/`                                     |
 
+## End-to-end tests
+
+`make e2e E2E=web` (from the root) runs `web/e2e` in Chromium against the
+production build, the real API and a throwaway seeded database: first
+sign-in per role, a teacher-to-student payment from sign-up to approval,
+the desktop shell and offline behaviour, and every screen a role can reach
+in both languages. It needs Docker, and a browser once:
+`npx playwright install chromium`. The report is `build/e2e/report`.
+
+`make e2e E2E=android` does the same for the Android app, from
+`MainActivity` under Robolectric (`android/src/test/.../e2e`).
+
 ## Deploying
 
 `deploy.yml` does it, after the API release succeeds: it runs `make web`

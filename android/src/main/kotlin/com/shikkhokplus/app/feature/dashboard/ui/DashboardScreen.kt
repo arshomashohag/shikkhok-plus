@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -326,8 +327,9 @@ private fun Tiles(state: DashboardUiState.Loaded) {
                 if (state.examAveragePercent == null) {
                     stringResource(R.string.dashboard_tile_exam_none)
                 } else {
-                    stringResource(
-                        R.string.dashboard_tile_exam_note,
+                    pluralStringResource(
+                        R.plurals.dashboard_tile_exam_note,
+                        state.exams.size,
                         Numerals.count(state.exams.size),
                         arrow(state.direction),
                     )

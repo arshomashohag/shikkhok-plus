@@ -446,7 +446,7 @@ function ToVerifyCard({ model }: { model: TodayModel }) {
  * has its own visible grey, so a bar that is mostly not-late reads so.
  */
 function OutstandingCard({ model, dues }: { model: TodayModel; dues: DuesModel | null }) {
-  const { t } = useT()
+  const { t, plural } = useT()
   const groups = dues
     ? BUCKET_ORDER.map((b) => dues.groups.find((g) => g.bucket === b)).filter(
         (g): g is DuesModel['groups'][number] => g !== undefined,
@@ -457,15 +457,15 @@ function OutstandingCard({ model, dues }: { model: TodayModel; dues: DuesModel |
     <section className="card owed-card" aria-labelledby="today-owed">
       <div className="owed-head">
         <h2 id="today-owed" className="label">
-          {t('today_outstanding', model.outstanding.batchCount)}
+          {plural('today_outstanding', model.outstanding.batchCount)}
         </h2>
         {model.outstanding.overdueStudents > 0 ? (
           <span className="chip chip-overdue">
             <WarningIcon size={14} />
-            {t(
+            {plural(
               'today_overdue',
-              model.outstanding.overdue.format(),
               model.outstanding.overdueStudents,
+              model.outstanding.overdue.format(),
             )}
           </span>
         ) : null}
@@ -473,7 +473,7 @@ function OutstandingCard({ model, dues }: { model: TodayModel; dues: DuesModel |
       <div className="hero-amount">{model.outstanding.total.format()}</div>
       {dues && dues.count > 0 ? (
         <p className="meta" style={{ marginTop: 0 }}>
-          {t('web_today_students_owe', dues.count)}
+          {plural('today_students_owe', dues.count)}
         </p>
       ) : null}
       {groups.length > 0 ? (
@@ -504,7 +504,7 @@ function OutstandingCard({ model, dues }: { model: TodayModel; dues: DuesModel |
                   style={{ background: DUES_SWATCH[g.bucket] }}
                 />
                 <span className="grow">
-                  {t('dues_legend', t(BUCKET_LABEL[g.bucket]), t('web_today_students_n', g.count))}
+                  {t('dues_legend', t(BUCKET_LABEL[g.bucket]), plural('dues_students', g.count))}
                 </span>
                 <span className="amount">{g.total.format()}</span>
               </li>

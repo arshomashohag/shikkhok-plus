@@ -102,7 +102,7 @@ function Body({
   feesLink: string | null
   feesLinkState?: unknown
 }) {
-  const { t, lang } = useT()
+  const { t, lang, plural } = useT()
   const latest = d.exams[d.exams.length - 1] ?? null
   return (
     <>
@@ -122,7 +122,7 @@ function Body({
           <div className="meta">
             {d.examAveragePercent === null
               ? t('dashboard_tile_exam_none')
-              : t(
+              : plural(
                   'dashboard_tile_exam_note',
                   d.exams.length,
                   d.direction ? ARROW[d.direction] : '',
@@ -186,7 +186,10 @@ function Body({
                 </div>
               </div>
             ) : null}
-            <ul className="money-bars" aria-label={t('dashboard_exam_chart_desc', d.exams.length)}>
+            <ul
+              className="money-bars"
+              aria-label={plural('dashboard_exam_chart_desc', d.exams.length)}
+            >
               {d.exams.map((e) => (
                 <li key={e.examId}>
                   <span>{e.title}</span>

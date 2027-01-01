@@ -87,7 +87,10 @@
     <string name="batches_empty_body">ব্যাচ হল একসঙ্গে পড়ানো একটি দল: একটি বিষয়, ক্লাসের দিন এবং মাসিক ফি।</string>
     <string name="batches_create_first">প্রথম ব্যাচ তৈরি করুন</string>
     <string name="batches_error_title">ব্যাচ তালিকা লোড করা যায়নি</string>
-    <string name="batches_count">%1$d ব্যাচ · %2$d জন শিক্ষার্থী</string>
+    <plurals name="batches_count">
+        <item quantity="one">%1$d ব্যাচ · %2$s</item>
+        <item quantity="other">%1$d ব্যাচ · %2$s</item>
+    </plurals>
     <string name="batches_loading_label">লোড হচ্ছে…</string>
     <string name="batches_fee_per_month">%1$s/মাস</string>
     <string name="auth_code_auto_checks">ছয়টি সংখ্যা দেওয়ার পর নিজেই যাচাই হবে। কোনও বাটন চাপতে হবে না।</string>
@@ -480,9 +483,18 @@
     <string name="lens_teacher">শিক্ষক</string>
     <string name="lens_student">শিক্ষার্থী</string>
     <string name="lens_guardian">অভিভাবক</string>
-    <string name="lens_teacher_count">%1$s টি ব্যাচ</string>
-    <string name="lens_student_count">%1$s টি ভর্তি</string>
-    <string name="lens_guardian_count">%1$s জন সন্তান</string>
+    <plurals name="lens_teacher_count">
+        <item quantity="one">%1$s টি ব্যাচ</item>
+        <item quantity="other">%1$s টি ব্যাচ</item>
+    </plurals>
+    <plurals name="lens_student_count">
+        <item quantity="one">%1$s টি ভর্তি</item>
+        <item quantity="other">%1$s টি ভর্তি</item>
+    </plurals>
+    <plurals name="lens_guardian_count">
+        <item quantity="one">%1$s জন সন্তান</item>
+        <item quantity="other">%1$s জন সন্তান</item>
+    </plurals>
     <string name="lens_switch">ভূমিকা বদলান</string>
     <string name="session_retry">আবার চেষ্টা করুন</string>
     <string name="nav_children">সন্তান</string>
@@ -647,8 +659,14 @@
     <!-- T1: the teacher's Today. -->
     <string name="today_title">আজ</string>
     <string name="today_load_failed">আজকের তথ্য লোড করা যায়নি</string>
-    <string name="today_outstanding">বকেয়া · %1$s টি ব্যাচ</string>
-    <string name="today_overdue">%1$s মেয়াদোত্তীর্ণ · %2$s জন শিক্ষার্থী</string>
+    <plurals name="today_outstanding">
+        <item quantity="one">বকেয়া · %1$s টি ব্যাচ</item>
+        <item quantity="other">বকেয়া · %1$s টি ব্যাচ</item>
+    </plurals>
+    <plurals name="today_overdue">
+        <item quantity="one">%2$s মেয়াদোত্তীর্ণ · %1$s জন শিক্ষার্থী</item>
+        <item quantity="other">%2$s মেয়াদোত্তীর্ণ · %1$s জন শিক্ষার্থী</item>
+    </plurals>
     <string name="today_classes">আজকের ক্লাস</string>
     <string name="today_no_classes">আজ কোনো ক্লাস নেই।</string>
     <string name="today_to_verify">যাচাই বাকি</string>
@@ -712,7 +730,10 @@
     <string name="batch_guardian">অভিভাবক %1$s</string>
     <string name="batch_not_answered">এখনও গ্রহণ করেনি</string>
     <string name="batch_fee_verifying">যাচাই হচ্ছে %1$s</string>
-    <string name="batch_fee_overdue">%1$s · %2$s দিন</string>
+    <plurals name="batch_fee_overdue">
+        <item quantity="one">%2$s · %1$s দিন</item>
+        <item quantity="other">%2$s · %1$s দিন</item>
+    </plurals>
     <string name="batch_fee_left">%1$s বাকি</string>
     <string name="batch_fee_due_on">শেষ তারিখ %1$s</string>
     <string name="batch_classes_empty">এখনও কোনো ক্লাস নেই</string>
@@ -738,7 +759,10 @@
     <string name="batch_schedule">সময়সূচি</string>
     <string name="batch_declined_by_number">এই নম্বর থেকে প্রত্যাখ্যাত</string>
     <string name="dues_owed_to_you">আপনার পাওনা</string>
-    <string name="dues_students">%1$s জন শিক্ষার্থী</string>
+    <plurals name="dues_students">
+        <item quantity="one">%1$s জন শিক্ষার্থী</item>
+        <item quantity="other">%1$s জন শিক্ষার্থী</item>
+    </plurals>
     <string name="dues_group_over_30">30+ দিন দেরি</string>
     <string name="dues_group_late">1–30 দিন দেরি</string>
     <string name="dues_group_not_late">বকেয়া, এখনও দেরি নয়</string>
@@ -748,15 +772,27 @@
     <string name="dues_filter_late">শুধু দেরি</string>
     <string name="dues_filter_not_reminded">মনে করানো হয়নি</string>
     <string name="dues_filter_empty">এই ফিল্টারে কেউ নেই।</string>
-    <string name="dues_days">%1$s দিন</string>
+    <plurals name="dues_days">
+        <item quantity="one">%1$s দিন</item>
+        <item quantity="other">%1$s দিন</item>
+    </plurals>
     <string name="dues_never_reminded">কখনও মনে করানো হয়নি</string>
-    <string name="dues_remind_button">দেরি করা %1$s জনকে মনে করান</string>
+    <plurals name="dues_remind_button">
+        <item quantity="one">দেরি করা %1$s জনকে মনে করান</item>
+        <item quantity="other">দেরি করা %1$s জনকে মনে করান</item>
+    </plurals>
     <string name="dues_remind_note">তারা অ্যাপে দেখবে, কত বকেয়া সহ</string>
-    <string name="dues_remind_confirm_title">%1$s জন শিক্ষার্থীকে মনে করাবেন?</string>
+    <plurals name="dues_remind_confirm_title">
+        <item quantity="one">%1$s জন শিক্ষার্থীকে মনে করাবেন?</item>
+        <item quantity="other">%1$s জন শিক্ষার্থীকে মনে করাবেন?</item>
+    </plurals>
     <string name="dues_remind_confirm_body">যে শিক্ষার্থী ও অভিভাবক আসন গ্রহণ করেছেন, তারা অ্যাপে একটি রিমাইন্ডার পাবেন যাতে বকেয়ার পরিমাণ থাকবে। আজ যাদের মনে করানো হয়েছে, তাদের বাদ দেওয়া হবে।</string>
     <string name="dues_remind_send">রিমাইন্ডার পাঠান</string>
     <string name="dues_remind_cancel">বাতিল</string>
-    <string name="dues_remind_sent">%1$s জনকে মনে করানো হয়েছে</string>
+    <plurals name="dues_remind_sent">
+        <item quantity="one">%1$s জনকে মনে করানো হয়েছে</item>
+        <item quantity="other">%1$s জনকে মনে করানো হয়েছে</item>
+    </plurals>
     <string name="dues_empty_title">সবার পাওনা পরিশোধ হয়েছে</string>
     <string name="inbox_title">নোটিফিকেশন</string>
     <string name="inbox_open">নোটিফিকেশন</string>
@@ -777,11 +813,20 @@
     <string name="mark_history_title">%1$s-এর জন্য রেকর্ড করা নম্বর</string>
     <string name="mark_history_replaced">বদলানো হয়েছে · রেকর্ড %1$s</string>
     <string name="mark_history_current">বর্তমান · রেকর্ড %1$s</string>
-    <string name="delete_teacher_summary">আপনার %1$sটি ব্যাচে %2$s জন শিক্ষার্থী আছে।</string>
+    <plurals name="delete_teacher_summary">
+        <item quantity="one">আপনার %1$sটি ব্যাচে %2$s আছে।</item>
+        <item quantity="other">আপনার %1$sটি ব্যাচে %2$s আছে।</item>
+    </plurals>
     <string name="delete_teacher_body">তাদের উপস্থিতি, নম্বর ও বেতনের ইতিহাস সেই রেকর্ডেরই অংশ। অ্যাকাউন্ট মুছলে আপনি সেগুলো আর দেখতে পারবেন না।</string>
-    <string name="delete_teacher_access">সব %1$sটি ব্যাচ ও তাদের রেকর্ডে আপনার প্রবেশাধিকার</string>
+    <plurals name="delete_teacher_access">
+        <item quantity="one">সব %1$sটি ব্যাচ ও তাদের রেকর্ডে আপনার প্রবেশাধিকার</item>
+        <item quantity="other">সব %1$sটি ব্যাচ ও তাদের রেকর্ডে আপনার প্রবেশাধিকার</item>
+    </plurals>
     <string name="delete_teacher_kept_heading">থেকে যাবে</string>
-    <string name="delete_teacher_students_keep">আপনার %1$s জন শিক্ষার্থী তাদের উপস্থিতি, নম্বর ও বেতনের ইতিহাস রাখবে</string>
+    <plurals name="delete_teacher_students_keep">
+        <item quantity="one">আপনার %1$s জন শিক্ষার্থী তাদের উপস্থিতি, নম্বর ও বেতনের ইতিহাস রাখবে</item>
+        <item quantity="other">আপনার %1$s জন শিক্ষার্থী তাদের উপস্থিতি, নম্বর ও বেতনের ইতিহাস রাখবে</item>
+    </plurals>
     <string name="delete_teacher_owed">বকেয়া হিসেবে রেকর্ড করা %1$s সেই রেকর্ডে থেকে যাবে। আপনি তা আদায় বা সংশোধন করতে পারবেন না।</string>
     <string name="inbox_payment_approved_title">পেমেন্ট অনুমোদিত · %1$s</string>
     <string name="inbox_payment_approved_body">%2$s মাসের %1$s অনুমোদিত হয়েছে।</string>
@@ -846,9 +891,15 @@
     <string name="guardian_latest_results">%1$s-এর সাম্প্রতিক ফল</string>
     <string name="guardian_batches_of">%1$s-এর ব্যাচ</string>
     <string name="guardian_one_batch">1টি ব্যাচ</string>
-    <string name="guardian_batch_count">%1$sটি ব্যাচ</string>
+    <plurals name="guardian_batch_count">
+        <item quantity="one">%1$sটি ব্যাচ</item>
+        <item quantity="other">%1$sটি ব্যাচ</item>
+    </plurals>
     <string name="guardian_next_payment">%1$s-এর পরের পেমেন্ট</string>
-    <string name="guardian_days_late">%1$s দিন দেরি</string>
+    <plurals name="guardian_days_late">
+        <item quantity="one">%1$s দিন দেরি</item>
+        <item quantity="other">%1$s দিন দেরি</item>
+    </plurals>
     <string name="guardian_due_on">%1$s-এর মধ্যে</string>
     <string name="guardian_more_owed">পরের %1$s মাসও বকেয়া · মোট %2$s</string>
     <string name="guardian_pay_amount">%1$s দিন</string>
@@ -942,7 +993,10 @@
     <string name="classday_title_today">আজকের ক্লাস</string>
     <string name="classday_topics_covered">যে বিষয়গুলো পড়ানো হয়েছে</string>
     <string name="classday_notes">নোট (ঐচ্ছিক)</string>
-    <string name="classday_attendance">উপস্থিতি · %1$s জন শিক্ষার্থী</string>
+    <plurals name="classday_attendance">
+        <item quantity="one">উপস্থিতি · %1$s জন শিক্ষার্থী</item>
+        <item quantity="other">উপস্থিতি · %1$s জন শিক্ষার্থী</item>
+    </plurals>
     <string name="classday_save">ক্লাস সংরক্ষণ করুন</string>
     <string name="classday_done">ঠিক আছে</string>
     <string name="classday_attendance_saved">উপস্থিতি সংরক্ষিত হয়েছে।</string>
@@ -1089,7 +1143,10 @@
     <string name="collections_collected_in">%1$s মাসে আদায়</string>
     <string name="collections_of_charged">মোট ধার্য %1$s-এর মধ্যে</string>
     <string name="collections_still_owed">এখনও বাকি, সব মাস</string>
-    <string name="collections_students_owing">%1$d জন শিক্ষার্থী</string>
+    <plurals name="collections_students_owing">
+        <item quantity="one">%1$d জন শিক্ষার্থী</item>
+        <item quantity="other">%1$d জন শিক্ষার্থী</item>
+    </plurals>
     <string name="collections_last_months">শেষ 6 মাস</string>
     <string name="collections_legend_collected">আদায়</string>
     <string name="collections_legend_charged">ধার্য</string>
@@ -1108,7 +1165,10 @@
     <string name="batch_month_filter_owed">বাকি %1$d</string>
     <string name="batch_month_no_seats">এই ফিল্টারে কেউ নেই।</string>
     <string name="batch_month_owed">%1$s বাকি</string>
-    <string name="batch_month_owed_late">%1$s বাকি · %2$d দিন দেরি</string>
+    <plurals name="batch_month_owed_late">
+        <item quantity="one">%2$s বাকি · %1$d দিন দেরি</item>
+        <item quantity="other">%2$s বাকি · %1$d দিন দেরি</item>
+    </plurals>
     <string name="batch_month_sending">%1$s পাঠানো হয়েছে</string>
     <string name="batch_month_chip_due">বাকি</string>
     <string name="batch_month_chip_overdue">দেরি হয়েছে</string>
@@ -1130,7 +1190,10 @@
     <string name="dashboard_tile_attendance">উপস্থিতি</string>
     <string name="dashboard_tile_attendance_of">%2$s এর মধ্যে %1$s</string>
     <string name="dashboard_tile_exam">পরীক্ষার গড়</string>
-    <string name="dashboard_tile_exam_note">%1$sটি পরীক্ষা · %2$s</string>
+    <plurals name="dashboard_tile_exam_note">
+        <item quantity="one">%1$sটি পরীক্ষা · %2$s</item>
+        <item quantity="other">%1$sটি পরীক্ষা · %2$s</item>
+    </plurals>
     <string name="dashboard_tile_exam_none">নম্বর দেখানো হয়নি</string>
     <string name="dashboard_tile_fees">ফি</string>
     <string name="dashboard_tile_owed">বাকি</string>
@@ -1138,7 +1201,10 @@
     <string name="dashboard_bar_desc">%1$s: %2$s শতাংশ</string>
     <string name="dashboard_bar_none_desc">%1$s: কোনো ক্লাস হয়নি</string>
     <string name="dashboard_exams_title">পরীক্ষার নম্বর</string>
-    <string name="dashboard_exam_chart_desc">%1$sটি পরীক্ষার নম্বর</string>
+    <plurals name="dashboard_exam_chart_desc">
+        <item quantity="one">%1$sটি পরীক্ষার নম্বর</item>
+        <item quantity="other">%1$sটি পরীক্ষার নম্বর</item>
+    </plurals>
     <string name="dashboard_legend_marks">নম্বর</string>
     <string name="dashboard_legend_average">গড়</string>
     <string name="dashboard_legend_highest">সর্বোচ্চ</string>
@@ -1170,7 +1236,10 @@
     <string name="more_version">শিক্ষকপ্লাস %1$s</string>
     <string name="edit_profile_title">প্রোফাইল সম্পাদনা</string>
     <string name="log_out_title">শিক্ষকপ্লাস থেকে সাইন আউট করবেন?</string>
-    <string name="log_out_unsent_title">%1$sটি রেকর্ড এখনও পাঠানো হয়নি।</string>
+    <plurals name="log_out_unsent_title">
+        <item quantity="one">%1$sটি রেকর্ড এখনও পাঠানো হয়নি।</item>
+        <item quantity="other">%1$sটি রেকর্ড এখনও পাঠানো হয়নি।</item>
+    </plurals>
     <string name="log_out_unsent_body">এখন সাইন আউট করলে এগুলো এই ফোন থেকে মুছে যাবে।</string>
     <string name="log_out_stay">থাকুন, আগে পাঠিয়ে দিন</string>
     <string name="log_out_anyway">তবুও সাইন আউট করুন</string>
@@ -1375,7 +1444,10 @@
     <string name="extra_fees_form_leave_out">বাদ দিন</string>
     <string name="extra_fees_form_note">কম পেমেন্ট এই ফিতেই বাকি থাকে বা মওকুফ হয়। এটি কখনো মাসিক ফিতে যায় না।</string>
     <string name="extra_fees_form_summary">%2$s জন শিক্ষার্থীর কাছে মোট %1$s।</string>
-    <string name="extra_fees_raise_for">%1$s জনের জন্য যোগ করুন</string>
+    <plurals name="extra_fees_raise_for">
+        <item quantity="one">%1$s জনের জন্য যোগ করুন</item>
+        <item quantity="other">%1$s জনের জন্য যোগ করুন</item>
+    </plurals>
     <string name="extra_fees_raised">%1$s যোগ হয়েছে</string>
     <string name="extra_fees_record_payment">পেমেন্ট লিখুন</string>
     <string name="extra_fees_student_line">%1$s দিয়েছে · %2$s বাকি</string>
@@ -1396,7 +1468,10 @@
     <string name="payroll_draw">এই মাসের বেতন তৈরি করুন</string>
     <string name="payroll_empty">এই মাসের জন্য এখনো কোনো বেতন নেই। কর্মীদের তথ্য থেকে তৈরি করুন।</string>
     <string name="payroll_basis_monthly">মাসিক %1$s</string>
-    <string name="payroll_basis_per_class">%1$s টি ক্লাস × %2$s</string>
+    <plurals name="payroll_basis_per_class">
+        <item quantity="one">%1$s টি ক্লাস × %2$s</item>
+        <item quantity="other">%1$s টি ক্লাস × %2$s</item>
+    </plurals>
     <string name="payroll_owed">প্রাপ্য %1$s</string>
     <string name="payroll_paid_remaining">পরিশোধিত %1$s · বাকি %2$s</string>
     <string name="payroll_status_draft">খসড়া</string>
@@ -1441,7 +1516,10 @@
     <string name="my_exam_not_entered">দেওয়া হয়নি</string>
     <string name="exam_reassigned">এখন অন্য একজন শিক্ষক এই পরীক্ষার নম্বর দেন। আপনার পরিবর্তন সংরক্ষিত হয়নি।</string>
     <string name="lens_class_teacher">সেন্টারের শিক্ষক</string>
-    <string name="lens_class_teacher_count">%1$s টি সেন্টার</string>
+    <plurals name="lens_class_teacher_count">
+        <item quantity="one">%1$s টি সেন্টার</item>
+        <item quantity="other">%1$s টি সেন্টার</item>
+    </plurals>
     <string name="nav_my_classes">আমার ক্লাস</string>
     <string name="my_classes_title">আমার ক্লাস</string>
     <string name="my_classes_sub">আপনাকে দেওয়া ক্লাসগুলো</string>
@@ -2282,7 +2360,10 @@
     <string name="class_tally_present">%1$s জন উপস্থিত</string>
     <string name="class_tally_absent">%1$s জন অনুপস্থিত</string>
     <string name="class_tally">%1$s · %2$s</string>
-    <string name="class_attendance_count">হাজিরা · %1$s জন শিক্ষার্থী</string>
+    <plurals name="class_attendance_count">
+        <item quantity="one">হাজিরা · %1$s জন শিক্ষার্থী</item>
+        <item quantity="other">হাজিরা · %1$s জন শিক্ষার্থী</item>
+    </plurals>
     <string name="class_present_short">উ</string>
     <string name="class_absent_short">অ</string>
     <string name="class_discard_title">এই ক্লাসের রেকর্ড বাদ দেবেন?</string>
@@ -2313,14 +2394,20 @@
     <string name="class_planned">পরিকল্পিত ক্লাস</string>
     <string name="class_today">আজ</string>
     <string name="class_no_attendance_future">ভবিষ্যতের ক্লাসে হাজিরা নেই।</string>
-    <string name="class_conflict_differ">%1$s জন শিক্ষার্থীর হাজিরা আলাদা</string>
+    <plurals name="class_conflict_differ">
+        <item quantity="one">%1$s জন শিক্ষার্থীর হাজিরা আলাদা</item>
+        <item quantity="other">%1$s জন শিক্ষার্থীর হাজিরা আলাদা</item>
+    </plurals>
     <string name="class_conflict_keep_theirs_body">এই ক্লাসের জন্য এই ফোনে রাখা হাজিরা বাদ যাবে।</string>
     <string name="class_conflict_use_mine_body">যারা এই হাজিরা দেখতে পান, সবার জন্য এই চিহ্নগুলো বদলে যাবে।</string>
     <string name="today_cancelled_banner">আজ %2$s-এর %1$s ক্লাসটি বাতিল।</string>
     <string name="today_review_payments">পেমেন্ট দেখুন</string>
     <string name="today_see_who_owes">কার কাছে বাকি দেখুন</string>
     <string name="today_not_late">এখনো দেরি হয়নি</string>
-    <string name="today_students_owe">%1$s জন শিক্ষার্থীর বাকি আছে</string>
+    <plurals name="today_students_owe">
+        <item quantity="one">%1$s জন শিক্ষার্থীর বাকি আছে</item>
+        <item quantity="other">%1$s জন শিক্ষার্থীর বাকি আছে</item>
+    </plurals>
     <string name="today_time_range">%1$s–%2$s</string>
     <string name="today_setup_title">পড়ানো গুছিয়ে নিন</string>
     <string name="today_setup_body">তিনটি ধাপ, সঙ্গে একটি ঐচ্ছিক; তারপর শিক্ষার্থীরা এখানে ক্লাস দেখতে ও আপনাকে টাকা দিতে পারবে।</string>
@@ -2350,7 +2437,10 @@
     <string name="batch_remove_title">%1$s-কে এই ব্যাচ থেকে সরাবেন?</string>
     <string name="batch_remove_confirm">শিক্ষার্থী সরান</string>
     <string name="marks_publish">নম্বর প্রকাশ করুন</string>
-    <string name="marks_publish_title">%1$s জন শিক্ষার্থী ও তাদের অভিভাবকদের কাছে নম্বর প্রকাশ করবেন?</string>
+    <plurals name="marks_publish_title">
+        <item quantity="one">%1$s জন শিক্ষার্থী ও তাদের অভিভাবকদের কাছে নম্বর প্রকাশ করবেন?</item>
+        <item quantity="other">%1$s জন শিক্ষার্থী ও তাদের অভিভাবকদের কাছে নম্বর প্রকাশ করবেন?</item>
+    </plurals>
     <string name="marks_publish_body">প্রত্যেক শিক্ষার্থী এবং যে অভিভাবকেরা গ্রহণ করেছেন, তারা একটি নোটিফিকেশন পাবেন এবং অগ্রগতি স্ক্রিনে ফল দেখবেন।</string>
     <string name="marks_publish_after">প্রকাশের পরেও নম্বর সংশোধন করা যাবে। প্রতিটি সংশোধন সঙ্গে সঙ্গে দেখা যাবে এবং সেই শিক্ষার্থী ও অভিভাবককে আবার জানানো হবে।</string>
     <string name="marks_input_label">%1$s-এর নম্বর, %2$s-এর মধ্যে</string>
@@ -2466,8 +2556,14 @@
     <string name="payroll_approve_title">%1$s-এর %2$s-এর বেতন অনুমোদন করবেন?</string>
     <string name="payroll_approve_body">অনুমোদিত বেতন আর বদলানো যায় না, তাই কোনো বোনাস বা কর্তন থাকলে আগে যোগ করুন। এখনো কিছু পরিশোধ হচ্ছে না: এরপর আপনি পরিশোধ লিখে রাখবেন।</string>
     <string name="payroll_approve_all">সব খসড়া অনুমোদন করুন (%1$s)</string>
-    <string name="payroll_approve_all_title">%2$s-এর %1$sটি বেতন অনুমোদন করবেন?</string>
-    <string name="payroll_approve_all_confirm">%1$sটি বেতন অনুমোদন করুন</string>
+    <plurals name="payroll_approve_all_title">
+        <item quantity="one">%2$s-এর %1$sটি বেতন অনুমোদন করবেন?</item>
+        <item quantity="other">%2$s-এর %1$sটি বেতন অনুমোদন করবেন?</item>
+    </plurals>
+    <plurals name="payroll_approve_all_confirm">
+        <item quantity="one">%1$sটি বেতন অনুমোদন করুন</item>
+        <item quantity="other">%1$sটি বেতন অনুমোদন করুন</item>
+    </plurals>
     <string name="payroll_approve_all_body">অনুমোদিত বেতন আর বদলানো যায় না। প্রতিটি বেতন আলাদাভাবে অনুমোদন হয়: একটি ব্যর্থ হলেও বাকিগুলো থাকবে, আর সেটি আবার চেষ্টা করতে পারবেন।</string>
     <string name="payroll_bulk_all">%2$s-এর %1$s অনুমোদিত। প্রতিটি পরিশোধ, পরিশোধ করুন দিয়ে লিখে রাখুন।</string>
     <string name="payroll_bulk_partial">%1$sটি অনুমোদিত, %2$sটি হয়নি।</string>

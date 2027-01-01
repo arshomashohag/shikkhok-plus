@@ -48,7 +48,7 @@ export function AttendanceRoster({
   disabled: boolean
   onChange: (next: Seat[]) => void
 }) {
-  const { t } = useT()
+  const { t, plural } = useT()
   const mark = (enrollmentId: string, present: boolean) =>
     onChange(seats.map((x) => (x.enrollmentId === enrollmentId ? { ...x, present } : x)))
 
@@ -66,7 +66,7 @@ export function AttendanceRoster({
 
   return (
     <Section
-      title={t('classday_attendance', seats.length)}
+      title={plural('classday_attendance', seats.length)}
       aside={
         writable && seats.length > 0 ? (
           <button

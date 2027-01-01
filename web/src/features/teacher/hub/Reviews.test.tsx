@@ -128,8 +128,9 @@ describe('Teacher reviews', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     unmount()
 
-    // Opened directly while off: no error, nothing drawn but the title.
+    // Opened from the rail while off: it says so, and it is not an error.
     renderScreen(<OwnerReviews />)
+    expect(await screen.findByText(en('hub_review_off'))).toBeInTheDocument()
     await waitFor(() => expect(calls('/v1/hub/reviews', 'GET').length).toBeGreaterThan(1))
     expect(screen.getByRole('heading', { name: en('hub_reviews_title') })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()

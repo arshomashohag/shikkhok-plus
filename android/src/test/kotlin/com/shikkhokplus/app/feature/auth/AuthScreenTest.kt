@@ -288,7 +288,7 @@ class AuthScreenTest {
     @Test
     fun `a wrong code shows the tries the server says are left`() {
         render(AuthUiState.CodeRejected("auth.otp.wrong", retryable = false, attemptsLeft = "3"))
-        compose.onNodeWithText("That code isn't right. 3 tries left.").assertExists()
+        compose.onNodeWithText("That code isn't right. Tries left: 3.").assertExists()
     }
 
     @Test

@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -231,7 +232,7 @@ private fun Tiles(state: CollectionsUiState.Loaded) {
             )
             Text(Numerals.money(state.outstanding), style = MoneyLead)
             Text(
-                stringResource(R.string.collections_students_owing, state.owingStudents),
+                pluralStringResource(R.plurals.collections_students_owing, state.owingStudents, state.owingStudents),
                 style = MaterialTheme.typography.bodySmall,
             )
         }

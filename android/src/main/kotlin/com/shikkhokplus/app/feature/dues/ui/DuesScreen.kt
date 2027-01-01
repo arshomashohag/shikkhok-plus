@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -350,7 +351,7 @@ private fun SummaryCard(summary: DuesSummary) {
                 Text(Numerals.money(summary.total), style = MoneyTotal)
             }
             Text(
-                stringResource(R.string.dues_students, Numerals.count(summary.count)),
+                pluralStringResource(R.plurals.dues_students, summary.count, Numerals.count(summary.count)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -544,7 +545,7 @@ private fun DuesRowItem(row: DuesRow, onOpen: (DuesRow) -> Unit) {
             row.daysLate?.let { days ->
                 PaymentStateChip(
                     PaymentState.OVERDUE,
-                    stringResource(R.string.dues_days, Numerals.count(days)),
+                    pluralStringResource(R.plurals.dues_days, days, Numerals.count(days)),
                     modifier = Modifier.padding(top = 2.dp).testTag(TAG_DUES_DAYS),
                     compact = true,
                 )
@@ -577,7 +578,7 @@ private fun RemindBar(count: Int, sending: Boolean, onClick: () -> Unit) {
         // (declutter); the confirmation says it again before anything is sent.
         Row(verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton(
-                text = stringResource(R.string.dues_remind_button, Numerals.count(count)),
+                text = pluralStringResource(R.plurals.dues_remind_button, count, Numerals.count(count)),
                 onClick = onClick,
                 enabled = !sending,
                 modifier = Modifier.weight(1f).testTag(TAG_DUES_REMIND),
@@ -607,7 +608,7 @@ private fun RemindOutcome(remind: RemindState, count: Int, actions: DuesActions)
         RemindState.Confirming -> RemindConfirm(count, actions)
         is RemindState.Sent ->
             Banner(
-                title = stringResource(R.string.dues_remind_sent, Numerals.count(remind.sent)),
+                title = pluralStringResource(R.plurals.dues_remind_sent, remind.sent, Numerals.count(remind.sent)),
                 modifier = Modifier.padding(top = 8.dp).testTag(TAG_DUES_REMIND_RESULT),
                 action = { TextAction(stringResource(R.string.action_ok), actions.onDismissRemind) },
             )
@@ -631,7 +632,7 @@ private fun RemindOutcome(remind: RemindState, count: Int, actions: DuesActions)
 @Composable
 private fun RemindConfirm(count: Int, actions: DuesActions) {
     ConfirmationSheet(
-        title = stringResource(R.string.dues_remind_confirm_title, Numerals.count(count)),
+        title = pluralStringResource(R.plurals.dues_remind_confirm_title, count, Numerals.count(count)),
         consequence = stringResource(R.string.dues_remind_confirm_body),
         confirmLabel = stringResource(R.string.dues_remind_send),
         onConfirm = actions.onRemind,

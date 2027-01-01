@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -406,7 +407,7 @@ private fun PaymentCard(child: ChildCard, payment: GuardianPayment, actions: Gua
             payment.daysLate?.let {
                 PaymentStateChip(
                     PaymentState.OVERDUE,
-                    stringResource(R.string.guardian_days_late, Numerals.count(it)),
+                    pluralStringResource(R.plurals.guardian_days_late, it, Numerals.count(it)),
                     compact = true,
                 )
             }

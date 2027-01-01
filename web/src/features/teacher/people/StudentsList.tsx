@@ -163,7 +163,7 @@ function selectedBatch(filter: StudentFilter): string {
 }
 
 export function StudentsList() {
-  const { t } = useT()
+  const { t, plural } = useT()
   const wide = useWide()
   const ids = useId()
   const [flash, dismissFlash] = useFlash()
@@ -226,7 +226,7 @@ export function StudentsList() {
     <>
       <TopBar
         title={t('students_title')}
-        subtitle={count !== null ? t('web_students_count', count) : undefined}
+        subtitle={count !== null ? plural('batches_student_count', count) : undefined}
         actions={
           wide ? (
             <Link to={paths.studentNew()} className="btn btn-primary">

@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.shikkhokplus.app.R
@@ -42,7 +43,7 @@ const val TAG_MARK_CORRECT_ABSENT: String = "mark_correct_absent"
 @Composable
 internal fun PublishSheet(students: Int, onPublish: () -> Unit, onDismiss: () -> Unit) {
     ConfirmationSheet(
-        title = stringResource(R.string.marks_publish_title, Numerals.count(students)),
+        title = pluralStringResource(R.plurals.marks_publish_title, students, Numerals.count(students)),
         consequence = stringResource(R.string.marks_publish_body),
         confirmLabel = stringResource(R.string.marks_publish),
         onConfirm = onPublish,

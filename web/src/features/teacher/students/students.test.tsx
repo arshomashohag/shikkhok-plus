@@ -424,17 +424,17 @@ describe('Dues reminders', () => {
     })
     renderScreen(<Dues />)
     await userEvent.click(await screen.findByRole('button', { name: 'Not reminded' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Remind 1 late students' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Remind 1 students?' })
+    await userEvent.click(screen.getByRole('button', { name: 'Remind 1 late student' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remind 1 student?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
-    expect(await screen.findByText('Reminded 1 students')).toBeInTheDocument()
+    expect(await screen.findByText('Reminded 1 student')).toBeInTheDocument()
     expect(bodyOf(calls('POST', '/v1/reminders')[0]!)).toEqual({ enrollment_ids: ['e1'] })
   })
 
   it('holds the reminder back offline', async () => {
     api((_m, u) => (u.endsWith('/v1/me/dues') ? json(200, dues) : undefined))
     renderScreen(<Dues />)
-    const button = await screen.findByRole('button', { name: 'Remind 1 late students' })
+    const button = await screen.findByRole('button', { name: 'Remind 1 late student' })
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     fetchMock.mockRejectedValue(new TypeError('offline'))
     await act(async () => {

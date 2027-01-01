@@ -28,7 +28,7 @@ export function payStatusKey(status: string): string {
 }
 
 function PayCard({ line }: { line: SalaryLine }) {
-  const { t, lang } = useT()
+  const { t, lang, plural } = useT()
   const month = formatMonthYear(line.period, lang)
   return (
     <section className="card ct-pay" aria-label={`${month} · ${line.centre_name}`}>
@@ -44,7 +44,7 @@ function PayCard({ line }: { line: SalaryLine }) {
           <dt>{t('web_ct_pay_basis')}</dt>
           <dd>
             {line.basis === 'per_class'
-              ? t('payroll_basis_per_class', line.classes_held, money(line.rate))
+              ? plural('payroll_basis_per_class', line.classes_held, money(line.rate))
               : t('payroll_basis_monthly', money(line.rate))}
           </dd>
         </div>

@@ -16,7 +16,7 @@ PYTEST_JUNIT ?= build/pytest-junit.xml
 ## the way to read a failure that only shows up in sequence.
 PYTEST_WORKERS ?= auto
 
-.PHONY: check format lint typecheck test gates contract openapi install clean android lock audit android-quality web web-dev site infra-functions lambda-test lambda-image lambda-lock
+.PHONY: check format lint typecheck test gates contract openapi install clean android lock audit android-quality e2e web web-dev site infra-functions lambda-test lambda-image lambda-lock
 
 check: lint typecheck test lambda-test android android-quality web site infra-functions
 	@echo ""
@@ -210,6 +210,17 @@ android:
 		echo "SKIPPED: the Android suite needs a JDK and none was reachable."; \
 		echo "          This gate did NOT run. CI runs it on every push."; \
 	fi
+
+## End-to-end: the desktop web app and the Android app, each driven
+## against the real API on a throwaway, seeded PostgreSQL (scripts/e2e.sh).
+## Needs Docker, Node and a JDK, and fails without them. Not part of
+## `check`: it starts servers and takes minutes, so it is asked for.
+##
+## Usage: make e2e            both
+##        make e2e E2E=web    or E2E=android
+E2E ?= all
+e2e:
+	PY="$(PY)" scripts/e2e.sh $(E2E)
 
 ## Regenerate the committed contract. THE ONLY SANCTIONED WAY to update
 ## openapi.json.

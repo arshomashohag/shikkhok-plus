@@ -13,7 +13,6 @@
   "web_marks_absent_for": "অনুপস্থিত: {1}",
   "web_marks_retry_for": "আবার চেষ্টা: {1}",
   "web_marks_publish": "নম্বর প্রকাশ করুন",
-  "web_marks_publish_title": "{1} জন শিক্ষার্থী ও তাদের অভিভাবকদের কাছে নম্বর প্রকাশ করবেন?",
   "web_marks_publish_body": "প্রত্যেক শিক্ষার্থী এবং যে অভিভাবকেরা গ্রহণ করেছেন, তারা একটি নোটিফিকেশন পাবেন এবং অগ্রগতি স্ক্রিনে ফল দেখবেন।",
   "web_marks_publish_marked": "নম্বর দেওয়া",
   "web_marks_publish_absent": "অনুপস্থিত",
